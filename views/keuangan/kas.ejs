@@ -13,7 +13,7 @@
 </div>
 
 <div class="grid grid-2">
-  <section class="kartu" id="form-kas">
+  <section<%= edit ? '' : ' data-form-modal' %> class="kartu" id="form-kas">
     <div class="kepala-kartu"><h2>Catat Kas Manual</h2></div>
     <div class="isi-kartu">
       <form class="form" method="post" action="<%= base %>/kas/simpan">

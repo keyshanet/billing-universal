@@ -69,24 +69,41 @@
   </div>
 </section>
 
-<%/* PASANG APLIKASI DI HP (PWA) — permintaan user 15 Des 2026: "aplikasi bisa di instal
-     di hp". Tombolnya memanggil window.pasangApp() (public/js/app.js): memakai dialog
-     pemasangan bawaan browser bila tersedia, atau menampilkan panduan singkat. */%>
+<%/* PASANG APLIKASI DI HP (PWA) — permintaan user 15 Des 2026, disesuaikan 16 Des 2026:
+     "di beranda instal hp hapus, saya mau kaya yang di wifi-billing kalau sudah pakai domain"
+     + "saat diinstal pakai IP lokal tidak bisa diinstal di HP".
+
+     Karena itu:
+       · tombol Instal TIDAK lagi ada di beranda (hanya di sini);
+       · kartu ini hanya muncul bila aplikasi dibuka lewat ALAMAT AMAN (HTTPS/domain atau
+         localhost) — `bisaPasang` dari route. Lewat http://IP-lokal browser memang tidak
+         mengizinkan pemasangan, jadi jangan menawarkan sesuatu yang pasti gagal;
+       · saat belum memenuhi syarat, tampil satu baris keterangan (bukan tombol). */%>
+<% if (bisaPasang) { %>
 <section class="kartu antar-blok">
-  <div class="kepala-kartu"><h2>📲 Pasang Aplikasi di HP</h2></div>
+  <div class="kepala-kartu"><h2>📲 Pasang di HP</h2></div>
   <div class="isi-kartu">
-    <p class="huruf-kecil" style="margin:0 0 10px">
-      Pasang aplikasi ini di layar utama HP supaya terbuka seperti aplikasi biasa
-      (tanpa bilah alamat). Setelah dipasang, ikonnya muncul di layar utama bersama aplikasi lain.
-    </p>
     <div class="form-aksi">
       <button class="btn btn-utama" type="button" data-pasang-app>📲 Instal di HP</button>
     </div>
     <p class="huruf-kecil" style="margin:10px 0 0">
-      Bila tombol di atas tidak memunculkan dialog: buka alamat ini di browser
-      (Chrome/Safari), lalu pilih menu browser → <b>Instal aplikasi</b> /
+      Bila dialog pemasangan tidak muncul, buka menu browser (⋮ di Chrome / Bagikan di Safari)
+      lalu pilih <b>Instal aplikasi</b> atau <b>Tambahkan ke Layar Utama</b>.
+    </p>
+  </div>
+</section>
+<% } else { %>
+<section class="kartu antar-blok">
+  <div class="kepala-kartu"><h2>📲 Pasang di HP</h2></div>
+  <div class="isi-kartu">
+    <p class="huruf-kecil" style="margin:0">
+      Pemasangan aplikasi butuh alamat <b>domain dengan HTTPS</b> (mis.
+      <code>https://billing.domainanda.com</code>). Lewat alamat IP lokal
+      (http://192.168.…) browser tidak mengizinkannya.
+      Sementara ini Anda tetap bisa membuat pintasan: di Chrome ketuk ⋮ →
       <b>Tambahkan ke Layar Utama</b>.
     </p>
   </div>
 </section>
+<% } %>
 <%- include('../partials/kaki') %>

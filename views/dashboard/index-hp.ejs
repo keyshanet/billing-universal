@@ -169,17 +169,41 @@
        Profil Saya TIDAK diulang di sini: permintaan user 15 Des 2026 ("menu profil saya
        di hapus saja dan tombol keluar juga hapus") — keduanya sekarang ada di tombol
        avatar pada pita di atas. */%>
-  <% (menu || []).forEach(function (grup) { %>
-    <%
-      const item = (grup.item || []).filter(function (it) {
+  <%
+    /* Kelompok menu untuk beranda HP.
+       Permintaan user 16 Des 2026: "beranda menu laporan gabungkan ke kelompok administrasi"
+       → Laporan dipindahkan dari kelompok Keuangan ke Administrasi (hanya di BERANDA HP;
+       sidebar web tetap seperti semula). Bila Administrasi tidak ada untuk peran ini,
+       kelompok baru dibuat supaya Laporan tidak hilang. */
+    const grupHp = (menu || []).map(function (g) {
+      return { grup: g.grup, item: (g.item || []).filter(function (it) {
         return it.url !== base + '/dashboard' && it.url !== base + '/akun' && !urlTab.has(it.url);
+      }) };
+    }).filter(function (g) { return g.item.length; });
+
+    const laporanHp = [];
+    grupHp.forEach(function (g) {
+      g.item = g.item.filter(function (it) {
+        if (/(^|\/)laporan$/.test(it.url)) { laporanHp.push(it); return false; }
+        return true;
       });
-    %>
-    <% if (item.length) { %>
+    });
+    if (laporanHp.length) {
+      let adminHp = grupHp.filter(function (g) { return /administrasi/i.test(g.grup); })[0];
+      if (!adminHp) {
+        adminHp = { grup: 'Administrasi', item: [] };
+        grupHp.push(adminHp);
+      }
+      // Disisipkan paling depan supaya Laporan mudah ditemukan.
+      adminHp.item = laporanHp.concat(adminHp.item);
+    }
+  %>
+  <% grupHp.forEach(function (grup) { %>
+    <% if (grup.item.length) { %>
       <div class="hp-menu-grup">
         <div class="hp-menu-judul"><%= grup.grup %></div>
         <div class="hp-menu-grid">
-          <% item.forEach(function (it) { %>
+          <% grup.item.forEach(function (it) { %>
             <a class="hp-menu" href="<%= it.url %>" data-lembar>
               <span class="hp-menu-ikon"><%= it.ikon %>
                 <% if (it.badge) { %><span class="hp-menu-badge"><%= it.badge > 99 ? '99+' : it.badge %></span><% } %>
@@ -192,17 +216,5 @@
     <% } %>
   <% }); %>
 
-  <%/* PASANG APLIKASI DI HP (PWA). Tombol ini memakai window.pasangApp() di
-       public/js/app.js (beforeinstallprompt). Bila browser tidak mendukung, ditampilkan
-       panduan singkat — jangan dijanjikan hal yang tidak bisa dilakukan browser. */%>
-  <div class="hp-menu-grup">
-    <div class="hp-menu-judul">Aplikasi</div>
-    <div class="hp-menu-grid">
-      <a class="hp-menu" href="#" data-pasang-app title="Pasang aplikasi di layar utama HP">
-        <span class="hp-menu-ikon">📲</span>
-        <span class="hp-menu-teks">Instal HP</span>
-      </a>
-    </div>
-  </div>
-</div>
+
 <%- include('../partials/kaki') %>

@@ -42,6 +42,22 @@ function perangkatHp(req) {
 
 function versiAsetCacheReset() { cacheVersi = null; }
 
+/**
+ * Apakah aplikasi ini dibuka lewat ALAMAT AMAN sehingga bisa DIPASANG di HP (PWA)?
+ *
+ * Browser hanya mengizinkan pemasangan (dan service worker) dari HTTPS atau localhost.
+ * Lewat `http://192.168.10.10:3005` (IP lokal) pemasangan TIDAK BISA — jadi tombolnya
+ * tidak perlu ditawarkan (permintaan user 16 Des 2026: "saat diinstal pakai IP lokal
+ * tidak bisa diinstal di HP"). Dipakai di route Profil Saya.
+ * @param {import('express').Request} req
+ */
+function bisaPasang(req) {
+  const proto = String((req && req.headers && req.headers['x-forwarded-proto']) || (req && req.protocol) || '').toLowerCase();
+  const host = String((req && req.headers && (req.headers['x-forwarded-host'] || req.headers.host)) || '');
+  if (proto.split(',')[0].trim() === 'https') return true;
+  return /^(localhost|127\.0\.0\.1|\[::1\])(:|$)/.test(host);
+}
+
 function ikonUntuk(base) {
   const s = set.semua();
   const logo = s.logo_url
@@ -143,5 +159,5 @@ function manifestHandler(req, res) {
 
 module.exports = {
   versiAset, versiAsetCacheReset, ikonUntuk, globalsPublik, manifestHandler, hitungBase, lokalCadangan,
-  perangkatHp, POLA_HP,
+  perangkatHp, POLA_HP, bisaPasang,
 };

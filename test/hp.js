@@ -147,7 +147,7 @@ async function main() {
         .some((a) => /\/(dashboard|pelanggan|tagihan|kas|pengaturan)$/.test(a.getAttribute('href') || ''))));
     cek('setiap kotak menu bergaya lembar (data-lembar)',
       await hp.locator('a.hp-menu[data-lembar]').count()
-        === await hp.locator('a.hp-menu:not([data-pasang-app])').count());
+        === await hp.locator('a.hp-menu').count());
     cek('menu 3 kolom', await hp.evaluate(() =>
       getComputedStyle(document.querySelector('.hp-menu-grid')).gridTemplateColumns.split(' ').length === 3));
     cek('jarak antar kotak menu >=9px', await hp.evaluate(() =>
@@ -166,7 +166,21 @@ async function main() {
       return t.some((x) => /Profil Saya/.test(x)) && t.some((x) => /Keluar/.test(x));
     }), JSON.stringify(await hp.evaluate(() => [...document.querySelectorAll('.hp-akun-menu a, .hp-akun-menu button')].map((e) => e.textContent.trim()))));
     await hp.locator('.hp-akun summary').click();
-    cek('beranda punya tombol Instal aplikasi (PWA)', await hp.locator('[data-pasang-app]').count() >= 1);
+    // Permintaan user 16 Des 2026: tombol "Instal HP" DIHAPUS dari beranda (pindah ke
+    // Profil Saya, dan hanya untuk alamat domain/HTTPS).
+    cek('beranda tidak lagi punya tombol Instal HP', await hp.locator('[data-pasang-app]').count() === 0);
+    cek('Laporan digabung ke kelompok Administrasi', await hp.evaluate(() => {
+      const a = [...document.querySelectorAll('a.hp-menu')]
+        .find((x) => /\/laporan$/.test(x.getAttribute('href') || ''));
+      if (!a) return false;
+      const grup = a.closest('.hp-menu-grup');
+      return Boolean(grup) && /administrasi/i.test(grup.querySelector('.hp-menu-judul').textContent);
+    }));
+    cek('kelompok Keuangan tidak lagi berisi Laporan', await hp.evaluate(() => {
+      const g = [...document.querySelectorAll('.hp-menu-grup')]
+        .find((x) => /keuangan/i.test(x.querySelector('.hp-menu-judul').textContent));
+      return !g || ![...g.querySelectorAll('a.hp-menu')].some((a) => /\/laporan$/.test(a.getAttribute('href') || ''));
+    }));
     cek('palet HP navy (bukan ungu/abu)', await hp.evaluate(() => {
       const akar = getComputedStyle(document.body);
       const aksen = akar.getPropertyValue('--warna').trim().toLowerCase();
@@ -280,6 +294,59 @@ async function main() {
     cek('pengaturan tidak melebar di HP',
       await hp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth <= 1));
 
+    console.log('\n2c. Form "Tambah" tidak dobel + Pembaruan ringkas (16 Des 2026)');
+    // Permintaan user: "tambah akun yang saya tandai dobel dihilangkan saja karena sudah ada
+    // tombol tambah akun di atas, sama di menu yang dobel dihilangkan saja".
+    const formModal = [['/pppoe', 'form-akun'], ['/paket', 'form-paket'], ['/reseller', 'form-reseller'],
+      ['/pengguna', 'form-pengguna'], ['/nas', 'form-nas'], ['/profil-hotspot', 'form-profil'],
+      ['/voucher', 'form-voucher'], ['/kas', 'form-kas']];
+    for (const [j, fid] of formModal) {
+      await hp.goto(`http://127.0.0.1:${PORT}${j}`);
+      cek(`${j}: kartu form tidak tampil dobel di HP`, await hp.evaluate((id) => {
+        const el = document.getElementById(id);
+        return Boolean(el) && getComputedStyle(el).display === 'none';
+      }, fid));
+      const tombol = hp.locator('.aksi-kepala a', { hasText: /^\+ Tambah/ }).first();
+      if (await tombol.count()) {
+        await tombol.click();
+        await hp.waitForTimeout(250);
+        cek(`${j}: tombol "+ Tambah" di kepala halaman membuka modal`,
+          await hp.locator('#hp-modal.terbuka').count() === 1);
+        cek(`${j}: form terlihat di dalam modal`, await hp.locator('.hp-modal-isi form').count() >= 1);
+        await hp.locator('[data-modal-tutup]').click();
+        await hp.waitForTimeout(150);
+      }
+    }
+    // Saat MENGUBAH data (ada ?edit=), form harus tetap tampil di HP.
+    await hp.goto(`http://127.0.0.1:${PORT}/paket?edit=1`);
+    cek('form tetap tampil saat mengubah data (?edit=)', await hp.evaluate(() =>
+      getComputedStyle(document.getElementById('form-paket')).display !== 'none'));
+
+    // NAS: bagian "Lapor Sesi dari Router (API)" dihapus (permintaan user).
+    await hp.goto(`http://127.0.0.1:${PORT}/nas`);
+    cek('NAS tanpa bagian "Lapor Sesi"', await hp.evaluate(() => !/Lapor Sesi/.test(document.body.innerText)));
+    cek('NAS tanpa token API', await hp.evaluate(() => !/Token API/.test(document.body.innerText)));
+
+    // Pembaruan Sistem: ringkas seperti contoh, tanpa detail teknis.
+    await hp.goto(`http://127.0.0.1:${PORT}/pengaturan?bagian=sistem`);
+    cek('kartu "Pembaruan Sistem" ada', await hp.evaluate(() =>
+      [...document.querySelectorAll('.kepala-kartu h2')].some((e) => /Pembaruan Sistem/.test(e.textContent))));
+    cek('kartu pembaruan memuat Versi Saat Ini & Versi Terbaru', await hp.evaluate(() => {
+      const h = [...document.querySelectorAll('.kepala-kartu h2')].find((e) => /Pembaruan Sistem/.test(e.textContent));
+      const t = h.closest('.kartu').innerText;
+      return /Versi Saat Ini/.test(t) && /Versi Terbaru/.test(t);
+    }));
+    cek('kartu pembaruan punya tombol Periksa Update & Update Sekarang', await hp.evaluate(() => {
+      const h = [...document.querySelectorAll('.kepala-kartu h2')].find((e) => /Pembaruan Sistem/.test(e.textContent));
+      const t = h.closest('.kartu').innerText;
+      return /Periksa Update/.test(t) && /Update Sekarang/.test(t);
+    }));
+    cek('detail teknis pembaruan sudah dihapus', await hp.evaluate(() => {
+      const h = [...document.querySelectorAll('.kepala-kartu h2')].find((e) => /Pembaruan Sistem/.test(e.textContent));
+      const t = h.closest('.kartu').innerText;
+      return !/Folder aplikasi|Repositori|Cabang|Komit terakhir|git pull/.test(t);
+    }));
+
     console.log('\n3. Member & Tagihan di HP memakai kartu (seperti wifi-billing)');
     // Data contoh: 1 paket + 2 member + tagihan bulan ini (lewat route, bukan tulis DB).
     const bulan = await hp.evaluate(() => new Date().toISOString().slice(0, 7));
@@ -385,10 +452,9 @@ async function main() {
       const r = await navigator.serviceWorker.getRegistration();
       return Boolean(r);
     }));
-    cek('tombol Instal di HP ada di beranda & Profil Saya',
-      (await hp.locator('[data-pasang-app]').count()) >= 1);
+    cek('beranda tidak menawarkan Instal lagi', (await hp.locator('[data-pasang-app]').count()) === 0);
     await hp.goto(`http://127.0.0.1:${PORT}/akun`);
-    cek('tombol Instal juga ada di halaman Profil Saya', await hp.locator('[data-pasang-app]').count() >= 1);
+    cek('tombol Instal ada di halaman Profil Saya', await hp.locator('[data-pasang-app]').count() >= 1);
     await hp.locator('[data-pasang-app]').first().click();
     await hp.waitForTimeout(250);
     cek('tombol Instal menampilkan panduan (bukan diam)', await hp.locator('#hp-modal.terbuka').count() === 1);
@@ -398,6 +464,18 @@ async function main() {
     await hp.waitForTimeout(200);
 
     await hp.close();
+    console.log('\n5c. Pemasangan aplikasi hanya ditawarkan lewat alamat aman (16 Des 2026)');
+    // Permintaan user: "saat diinstal pakai IP lokal tidak bisa diinstal di HP" → tombol
+    // Instal hanya untuk HTTPS/domain (atau localhost saat menguji).
+    const Tampilan = require('../src/lib/tampilan');
+    const pasang = (headers) => Tampilan.bisaPasang({ headers, protocol: 'http' });
+    cek('domain HTTPS → boleh dipasang',
+      pasang({ host: 'billing.contoh.com', 'x-forwarded-proto': 'https' }) === true);
+    cek('IP lokal http → TIDAK ditawarkan',
+      pasang({ host: '192.168.10.10:3005' }) === false);
+    cek('localhost → boleh (untuk uji coba)',
+      pasang({ host: 'localhost:3005' }) === true);
+
     console.log('\n6. Tampilan WEB tidak berubah');
     const web = await browser.newPage({ userAgent: UA_WEB, viewport: { width: 1440, height: 900 } });
     await web.goto(`http://127.0.0.1:${PORT}/login`);

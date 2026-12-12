@@ -641,81 +641,80 @@
     </section>
   </div>
 
+  <%/* PEMBARUAN SISTEM — ringkas seperti contoh (permintaan user 16 Des 2026:
+       "untuk di pembaruan seperti contoh, jangan pakai detail lainnya, dihapus saja,
+        cukup seperti di contoh supaya profesional").
+       Isi kartu HANYA: judul, satu baris keterangan, kotak "Versi Saat Ini / Versi Terbaru",
+       satu baris status, dan dua tombol. Detail teknis (folder, remote, cabang, komit,
+       waktu cek, penjelasan git pull) DIHAPUS — masih bisa dilihat di docs/DEPLOYMENT. */%>
   <% if (pembaruan) { %>
     <section class="kartu antar-blok">
-      <div class="kepala-kartu">
-        <h2>Pembaruan Aplikasi (GitHub)</h2>
-        <span class="huruf-kecil">terpasang v<%= versi %></span>
-      </div>
+      <div class="kepala-kartu"><h2>Pembaruan Sistem</h2></div>
       <div class="isi-kartu">
+        <p class="huruf-kecil" style="margin:0 0 12px">Periksa update dan jalankan perintah update.</p>
+
         <% if (!pembaruan.repo) { %>
-          <div class="petunjuk">
-            <b>Pembaruan otomatis belum tersedia.</b><br>
-            <%= pembaruan.pesan %>
-          </div>
-          <div class="petunjuk antar-blok">
-            <b>Pasang dari GitHub (sekali saja):</b>
-            <pre style="white-space:pre-wrap;margin:6px 0 0">git clone &lt;alamat repo&gt; /opt/billing
-cd /opt/billing &amp;&amp; npm install --omit=dev
-PORT=3005 npm start</pre>
-            Setelah dipasang dengan cara itu, tombol <b>Perbarui</b> di halaman ini muncul dan
-            pembaruan berikutnya cukup satu klik. Database di folder <code>data/</code> tidak
-            pernah ikut berubah.
+          <div class="petunjuk" style="margin:0">
+            <b>Pembaruan otomatis belum tersedia.</b> Folder aplikasi ini bukan hasil
+            <code>git clone</code>, jadi pembaruan tidak bisa dijalankan dari sini.
           </div>
         <% } else { %>
-          <dl class="rincian">
-            <div class="rincian-baris"><dt>Folder aplikasi</dt><dd><code><%= pembaruan.folder %></code></dd></div>
-            <div class="rincian-baris"><dt>Repositori</dt><dd><%= pembaruan.remote %></dd></div>
-            <div class="rincian-baris"><dt>Cabang</dt><dd><%= pembaruan.cabang || '-' %></dd></div>
-            <div class="rincian-baris"><dt>Versi terpasang</dt><dd>v<%= versi %> · <code><%= pembaruan.komit %></code> <%= pembaruan.tanggal ? '(' + h.tanggalLabel(String(pembaruan.tanggal).slice(0, 10)) + ')' : '' %></dd></div>
-            <% if (pembaruan.pesanKomit) { %>
-              <div class="rincian-baris"><dt>Komit terakhir</dt><dd><%= pembaruan.pesanKomit %></dd></div>
-            <% } %>
-          </dl>
+          <%
+            const komitSaatIni = pembaruan.komit || '-';
+            const komitTerbaru = set.pembaruan_komit_terbaru || pembaruan.komitRemote || komitSaatIni;
+            const ketinggalan = Number(set.pembaruan_ketinggalan || 0);
+            const adaBaru = Boolean(set.pembaruan_ketinggalan) && ketinggalan > 0;
+            const perluUlang = String(set.pembaruan_perlu_mulai_ulang || '0') === '1';
+          %>
+          <div class="kotak-versi">
+            <div>
+              <span>Versi Saat Ini</span>
+              <b>v<%= versi %>-<%= komitSaatIni %></b>
+            </div>
+            <div>
+              <span>Versi Terbaru</span>
+              <b>v<%= versi %>-<%= komitTerbaru %></b>
+            </div>
+          </div>
+
+          <% if (adaBaru) { %>
+            <p class="teks-pembaruan baru">Versi baru tersedia.
+              <%= ketinggalan %> pembaruan belum terpasang.</p>
+          <% } else if (set.pembaruan_ketinggalan) { %>
+            <p class="teks-pembaruan">Aplikasi sudah versi terbaru.</p>
+          <% } else { %>
+            <p class="teks-pembaruan redup">Tekan <b>Periksa Update</b> untuk memeriksa versi terbaru.</p>
+          <% } %>
 
           <% if (pembaruan.kotor.length) { %>
-            <div class="pesan pesan-galat antar-blok"><span>⚠️</span>
-              Ada berkas yang diubah lokal (<%= pembaruan.kotor.length %>): <%= pembaruan.kotor.join('; ') %>.
-              Pembaruan otomatis ditolak supaya perubahan Anda tidak tertimpa.
+            <div class="pesan pesan-galat" style="margin:0 0 12px"><span>⚠️</span>
+              Ada berkas yang diubah lokal, jadi pembaruan otomatis ditolak supaya perubahan Anda
+              tidak tertimpa.
             </div>
           <% } %>
 
-          <div class="form-aksi antar-blok">
+          <div class="form-aksi">
             <form method="post" action="<%= base %>/pengaturan/pembaruan/cek">
-              <button class="btn" type="submit">🔍 Cek pembaruan</button>
+              <button class="btn tombol-garis" type="submit">Periksa Update</button>
             </form>
-            <% if (pembaruan.bisaTarik) { %>
-              <form method="post" action="<%= base %>/pengaturan/pembaruan/tarik"
-                    onsubmit="return confirm('Tarik pembaruan dari GitHub sekarang? Data pelanggan (folder data/) tidak disentuh, tetapi aplikasi perlu dijalankan ulang setelahnya.')">
-                <button class="btn btn-utama" type="submit">⬇️ Perbarui sekarang</button>
-              </form>
-            <% } %>
-            <% if (pembaruan.bisaMulaiUlang) { %>
+            <%/* Dua tombol selalu tampil (seperti contoh). "Update Sekarang" dinonaktifkan
+                 bila pembaruan otomatis memang tidak boleh dijalankan (mis. ada berkas yang
+                 diubah lokal) — jangan disembunyikan, karena tombol yang hilang membingungkan. */%>
+            <form method="post" action="<%= base %>/pengaturan/pembaruan/tarik"
+                  onsubmit="return confirm('Jalankan pembaruan sekarang? Data pelanggan (folder data/) tidak disentuh, tetapi aplikasi perlu dijalankan ulang setelahnya.')">
+              <button class="btn btn-utama" type="submit" <%= pembaruan.bisaTarik ? '' : 'disabled' %>>Update Sekarang</button>
+            </form>
+            <% if (perluUlang && pembaruan.bisaMulaiUlang) { %>
               <form method="post" action="<%= base %>/pengaturan/pembaruan/mulai-ulang"
                     onsubmit="return confirm('Mulai ulang aplikasi sekarang? Pengguna akan terputus beberapa detik.')">
-                <button class="btn" type="submit">🔄 Mulai ulang aplikasi</button>
+                <button class="btn btn-utama" type="submit">🔄 Mulai ulang aplikasi</button>
               </form>
             <% } %>
           </div>
 
-          <% if (s.pembaruan_cek) { %>
-            <div class="petunjuk antar-blok"><b>Cek terakhir:</b> <%= s.pembaruan_cek %>
-              <% if (s.pembaruan_cek_kapan) { %><span class="huruf-kecil">(<%= String(s.pembaruan_cek_kapan).slice(0, 16).replace('T', ' ') %> UTC)</span><% } %>
-            </div>
-          <% } %>
           <% if (s.pembaruan_hasil) { %>
-            <div class="petunjuk antar-blok"><b>Pembaruan terakhir:</b> <%= s.pembaruan_hasil %>
-              <% if (s.pembaruan_kapan) { %><span class="huruf-kecil">(<%= String(s.pembaruan_kapan).slice(0, 16).replace('T', ' ') %> UTC)</span><% } %>
-              <% if (s.pembaruan_berkas) { %><br><span class="huruf-kecil">Berkas berubah: <%= s.pembaruan_berkas %></span><% } %>
-            </div>
+            <p class="huruf-kecil" style="margin:10px 0 0"><%= s.pembaruan_hasil %></p>
           <% } %>
-
-          <div class="petunjuk antar-blok huruf-kecil">
-            Pembaruan memakai <code>git pull --ff-only</code> lalu <code>npm install --omit=dev</code> bila
-            dependensi berubah. Folder <code>data/</code> (database &amp; unggahan) diabaikan Git sehingga
-            data pelanggan tidak pernah tertimpa. Bila muncul perubahan skema, migrasi berjalan otomatis
-            saat aplikasi dijalankan ulang.
-          </div>
         <% } %>
       </div>
     </section>

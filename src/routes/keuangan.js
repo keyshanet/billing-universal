@@ -40,6 +40,9 @@ router.get('/kas', requireLogin, requireRole('admin', 'operator'), (req, res) =>
     judul: 'Kas & Buku Besar', rows, filter, laporan, kategori: KATEGORI,
     saldo: S.saldoKas(),
     bolehHapus: req.user.role === 'admin',
+    // Halaman ini tidak punya mode ubah; `edit` HARUS tetap ada karena view memakainya
+    // untuk memutuskan apakah kartu form disembunyikan di HP (data-form-modal).
+    edit: null,
   });
 });
 

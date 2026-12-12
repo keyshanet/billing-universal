@@ -3,7 +3,7 @@
   <div><h1>Profil Hotspot</h1><p>Kecepatan, harga, masa aktif, dan jumlah perangkat (shared users) per profil voucher.</p></div>
   <div class="aksi-kepala">
     <a class="btn" href="<%= base %>/voucher">🎟️ Voucher</a>
-    <a class="btn btn-utama" href="<%= base %>/profil-hotspot#form-profil">+ Tambah Profil</a>
+    <a class="btn btn-utama" href="<%= base %>/profil-hotspot#form-profil" data-modal="#form-profil" data-judul="Tambah Profil">+ Tambah Profil</a>
   </div>
 </div>
 
@@ -38,7 +38,7 @@
   </div>
 </section>
 
-<section class="kartu antar-blok" id="form-profil">
+<section<%= edit ? '' : ' data-form-modal' %> class="kartu antar-blok" id="form-profil">
   <div class="kepala-kartu"><h2><%= edit ? 'Ubah Profil ' + edit.nama : 'Tambah Profil Hotspot' %></h2></div>
   <div class="isi-kartu">
     <form class="form" method="post" action="<%= base %>/profil-hotspot/simpan">

@@ -102,6 +102,10 @@ const DEFAULT = {
   lisensi_pesan: '',
   lisensi_secret: '',                   // dibuat otomatis (tanda tangan balasan / verifikasi)
   sidik_instalasi: '',                  // dibuat otomatis, mengunci lisensi ke instalasi ini
+  // Kartu "Pembaruan Sistem" (Pengaturan → Sistem): hasil cek/pembaruan terakhir.
+  pembaruan_komit_terbaru: '',          // komit terbaru di server (hasil "Periksa Update")
+  pembaruan_ketinggalan: '',            // jumlah komit yang belum terpasang
+  pembaruan_perlu_mulai_ulang: '0',     // '1' = kode sudah diperbarui, aplikasi perlu dijalankan ulang
   lisensi_harga: '200000',
   lisensi_masa_bulan: '12',
   lisensi_tenggang_hari: '7',           // masa tenggang bila server lisensi tidak terjangkau

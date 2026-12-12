@@ -17,7 +17,7 @@
 </div>
 
 <div class="grid grid-2">
-  <section class="kartu" id="form-voucher">
+  <section<%= edit ? '' : ' data-form-modal' %> class="kartu" id="form-voucher">
     <div class="kepala-kartu"><h2>Generate Voucher</h2></div>
     <div class="isi-kartu">
       <% if (!profilList.length) { %>

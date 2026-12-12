@@ -14,7 +14,7 @@
 </div>
 
 <div class="grid grid-2">
-  <section class="kartu" id="form-paket">
+  <section<%= edit ? '' : ' data-form-modal' %> class="kartu" id="form-paket">
     <div class="kepala-kartu"><h2><%= edit ? 'Ubah Paket' : 'Tambah Paket' %></h2></div>
     <div class="isi-kartu">
       <% if (bolehUbah) { %>

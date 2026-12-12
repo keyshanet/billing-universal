@@ -128,6 +128,9 @@ router.post('/pengaturan/pembaruan/cek', requireLogin, requireRole('admin'), (re
   set.simpan({
     pembaruan_cek: hasil.pesan,
     pembaruan_cek_kapan: new Date().toISOString(),
+    // Komit terbaru di server (dipakai kolom "Versi Terbaru" pada kartu Pembaruan Sistem).
+    pembaruan_komit_terbaru: (hasil.ok && hasil.komitTerbaru) || '',
+    pembaruan_ketinggalan: String(hasil.ok ? hasil.ketinggalan : ''),
   });
   audit.catat(req, 'PEMBARUAN_CEK', hasil.pesan);
   req.flashSimpan(hasil.ok ? 'sukses' : 'galat', hasil.pesan);
@@ -141,6 +144,8 @@ router.post('/pengaturan/pembaruan/tarik', requireLogin, requireRole('admin'), (
     pembaruan_hasil: hasil.pesan,
     pembaruan_berkas: berkas,
     pembaruan_kapan: new Date().toISOString(),
+    // Menandai bahwa kode sudah diperbarui & aplikasi perlu dijalankan ulang.
+    pembaruan_perlu_mulai_ulang: hasil.ok && hasil.perluMulaiUlang ? '1' : '0',
   });
   audit.catat(req, 'PEMBARUAN_TARIK', hasil.pesan);
   req.flashSimpan(hasil.ok ? 'sukses' : 'galat', hasil.pesan);

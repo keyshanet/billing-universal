@@ -10,7 +10,7 @@
         <button class="btn" type="submit">🔄 Sinkronkan ke Router</button>
       </form>
     <% } %>
-    <a class="btn btn-utama" href="<%= base %>/pppoe#form-akun">+ Tambah Akun</a>
+    <a class="btn btn-utama" href="<%= base %>/pppoe#form-akun" data-modal="#form-akun" data-judul="Tambah Akun">+ Tambah Akun</a>
   </div>
 </div>
 
@@ -101,7 +101,7 @@
   </div>
 </section>
 
-<section class="kartu antar-blok" id="form-akun">
+<section<%= edit ? '' : ' data-form-modal' %> class="kartu antar-blok" id="form-akun">
   <div class="kepala-kartu"><h2><%= edit ? 'Ubah Akun ' + edit.username : 'Tambah Akun PPPoE' %></h2></div>
   <div class="isi-kartu">
     <% if (!bolehUbah) { %><p class="huruf-kecil">Hanya admin/operator yang bisa mengubah akun PPPoE.</p><% } else { %>

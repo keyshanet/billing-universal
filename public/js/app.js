@@ -332,17 +332,21 @@
     var t = h && h.textContent.trim();
     return t || cadangan || 'Tambah';
   };
-  document.querySelectorAll('a[data-modal]').forEach(function (a) {
-    a.addEventListener('click', function (e) {
-      var sel = a.getAttribute('data-modal');
-      if (!sel) return;
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
-      var el = document.querySelector(sel);
-      if (!el) return;                        // target tidak ada → biarkan tautan biasa
-      e.preventDefault();
-      bukaModal(el, judulDari(el, a.getAttribute('data-judul')));
+  // HANYA di tampilan HP: di WEB tautan "+ Tambah" tetap melompat ke form seperti biasa
+  // (tampilan web tidak boleh berubah).
+  if (document.body.classList.contains('hp-app')) {
+    document.querySelectorAll('a[data-modal]').forEach(function (a) {
+      a.addEventListener('click', function (e) {
+        var sel = a.getAttribute('data-modal');
+        if (!sel) return;
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
+        var el = document.querySelector(sel);
+        if (!el) return;                      // target tidak ada → biarkan tautan biasa
+        e.preventDefault();
+        bukaModal(el, judulDari(el, a.getAttribute('data-judul')));
+      });
     });
-  });
+  }
 
   // ======================================================================
   // PASANG APLIKASI DI HP (PWA)

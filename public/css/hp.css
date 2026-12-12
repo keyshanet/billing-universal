@@ -611,3 +611,27 @@ body.modal-terbuka { overflow: hidden; }
 /* Ruang bawah ekstra di halaman yang punya tombol "Tambah" mengambang (kelas dipasang
    public/js/app.js) supaya kartu terakhir tidak tertutup tombolnya. */
 body.hp-app.ada-fab .konten { padding-bottom: 92px; }
+
+/* ==========================================================================
+   FORM "TAMBAH" TIDAK DITAMPILKAN DOBEL DI HP (permintaan user 16 Des 2026:
+   "tambah akun yang saya tandai dobel dihilangkan saja karena sudah ada tombol
+   tambah akun di atas, sama di menu yang dobel dihilangkan saja").
+
+   Kartu form di bawah daftar (Paket, Reseller, Pengguna, Akun PPPoE, NAS, Profil
+   Hotspot, Voucher, Kas) diberi atribut `data-form-modal` oleh view TANPA `?edit=`.
+   Di HP kartunya disembunyikan dan dibuka lewat tombol "+ Tambah" (modal).
+   Saat sedang MENGUBAH data (`?edit=`), atribut itu tidak dipasang → form tetap tampil.
+
+   Aturan ini sengaja memakai `.konten [data-form-modal]`: modal (`.hp-modal`) dipasang
+   langsung di <body>, jadi form yang dipindahkan ke dalam modal TIDAK ikut tersembunyi.
+   ========================================================================== */
+body.hp-app .konten [data-form-modal] { display: none; }
+
+/* ---------- Kartu "Pembaruan Sistem" di HP ---------- */
+body.hp-app .kotak-versi {
+  grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 11px;
+  background: #fff; border-color: var(--hp-garis);
+}
+body.hp-app .kotak-versi b { font-size: .82rem; }
+body.hp-app .teks-pembaruan { font-size: .78rem; }
+body.hp-app .tombol-garis { background: #fff; color: var(--hp-gelap); border-color: var(--hp-garis); }

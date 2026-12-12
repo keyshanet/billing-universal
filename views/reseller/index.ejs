@@ -3,7 +3,7 @@
   <div><h1>Reseller</h1><p><%= rows.length %> reseller · total saldo titipan <b><%= h.rupiah(totalSaldo) %></b></p></div>
   <div class="aksi-kepala">
     <a class="btn" href="<%= base %>/saldo">💰 Semua Saldo</a>
-    <a class="btn btn-utama" href="<%= base %>/reseller#form-reseller">+ Tambah Reseller</a>
+    <a class="btn btn-utama" href="<%= base %>/reseller#form-reseller" data-modal="#form-reseller" data-judul="Tambah Reseller">+ Tambah Reseller</a>
   </div>
 </div>
 
@@ -46,7 +46,7 @@
 </section>
 
 <div class="grid grid-2 antar-blok">
-  <section class="kartu" id="form-reseller">
+  <section<%= edit ? '' : ' data-form-modal' %> class="kartu" id="form-reseller">
     <div class="kepala-kartu"><h2><%= edit ? 'Ubah ' + edit.nama : 'Tambah Reseller' %></h2></div>
     <div class="isi-kartu">
       <form class="form" method="post" action="<%= base %>/reseller/simpan">

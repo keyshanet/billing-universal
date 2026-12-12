@@ -489,6 +489,37 @@ Permintaan user (6 poin, dari foto beranda + foto halaman Pengaturan):
   benar-benar menyimpan + lembar menutup sendiri, modal form reseller tersimpan, grid Pengaturan,
   serta manifest/ikon/service worker untuk pemasangan PWA.
 
+### PENYEMPURNAAN HP LANJUTAN (16 Des 2026)
+Permintaan user (6 poin, dari foto layar HP):
+1. **Form "Tambah" tidak dobel lagi di HP.** Kartu form di bawah daftar (Akun PPPoE, Paket,
+   Reseller, Pengguna, NAS, Profil Hotspot, Voucher, Kas) diberi atribut `data-form-modal`
+   oleh view **hanya saat tidak `?edit=`**; `hp.css` menyembunyikannya lewat
+   `body.hp-app .konten [data-form-modal]{display:none}`. Tombol "+ Tambah" di kepala halaman
+   memakai `data-modal="#form-…"` (app.js memindahkan kartu ke modal). **Aturan CSS sengaja
+   memakai `.konten`**: modal dipasang di `<body>`, jadi form yang dipindahkan tidak ikut
+   tersembunyi. `a[data-modal]` HANYA diaktifkan saat `body.hp-app` → web tidak berubah.
+   Ingat: halaman yang dirender tanpa variabel `edit` (dulu `keuangan/kas`) harus diberi
+   `edit: null`, kalau tidak EJS error 500.
+2. **Tombol "Instal HP" dihapus dari beranda.** Kartu pasang aplikasi tinggal di Profil Saya,
+   dan **hanya muncul bila aplikasi dibuka lewat alamat aman** (`Tampilan.bisaPasang(req)`:
+   HTTPS/domain atau localhost). Lewat `http://IP-lokal` browser memang tidak mengizinkan
+   pemasangan, jadi ditampilkan satu baris keterangan (butuh domain/HTTPS, atau pakai
+   "Tambahkan ke Layar Utama"). **Wujudnya seperti wifi-billing**: tidak menawarkan yang
+   pasti gagal.
+3. **Laporan digabung ke kelompok Administrasi** di beranda HP (dari Keuangan). Sidebar web
+   TIDAK berubah.
+4. **Kartu "Pembaruan Sistem" ditulis ulang ringkas** (Pengaturan → Sistem): judul, satu baris
+   keterangan, kotak "Versi Saat Ini / Versi Terbaru", satu baris status, dua tombol
+   (Periksa Update / Update Sekarang). Detail teknis (folder, remote, cabang, komit terakhir,
+   waktu cek, penjelasan git pull) DIHAPUS. `pembaruan.info()` kini menyertakan `komitRemote`,
+   `cek()` menyertakan `komitTerbaru`; route menyimpan `pembaruan_komit_terbaru` &
+   `pembaruan_ketinggalan`, dan menandai `pembaruan_perlu_mulai_ulang` setelah tarik berhasil.
+   Tombol "Update Sekarang" SELALU tampil (dinonaktifkan bila `bisaTarik` false).
+5. **NAS: bagian "Lapor Sesi dari Router (API)" dihapus** dari halaman (endpoint
+   `POST /api/sesi/lapor` tetap ada karena dipakai uji/skrip router, hanya UI-nya hilang).
+- Uji: `npm run test:hp` (**185 cek**, 16 Des 2026) — termasuk form tidak dobel, `data-modal`,
+  NAS tanpa Lapor Sesi, kartu pembaruan ringkas, dan `bisaPasang()` (HTTPS vs IP lokal).
+
 ### PERPANJANGAN AKUN TENANT (10 Des 2026)
 Pertanyaan user: "satu server, multi tenant, akun tenant perpanjang per tahun — bisa?" Bisa, dan
 INI yang semula rusak lalu diperbaiki (jangan diulang):

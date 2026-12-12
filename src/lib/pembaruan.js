@@ -99,6 +99,11 @@ function info(folder = cfg.AKAR) {
   hasil.remote = git(dir, 'config', '--get', 'remote.origin.url').keluaran || '';
   const u = git(dir, 'rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}');
   hasil.upstream = u.ok && u.keluaran && !u.keluaran.includes('@{u}') ? u.keluaran : '';
+  // Komit TERBARU yang sudah diketahui secara lokal (hasil `git fetch` terakhir). Dipakai
+  // kartu "Pembaruan Sistem" untuk kolom "Versi Terbaru" tanpa harus menghubungi jaringan.
+  const terbaru = git(dir, 'rev-parse', '--short=7', hasil.upstream || `origin/${hasil.cabang || 'HEAD'}`);
+  hasil.komitRemote = terbaru.ok ? terbaru.keluaran : '';
+
   const status = git(dir, 'status', '--porcelain', '--untracked-files=no');
   hasil.kotor = status.ok && status.keluaran
     ? status.keluaran.split('\n').map((b) => b.trim()).filter(Boolean).slice(0, 20)
@@ -133,10 +138,12 @@ function cek(folder = cfg.AKAR) {
     return { ok: false, pesan: `Cabang "${rujukan}" tidak ditemukan di remote: ${hitung.galat || ''}`.trim() };
   }
   const ketinggalan = Number(hitung.keluaran) || 0;
+  const komitTerbaru = git(i.folder, 'rev-parse', '--short=7', rujukan);
   return {
     ok: true,
     ketinggalan,
     rujukan,
+    komitTerbaru: komitTerbaru.ok ? komitTerbaru.keluaran : '',
     pesan: ketinggalan === 0
       ? 'Aplikasi sudah versi terbaru.'
       : `Ada ${ketinggalan} pembaruan di ${rujukan} yang belum terpasang.`,

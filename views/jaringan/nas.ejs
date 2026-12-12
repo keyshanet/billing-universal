@@ -1,6 +1,11 @@
 <%- include('../partials/kepala') %>
 <div class="kepala-halaman">
   <div><h1>NAS / Router</h1><p>Daftar perangkat yang melayani pelanggan (MikroTik/OLT/perangkat lain).</p></div>
+  <div class="aksi-kepala">
+    <%/* data-modal hanya berlaku di HP (kartu formnya disembunyikan di sana); di web
+         tautan ini tetap melompat ke form seperti biasa. */%>
+    <a class="btn btn-utama" href="<%= base %>/nas#form-nas" data-modal="#form-nas" data-judul="Tambah NAS">+ Tambah NAS</a>
+  </div>
 </div>
 
 <section class="kartu">
@@ -61,7 +66,7 @@
     </div>
   </section>
 
-  <section class="kartu" id="form-nas">
+  <section<%= edit ? '' : ' data-form-modal' %> class="kartu" id="form-nas">
     <div class="kepala-kartu"><h2><%= edit ? 'Ubah ' + edit.nama : 'Tambah NAS / Router' %></h2></div>
     <div class="isi-kartu">
       <form class="form" method="post" action="<%= base %>/nas/simpan">
@@ -116,29 +121,6 @@
     </div>
   </section>
 
-  <section class="kartu">
-    <div class="kepala-kartu"><h2>Lapor Sesi dari Router (API)</h2></div>
-    <div class="isi-kartu">
-      <p class="huruf-kecil">Aplikasi menerima laporan sesi aktif dari skrip router, supaya daftar online/offline otomatis terisi.</p>
-      <dl class="rincian">
-        <div class="rincian-baris"><dt>Alamat</dt><dd>POST <%= base %>/api/sesi/lapor</dd></div>
-        <div class="rincian-baris"><dt>Header</dt><dd>X-Api-Token: &lt;token&gt;</dd></div>
-      </dl>
-      <div class="petunjuk antar-blok">
-        <b>Token API:</b> <code><%= set.api_token ? set.api_token : '(belum dibuat)' %></code>
-        <form method="post" action="<%= base %>/pengaturan/token-baru" style="display:inline">
-          <button class="btn btn-kecil" type="submit" data-konfirmasi="Buat token API baru? Skrip router lama harus diperbarui.">Buat token baru</button>
-        </form>
-      </div>
-      <div class="petunjuk antar-blok">
-        <b>Contoh body JSON:</b>
-        <pre style="white-space:pre-wrap;margin:6px 0 0">
-{ "nas": "Router Pusat",
-  "sesi": [ { "username": "budi01", "ip": "10.10.0.2", "rx": 12345, "tx": 6789, "uptime": 3600 } ] }</pre>
-        Sesi aktif yang tidak ada di daftar akan otomatis ditutup (dianggap sudah putus).
-      </div>
-    </div>
-  </section>
 </div>
 
 <%/* Tombol "Tambah" gaya MODAL (permintaan user 15 Des 2026: "di semua menu yang

@@ -13,7 +13,11 @@ router.get('/akun', requireLogin, (req, res) => {
   const kode = req.tenant ? req.tenant.kode : db.KODE_UTAMA;
   const sesi = db.utama.prepare(`SELECT * FROM sessions WHERE user_id = ? AND COALESCE(pembeli, 'utama') = ?
       ORDER BY dibuat DESC LIMIT 20`).all(req.user.id, kode);
-  res.render('akun/index', { judul: 'Profil Saya', sesi, token: req.token });
+  // Pemasangan aplikasi di HP (PWA) HANYA bisa dari alamat aman (HTTPS/domain). Lewat
+  // http://IP-lokal browser tidak mengizinkan pemasangan (dan service worker tidak jalan),
+  // jadi kartunya tidak ditawarkan — lihat permintaan user 16 Des 2026.
+  const bisaPasang = require('../lib/tampilan').bisaPasang(req);
+  res.render('akun/index', { judul: 'Profil Saya', sesi, token: req.token, bisaPasang });
 });
 
 router.post('/akun/simpan', requireLogin, (req, res) => {

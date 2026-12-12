@@ -1,7 +1,7 @@
 <%- include('../partials/kepala') %>
 <div class="kepala-halaman">
   <div><h1>Pengguna</h1><p>Akun yang bisa masuk ke aplikasi (admin, operator, reseller, pelanggan).</p></div>
-  <div class="aksi-kepala"><a class="btn btn-utama" href="<%= base %>/pengguna#form-pengguna">+ Tambah Pengguna</a></div>
+  <div class="aksi-kepala"><a class="btn btn-utama" href="<%= base %>/pengguna#form-pengguna" data-modal="#form-pengguna" data-judul="Tambah Pengguna">+ Tambah Pengguna</a></div>
 </div>
 
 <section class="kartu">
@@ -49,7 +49,7 @@
   </div>
 </section>
 
-<section class="kartu antar-blok" id="form-pengguna">
+<section<%= edit ? '' : ' data-form-modal' %> class="kartu antar-blok" id="form-pengguna">
   <div class="kepala-kartu"><h2><%= edit ? 'Ubah Pengguna ' + edit.nama : 'Tambah Pengguna' %></h2></div>
   <div class="isi-kartu">
     <form class="form" method="post" action="<%= base %>/pengguna/simpan">
