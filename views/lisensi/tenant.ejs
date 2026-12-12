@@ -1,0 +1,59 @@
+<%- include('../partials/kepala') %>
+<%/* LISENSI AKUN PENYEWA (model terpusat, 18 Des 2026).
+     Hanya MENAMPILKAN status. Kode lisensi penyewa dipasang/diperpanjang oleh PENJUAL di panel
+     /pembeli, jadi jangan menambahkan isian kode, pilihan mode, atau alamat server lisensi di
+     halaman ini (alamat server lisensi tidak boleh diketahui penyewa). */%>
+<div class="kepala-halaman">
+  <div>
+    <h1>Lisensi Akun</h1>
+    <p>Masa berlaku akun ini diatur oleh penjual aplikasi.</p>
+  </div>
+</div>
+
+<div class="chip-baris">
+  <span class="chip">Akun <b><%= status.nama || status.kode %></b></span>
+  <span class="chip">Status <b><%= status.perluKunci ? (status.keadaan === 'nonaktif' ? 'dinonaktifkan'
+      : status.keadaan === 'belum_aktif' ? 'belum aktif' : 'berakhir') : (status.keadaan === 'segera_berakhir' ? 'segera berakhir' : 'aktif') %></b></span>
+  <span class="chip">Berlaku sampai <b><%= status.sampai || '-' %></b></span>
+  <% if (status.sisaHari !== null) { %><span class="chip">Sisa <b><%= status.sisaHari %> hari</b></span><% } %>
+</div>
+
+<% if (status.pesan) { %>
+  <div class="pesan <%= status.perluKunci ? 'pesan-galat' : 'pesan-sukses' %>"><span>ℹ️</span><%= status.pesan %></div>
+<% } %>
+
+<div class="grid grid-2">
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Masa Berlaku</h2></div>
+    <div class="isi-kartu">
+      <dl class="rincian">
+        <div class="rincian-baris"><dt>Akun</dt><dd><%= status.nama || status.kode %></dd></div>
+        <div class="rincian-baris"><dt>Kode akun</dt><dd><code><%= status.kode %></code></dd></div>
+        <div class="rincian-baris"><dt>Berlaku sampai</dt><dd><%= status.sampai || '-' %></dd></div>
+        <div class="rincian-baris"><dt>Sisa hari</dt><dd><%= status.sisaHari === null ? '—' : status.sisaHari + ' hari' %></dd></div>
+      </dl>
+      <form class="form-aksi antar-blok" method="post" action="<%= base %>/lisensi/cek-sekarang">
+        <button class="btn" type="submit">🔄 Cek status sekarang</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Perpanjangan</h2></div>
+    <div class="isi-kartu">
+      <p class="huruf-kecil" style="margin:0 0 10px">
+        Perpanjangan dilakukan penjual aplikasi. Setelah pembayaran dikonfirmasi, masa berlaku
+        diperbarui otomatis pada pemeriksaan berikutnya (atau tekan <b>Cek status sekarang</b>).
+        Data pelanggan, tagihan, dan riwayat <b>tidak pernah dihapus</b> walau masa berlaku habis.
+      </p>
+      <% if (set.no_whatsapp_admin) { %>
+        <div class="form-aksi">
+          <a class="btn btn-utama" href="https://wa.me/<%= h.normalWa(set.no_whatsapp_admin) %>" target="_blank" rel="noopener">💬 Hubungi penjual</a>
+        </div>
+      <% } else { %>
+        <p class="huruf-kecil">Hubungi penjual aplikasi untuk memperpanjang.</p>
+      <% } %>
+    </div>
+  </section>
+</div>
+<%- include('../partials/kaki') %>

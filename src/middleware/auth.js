@@ -30,9 +30,14 @@ function sesi(req, res, next) {
   const token = req.cookies ? req.cookies[NAMA_COOKIE] : null;
   req.token = token || null;
   req.user = null;
+  // Konteks database: default database utama (instalasi/pemilik). Kalau sesi tercatat milik
+  // seorang PENYEWA (model terpusat 18 Des 2026), seluruh permintaan dijalankan di dalam
+  // konteks database penyewa itu — jadi semua `db.prepare(...)` yang sudah ada otomatis
+  // menuju data penyewa tanpa satu pun view/route perlu diubah.
+  req.kodeTenant = db.KODE_UTAMA;
   if (!token) return next();
 
-  // Sesi SELALU di database utama (`db.utama`), lalu pengguna dimuat dari database pembeli
+  // Sesi SELALU di database utama (`db.utama`), lalu pengguna dimuat dari database penyewa
   // yang tercatat di sesi itu. Lihat catatan di src/db.js soal alasan sesi dipusatkan.
   const baris = db.utama.prepare(`SELECT * FROM sessions
       WHERE token = ? AND kedaluwarsa > datetime('now','localtime')`).get(token);
@@ -42,30 +47,39 @@ function sesi(req, res, next) {
     req.token = null;
     return next();
   }
-  const kodeSesi = baris.pembeli ? String(baris.pembeli) : db.KODE_UTAMA;
-  const kodePermintaan = req.tenant ? req.tenant.kode : db.KODE_UTAMA;
-  req.sesiPembeli = kodeSesi;
-  if (kodeSesi !== kodePermintaan) {
-    // Sesi milik pembeli lain (atau penyedia) TIDAK dipakai di jalur ini, dan cookie-nya
-    // SENGAJA TIDAK dihapus: pengguna hanya diminta masuk di jalur yang benar.
-    return next();
-  }
-  const pengguna = db.jalankanDalam(kodeSesi, () => db.prepare('SELECT * FROM users WHERE id = ?').get(baris.user_id));
-  if (!pengguna) {
+  const kodeSesi = baris.pembeli ? String(baris.pembeli).toLowerCase() : db.KODE_UTAMA;
+  // Penyewa yang sudah dihapus/dinonaktifkan dari tabel master: sesinya tidak dipakai.
+  const pembeli = kodeSesi === db.KODE_UTAMA ? null : db.ambilPembeli(kodeSesi);
+  if (kodeSesi !== db.KODE_UTAMA && !pembeli) {
     db.utama.prepare('DELETE FROM sessions WHERE token = ?').run(token);
     res.clearCookie(NAMA_COOKIE);
     req.token = null;
     return next();
   }
-  req.user = pengguna;
-  res.setHeader('Cache-Control', 'no-store');
-  return next();
+  // Jalankan SISA permintaan di dalam konteks database penyewa (AsyncLocalStorage).
+  return db.jalankanDalam(kodeSesi, () => {
+    req.kodeTenant = kodeSesi;
+    req.sesiPembeli = kodeSesi;
+    if (pembeli) req.tenant = { kode: kodeSesi, pembeli };
+    const pengguna = db.prepare('SELECT * FROM users WHERE id = ?').get(baris.user_id);
+    if (!pengguna) {
+      db.utama.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+      res.clearCookie(NAMA_COOKIE);
+      req.token = null;
+      return next();
+    }
+    req.user = pengguna;
+    res.setHeader('Cache-Control', 'no-store');
+    return next();
+  });
 }
 
 function buatSesi(res, userId, req) {
   const token = h.tokenAcak(24);
   const kedaluwarsa = new Date(Date.now() + cfg.SESI_JAM * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ');
-  const kode = req.tenant ? req.tenant.kode : db.KODE_UTAMA;
+  // Penyewa ditentukan oleh PEMANGGIL (hasil pencarian akun saat login), bukan dari URL:
+  // model terpusat memakai SATU alamat, jadi tidak ada awalan /t/<kode>.
+  const kode = (req && (req.kodeTenant || (req.tenant && req.tenant.kode))) || db.KODE_UTAMA;
   db.utama.prepare('INSERT INTO sessions (token, user_id, ip, agent, kedaluwarsa, pembeli) VALUES (?, ?, ?, ?, ?, ?)')
     .run(token, userId, (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(),
       String(req.headers['user-agent'] || '').slice(0, 200), kedaluwarsa, kode === db.KODE_UTAMA ? null : kode);

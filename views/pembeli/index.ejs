@@ -1,0 +1,157 @@
+<%- include('../partials/kepala') %>
+<%/* PANEL PENYEWA (model terpusat, 18 Des 2026).
+     Hanya untuk pemilik aplikasi (database utama). Akun penyewa DIBUATKAN di sini — tidak ada
+     formulir pendaftaran publik. Setiap penyewa punya database sendiri, dan kode lisensinya
+     diterbitkan di server lisensi terpisah lalu diverifikasi berkala oleh aplikasi ini.
+     Alamat server lisensi HANYA ditampilkan di halaman ini (jangan dibawa ke halaman penyewa). */%>
+<div class="kepala-halaman">
+  <div>
+    <h1>Pembeli / Penyewa</h1>
+    <p>Akun penyewa yang memakai aplikasi ini. Setiap penyewa punya data sendiri dan lisensi sendiri.</p>
+  </div>
+  <div class="aksi-kepala">
+    <a class="btn btn-utama" href="#form-penyewa">+ Tambah Penyewa</a>
+  </div>
+</div>
+
+<div class="chip-baris">
+  <span class="chip">Jumlah penyewa <b><%= rows.length %></b></span>
+  <span class="chip">Aktif <b><%= rows.filter(function (r) { return !r.statusLisensi.perluKunci; }).length %></b></span>
+  <span class="chip">Terkunci <b><%= rows.filter(function (r) { return r.statusLisensi.perluKunci; }).length %></b></span>
+  <span class="chip">Server lisensi <b><%= server.alamat %></b></span>
+</div>
+
+<div class="petunjuk huruf-kecil" style="margin-bottom:16px">
+  Cara kerja: buat kode lisensi untuk penyewa di panel server lisensi, lalu tempel kodenya di sini.
+  Aplikasi memeriksa lisensi penyewa ke server lisensi setiap beberapa jam; bila masa berlaku habis,
+  hanya akun penyewa itu yang terkunci (penyewa lain tetap jalan) dan datanya tidak dihapus.
+</div>
+
+<section class="kartu">
+  <div class="kepala-kartu"><h2>Daftar Penyewa</h2><span class="huruf-kecil"><%= rows.length %> akun</span></div>
+  <div class="bungkus-tabel">
+    <table class="tabel">
+      <thead><tr><th>Penyewa</th><th>Lisensi</th><th>Berlaku sampai</th><th class="tengah">Pengguna</th><th>Status akun</th><th class="kanan">Aksi</th></tr></thead>
+      <tbody>
+        <% if (!rows.length) { %>
+          <tr><td colspan="6" class="kosong">Belum ada penyewa. Tambahkan lewat formulir di bawah.</td></tr>
+        <% } %>
+        <% rows.forEach(function (p) { %>
+          <% const st = p.statusLisensi; %>
+          <tr>
+            <td>
+              <b><%= p.nama %></b>
+              <div class="kecil">kode: <code><%= p.kode %></code><%= p.berjalan ? '' : ' · database belum terbuka' %></div>
+              <% if (p.kontak) { %><div class="kecil">WA: <%= p.kontak %></div><% } %>
+              <% if (p.email) { %><div class="kecil"><%= p.email %></div><% } %>
+            </td>
+            <td>
+              <span class="badge <%= !st.perluKunci ? 'badge-hijau' : (st.keadaan === 'tenggang' ? 'badge-kuning' : 'badge-merah') %>">
+                <%= !st.perluKunci ? (st.keadaan === 'segera_berakhir' ? 'segera berakhir' : 'aktif')
+                  : (st.keadaan === 'nonaktif' ? 'akun nonaktif' : st.keadaan === 'belum_aktif' ? 'belum ada lisensi' : 'berakhir') %>
+              </span>
+              <% if (st.kodeLisensi) { %><div class="kecil"><code><%= st.kodeLisensi %></code></div><% } %>
+              <% if (st.pesan) { %><div class="kecil"><%= st.pesan %></div><% } %>
+            </td>
+            <td><%= st.sampai || '-' %><% if (st.sisaHari !== null) { %><div class="kecil"><%= st.sisaHari %> hari</div><% } %></td>
+            <td class="tengah"><%= p.jumlahPengguna %></td>
+            <td>
+              <span class="badge <%= p.status === 'aktif' ? 'badge-hijau' : 'badge-abu' %>"><%= p.status %></span>
+            </td>
+            <td class="aksi-baris">
+              <form method="post" action="<%= base %>/pembeli/<%= p.id %>/cek" style="display:inline">
+                <button class="btn btn-kecil" type="submit">🔄 Cek lisensi</button>
+              </form>
+              <form method="post" action="<%= base %>/pembeli/<%= p.id %>/status" style="display:inline"
+                    data-konfirmasi="<%= p.status === 'aktif' ? 'Nonaktifkan akun penyewa ' + p.nama + '? Datanya tidak dihapus.' : 'Aktifkan kembali ' + p.nama + '?' %>">
+                <input type="hidden" name="status" value="<%= p.status === 'aktif' ? 'nonaktif' : 'aktif' %>">
+                <button class="btn btn-kecil <%= p.status === 'aktif' ? '' : 'btn-utama' %>" type="submit">
+                  <%= p.status === 'aktif' ? '⏸ Nonaktifkan' : '▶️ Aktifkan' %>
+                </button>
+              </form>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="6" class="kecil" style="background:rgba(0,0,0,.02)">
+              <div class="form-dua" style="margin:0">
+                <form class="form" method="post" action="<%= base %>/pembeli/<%= p.id %>/lisensi">
+                  <div class="form-baris" style="margin:0">
+                    <label for="lis-<%= p.id %>">Kode lisensi penyewa (dari server lisensi)</label>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap">
+                      <input type="text" id="lis-<%= p.id %>" name="lisensi_kode" value="<%= st.kodeLisensi %>"
+                             placeholder="LIS-XXXX-XXXX-XXXX" style="flex:1 1 200px">
+                      <button class="btn btn-kecil btn-utama" type="submit">💾 Pasang &amp; cek</button>
+                    </div>
+                  </div>
+                </form>
+                <form class="form" method="post" action="<%= base %>/pembeli/<%= p.id %>/sandi">
+                  <div class="form-baris" style="margin:0">
+                    <label for="sandi-<%= p.id %>">Atur ulang sandi admin penyewa</label>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap">
+                      <input type="text" id="sandi-<%= p.id %>" name="sandi" placeholder="sandi baru (min 6)" style="flex:1 1 160px">
+                      <button class="btn btn-kecil" type="submit">🔑 Simpan</button>
+                    </div>
+                  </div>
+                </form>
+              </div>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="kartu antar-blok" id="form-penyewa">
+  <div class="kepala-kartu"><h2>Tambah Penyewa</h2></div>
+  <div class="isi-kartu">
+    <form class="form" method="post" action="<%= base %>/pembeli/tambah">
+      <div class="form-dua">
+        <div class="form-baris">
+          <label for="nama">Nama penyewa / usaha</label>
+          <input type="text" id="nama" name="nama" required placeholder="mis. ASA IT">
+          <small>Dipakai juga sebagai nama aplikasi penyewa (bisa mereka ubah sendiri).</small>
+        </div>
+        <div class="form-baris">
+          <label for="kode">Kode penyewa (opsional)</label>
+          <input type="text" id="kode" name="kode" placeholder="asa-it">
+          <small>Kosongkan untuk dibuat otomatis dari nama. Huruf kecil/angka/tanda hubung.</small>
+        </div>
+      </div>
+      <div class="form-dua">
+        <div class="form-baris">
+          <label for="kontak">Nomor WhatsApp penyewa</label>
+          <input type="tel" id="kontak" name="kontak" placeholder="08xxxxxxxxxx">
+        </div>
+        <div class="form-baris">
+          <label for="lisensi_kode">Kode lisensi penyewa</label>
+          <input type="text" id="lisensi_kode" name="lisensi_kode" placeholder="LIS-XXXX-XXXX-XXXX">
+          <small>Terbitkan dulu di panel server lisensi. Boleh dikosongkan dan diisi nanti —
+            akun penyewa tetap terkunci sampai kodenya ada.</small>
+        </div>
+      </div>
+      <div class="form-tiga">
+        <div class="form-baris">
+          <label for="nama_admin">Nama admin penyewa</label>
+          <input type="text" id="nama_admin" name="nama_admin" placeholder="Admin ASA" >
+        </div>
+        <div class="form-baris">
+          <label for="email_admin">Email admin (untuk masuk)</label>
+          <input type="email" id="email_admin" name="email_admin" required placeholder="admin@asait.id">
+        </div>
+        <div class="form-baris">
+          <label for="sandi">Password admin</label>
+          <input type="text" id="sandi" name="sandi" required placeholder="minimal 6 karakter">
+          <small>Berikan kepada penyewa; mereka bisa menggantinya di Profil Saya.</small>
+        </div>
+      </div>
+      <div class="form-aksi"><button class="btn btn-utama" type="submit">➕ Buat Akun Penyewa</button></div>
+    </form>
+    <div class="petunjuk antar-blok huruf-kecil">
+      Penyewa masuk lewat <b>alamat yang sama</b> dengan email/WhatsApp dan password di atas —
+      aplikasi otomatis mengarahkan ke akunnya sendiri. Tidak ada halaman pendaftaran publik.
+      Setiap penyewa memakai database terpisah, jadi data pelanggan tidak pernah tercampur.
+    </div>
+  </div>
+</section>
+<%- include('../partials/kaki') %>

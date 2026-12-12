@@ -23,12 +23,33 @@ const BEBAS = [
   '/bayar', '/lisensi-berakhir', '/lisensi-bayar', '/lisensi', '/logout', '/setup',
 ];
 
+/**
+ * Apakah server ini menjadi INDUK penyewa (model terpusat, 18 Des 2026)?
+ * Kalau ya, halaman `/login` harus tetap terbuka walau lisensi instalasi induk habis — pengguna
+ * penyewa (yang lisensinya masih aktif) harus bisa masuk di alamat yang sama.
+ * Instalasi biasa (tanpa penyewa, mis. server pembeli yang memasang sendiri) TETAP mengunci
+ * `/login` seperti sebelumnya (permintaan pemilik aplikasi: "login diblokir").
+ */
+function adaPenyewa() {
+  try {
+    return require('../db').daftarPembeli().length > 0;
+  } catch (e) {
+    return false;
+  }
+}
+
 function penjagaLisensi(req, res, next) {
+  // Permintaan milik PENYEWA (model terpusat) TIDAK dijaga lisensi instalasi: satu instalasi
+  // induk yang lisensinya habis tidak boleh memutus semua penyewa. Penyewa punya penjaganya
+  // sendiri (src/middleware/tenant.js) yang memeriksa lisensi penyewa itu.
+  if (req.kodeTenant && req.kodeTenant !== require('../db').KODE_UTAMA) return next();
   const st = Lisensi.status();
   res.locals.lisensi = st;
   if (!st.perluKunci) return next();
   const jalur = req.path || '/';
-  if (BEBAS.some((p) => jalur === p || jalur.startsWith(`${p}/`) || jalur.startsWith(p))) return next();
+  const bebas = BEBAS.slice();
+  if (adaPenyewa()) bebas.push('/login');
+  if (bebas.some((p) => jalur === p || jalur.startsWith(`${p}/`) || jalur.startsWith(p))) return next();
   if (req.xhr || String(req.headers.accept || '').includes('application/json')) {
     return res.status(402).json({ ok: false, error: 'Masa berlaku aplikasi berakhir', lisensi: st });
   }

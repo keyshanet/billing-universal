@@ -26,6 +26,9 @@ const path = require('path');
 const { chromium } = require('playwright');
 
 const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'bu-hp-'));
+// DB_PATH untuk PROSES UJI ini juga: sebagian pemeriksaan me-require modul aplikasi langsung
+// (mis. src/lib/tampilan). Tanpa ini modul membuka data/billing.db yang sebenarnya.
+process.env.DB_PATH = path.join(DIR, 'b.db');
 const { beriLisensi } = require('./bantu');
 beriLisensi(path.join(DIR, 'b.db'));
 const PORT = Number(process.env.PORT_HP || 3984);

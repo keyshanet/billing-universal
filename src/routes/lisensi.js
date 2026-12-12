@@ -32,6 +32,14 @@ const router = express.Router();
 /* ------------------------------------------------- halaman aktivasi (pembeli) */
 
 router.get('/lisensi', (req, res) => {
+  // PENYEWA (model terpusat): lisensi diatur penjual di panel /pembeli — penyewa hanya melihat
+  // status & tanggal berlakunya. Jangan tampilkan formulir aktivasi/alamat server lisensi.
+  if (req.tenant) {
+    return res.render('lisensi/tenant', {
+      judul: 'Lisensi Akun',
+      status: req.lisensiTenant || { kode: req.tenant.kode, nama: req.tenant.pembeli.nama, keadaan: 'aktif' },
+    });
+  }
   res.render('lisensi/index', {
     judul: 'Lisensi Aplikasi',
     lisensi: Lisensi.status(),
@@ -47,6 +55,10 @@ router.get('/lisensi', (req, res) => {
  * JANGAN menghidupkan kembali pilihan mode/uji coba di halaman Lisensi.
  */
 router.post('/lisensi/simpan', requireLogin, requireRole('admin'), (req, res) => {
+  if (req.tenant) {
+    req.flashSimpan('galat', 'Lisensi akun ini diatur penjual aplikasi.');
+    return res.redirect(`${req.BASE}/lisensi`);
+  }
   const isi = { lisensi_mode: 'pembeli' };
   const alamat = String(req.body.lisensi_url || '').trim().replace(/\/+$/, '');
   if (alamat) isi.lisensi_url = alamat;
@@ -61,6 +73,10 @@ router.post('/lisensi/simpan', requireLogin, requireRole('admin'), (req, res) =>
 
 // Aktivasi/pemeriksaan kode lisensi di instalasi ini.
 router.post('/lisensi/aktifkan', async (req, res) => {
+  if (req.tenant) {
+    req.flashSimpan('galat', 'Lisensi penyewa dipasang oleh penjual aplikasi, bukan dari halaman ini.');
+    return res.redirect(`${req.BASE}/lisensi`);
+  }
   const kode = String(req.body.kode || '').trim();
   // Alamat server lisensi boleh diisi langsung dari halaman terkunci (bila penjual mengirim
   // alamat baru). Kosong = alamat tersimpan dipakai apa adanya.
@@ -75,6 +91,11 @@ router.post('/lisensi/aktifkan', async (req, res) => {
 });
 
 router.post('/lisensi/cek-sekarang', async (req, res) => {
+  if (req.tenant) {
+    const has = await require('../middleware/tenant').statusTenant(req.tenant.kode, { paksa: true });
+    req.flashSimpan(has.perluKunci ? 'galat' : 'sukses', has.pesan || has.keadaan);
+    return res.redirect(`${req.BASE}/lisensi`);
+  }
   const hasil = await Lisensi.hubungiServer({ aksi: 'cek' });
   req.flashSimpan(hasil.ok ? 'sukses' : 'galat', hasil.pesan);
   res.redirect(`${req.BASE}/lisensi`);
@@ -100,6 +121,11 @@ function pakaiServerLisensi() {
 }
 
 router.get('/lisensi-bayar', (req, res) => {
+  // Penyewa tidak memperpanjang sendiri: penjual yang mengurus (kode lisensi per penyewa).
+  if (req.tenant) {
+    req.flashSimpan('galat', 'Perpanjangan akun ini diurus penjual aplikasi.');
+    return res.redirect(`${req.BASE}/lisensi`);
+  }
   if (!pakaiServerLisensi()) {
     req.flashSimpan('galat', 'Perpanjangan lisensi diatur penjual. Hubungi penjual aplikasi untuk memperpanjang.');
     return res.redirect(`${req.BASE}/lisensi`);

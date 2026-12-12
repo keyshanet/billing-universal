@@ -14,6 +14,30 @@ function jumlahPengguna() {
   return Number(db.prepare('SELECT COUNT(*) AS n FROM users').get().n || 0);
 }
 
+/**
+ * Cari akun di SEMUA database: instalasi utama (milik penyedia aplikasi) lebih dulu, lalu
+ * setiap penyewa yang terdaftar. Model terpusat (18 Des 2026) memakai SATU alamat login —
+ * pengguna tidak memilih/mengetik kode penyewa, aplikasi yang menemukan akunnya.
+ * @returns {Array<{kode:string, user:object}>}
+ */
+function cariAkunSemua(identitas) {
+  const hasil = [];
+  const utama = cariAkun(identitas).map((user) => ({ kode: db.KODE_UTAMA, user }));
+  hasil.push(...utama);
+  for (const p of db.daftarPembeli()) {
+    const kode = String(p.kode || '').toLowerCase();
+    if (!kode || kode === db.KODE_UTAMA) continue;
+    let akun = [];
+    try {
+      akun = db.jalankanDalam(kode, () => cariAkun(identitas));
+    } catch (e) {
+      continue;                       // database penyewa tidak terbaca — lewati, jangan gagalkan login
+    }
+    hasil.push(...akun.map((user) => ({ kode, user, pembeli: p })));
+  }
+  return hasil;
+}
+
 function cariAkun(identitas) {
   const id = String(identitas || '').trim();
   if (!id) return [];
@@ -41,24 +65,32 @@ router.get('/login', (req, res) => {
 router.post('/login', (req, res) => {
   const identitas = String(req.body.identitas || '').trim();
   const sandi = String(req.body.sandi || '');
-  const akun = cariAkun(identitas);
-  if (!akun.length) {
+  const semua = cariAkunSemua(identitas);
+  if (!semua.length) {
     return res.redirect(`${req.BASE}/login?pesan=` + encodeURIComponent('Email/nomor WhatsApp ini belum terdaftar.'));
   }
-  if (akun.length > 1) {
-    return res.redirect(`${req.BASE}/login?pesan=` + encodeURIComponent('Nomor ini terdaftar di lebih dari satu akun, silakan masuk memakai email.'));
-  }
-  const user = akun[0];
-  if (!verifyPassword(sandi, user.password)) {
+  // Kecocokan password menentukan akun mana yang dipakai (satu email bisa ada di dua
+  // penyewa berbeda — jangan menebak). Kalau tidak ada yang cocok, tetap "password salah".
+  const cocok = semua.filter((a) => verifyPassword(sandi, a.user.password));
+  if (!cocok.length) {
     audit.sistem('LOGIN_GAGAL', `Percobaan masuk gagal untuk ${identitas}`);
     return res.redirect(`${req.BASE}/login?pesan=` + encodeURIComponent('Password salah.'));
   }
+  if (cocok.length > 1) {
+    return res.redirect(`${req.BASE}/login?pesan=` + encodeURIComponent('Email ini terdaftar di lebih dari satu akun dengan password sama. Hubungi admin aplikasi.'));
+  }
+  const { kode, user, pembeli } = cocok[0];
   if (user.status !== 'aktif') {
     return res.redirect(`${req.BASE}/login?pesan=` + encodeURIComponent('Akun ini sedang nonaktif, hubungi admin.'));
   }
+  if (pembeli && String(pembeli.status || 'aktif') !== 'aktif') {
+    return res.redirect(`${req.BASE}/login?pesan=` + encodeURIComponent('Akun penyewa ini sedang dinonaktifkan. Hubungi penjual aplikasi.'));
+  }
+  // Konteks login ditentukan hasil pencarian di atas, bukan dari URL.
+  req.kodeTenant = kode;
   auth.buatSesi(res, user.id, req);
   const reqUntukLog = { user, headers: req.headers, socket: req.socket };
-  audit.catat(reqUntukLog, 'LOGIN', `${user.nama} (${user.role}) masuk`);
+  audit.catat(reqUntukLog, 'LOGIN', `${user.nama} (${user.role}) masuk${kode !== db.KODE_UTAMA ? ` sebagai penyewa "${kode}"` : ''}`);
   res.redirect(`${req.BASE}/dashboard`);
 });
 

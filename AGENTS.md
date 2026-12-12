@@ -737,6 +737,67 @@ halaman lisensi hanya kode, aktivasi gagal tidak membuka, aktivasi berhasil memb
 `uji/mati/pemilik` → `pembeli`, penggantian alamat server lisensi, `/pemilik` 404.
 `test/lisensi-server.js` tetap 23 cek (aktivasi + perpanjangan server-ke-server).
 
+## MODEL TERPUSAT DIHIDUPKAN LAGI — PENYEWA (18 Des 2026)
+
+Permintaan user (3 jawaban): **(1)** "terpusat tetapi akun pembeli dibuatkan Bapak (tanpa formulir
+daftar publik)", **(2)** "satu alamat, setelah login otomatis masuk ke akunnya sendiri",
+**(3)** "kode lisensi per pembeli dari lisensi.keyshanet.my.id, dicek berkala".
+
+### Bentuk yang dipakai
+- **Satu alamat, tanpa awalan URL.** Tidak ada lagi `/t/<kode>` dan TIDAK ada pendaftaran publik
+  (`/daftar` harus tetap 404).
+- **Penyewa ditentukan dari SESI**, bukan dari URL: `sessions.pembeli` (di database utama) mencatat
+  penyewa pemilik sesi. `auth.sesi` (`src/middleware/auth.js`) membaca sesi dari `db.utama`, lalu
+  menjalankan **seluruh sisa permintaan** di dalam `db.jalankanDalam(kode, ...)`. Karena itu semua
+  `db.prepare(...)`/view/route lama otomatis memakai database penyewa tanpa diubah.
+- **Login satu pintu**: `POST /login` mencari akun di database utama DULU, lalu di setiap penyewa
+  (`cariAkunSemua`). Kecocokan **password** yang menentukan akun mana yang dipakai (satu email boleh
+  ada di dua penyewa — jangan menebak). `req.kodeTenant` diisi hasil pencarian, lalu `auth.buatSesi`
+  menyimpan sesi dengan kolom `pembeli`.
+- Data tiap penyewa: `data/pembeli/<kode>.db` (dibuat `db.buatPembeli`), terpisah total.
+
+### Panel pemilik: `/pembeli` (`src/routes/pembeli.js`, `views/pembeli/index.ejs`)
+- HANYA admin di **database utama** (`router.use` menolak 403 bila `req.tenant`).
+- Membuat penyewa = buat database + `set.seed()` + admin pertama (email/WA + sandi) + baris master
+  `pembeli` (+ kode lisensi). Menu sidebar: **"Pembeli / Penyewa"** (admin utama saja).
+- Aksi: pasang/ganti kode lisensi (+ verifikasi), **Cek lisensi** (paksa), aktif/nonaktifkan
+  (menonaktifkan juga menghapus sesi penyewa itu), atur ulang sandi admin penyewa.
+- **TIDAK ADA hapus penyewa** (data pelanggan ISP berharga) — cukup nonaktifkan.
+
+### Lisensi per penyewa (`src/lib/lisensi-tenant.js`, `src/middleware/tenant.js`)
+- Data lisensi disimpan di tabel **master `pembeli`** (`lisensi_kode`, `lisensi_sampai`,
+  `lisensi_dicek_pada`, `lisensi_jaringan`, `lisensi_pesan`) — BUKAN di database penyewa, supaya
+  penjual bisa mengelola tanpa masuk akun penyewa dan penyewa tidak bisa mengubahnya.
+- **Sidik per penyewa** (`sidikTenant(kode)` = sha256(hostname + `tenant:<kode>` + sidik instalasi)).
+  Wajib berbeda per penyewa: semua penyewa ada di server yang sama, jadi tanpa ini kode penyewa A
+  akan ditolak "sudah dipakai di instalasi lain" saat penyewa B aktivasi.
+- Pemeriksaan **server-ke-server** ke `${lisensi_url}/api/lisensi/daftar` (kontrak `lisensi-7x4q`),
+  cache 2 jam (`JEDA_CEK_MS`) + cache proses 30 detik yang **ikut berubah bila baris master berubah**
+  (kunci cache = sidik baris; pernah bikin perubahan panel tidak langsung terasa saat uji).
+- Aturan kunci: server **menjawab** dan menolak (kode salah/nonaktif) → penyewa langsung terkunci.
+  Server **tidak terjangkau** → masa tenggang `TENGGANG_HARI = 3` (jangan memutus layanan ISP
+  karena server lisensi mati).
+- Halaman terkunci penyewa: `views/lisensi/tenant-berakhir.ejs` (402). Yang bebas: `/logout`,
+  `/login`, `/api/sesi`, `/callback`, `/manifest.webmanifest`.
+- `/lisensi` untuk penyewa = **hanya status** (`views/lisensi/tenant.ejs`); aktivasi/perpanjangan/
+  alamat server lisensi TIDAK ditampilkan (rute POST menolak dari konteks penyewa).
+
+### Penjaga instalasi vs penjaga penyewa (JANGAN DITUKAR)
+- `penjagaLisensi` (instalasi) **dilewati** bila `req.kodeTenant !== 'utama'` — lisensi induk habis
+  TIDAK boleh memutus semua penyewa.
+- Sebaliknya, saat server punya penyewa (`db.daftarPembeli().length > 0`), `/login` **tidak** ikut
+  dikunci oleh penjaga instalasi (penyewa harus bisa masuk). Instalasi biasa tetap mengunci `/login`
+  seperti permintaan lama. Dijaga `test/tenant.js` bagian 7 + `test/uji-coba.js`.
+- Sesi penyewa nonaktif / dihapus dibersihkan saat panel menonaktifkan penyewa.
+
+### Uji
+`npm run test:tenant` (`test/tenant.js`, **40 cek**): tanpa daftar publik, buat 2 penyewa, sidik
+beda per penyewa, login satu alamat, isolasi data antar penyewa & pemilik, penyewa tidak bisa buka
+`/pembeli` atau mengubah lisensi, lisensi habis/nonaktif → hanya penyewa itu terkunci, lisensi induk
+habis → pemilik terkunci tetapi penyewa tetap jalan, penonaktifan penyewa.
+`npm run test:semua` sudah memasukkan uji ini. Catatan: `test/hp.js` sekarang menetapkan
+`process.env.DB_PATH` ke DB /tmp karena ia me-`require` modul aplikasi langsung.
+
 ## MODEL TERPUSAT — banyak pembeli, data terpisah (30 Sep 2026 — **DIHAPUS 17 Des 2026**, lihat bagian di atas; disimpan hanya sebagai catatan sejarah)
 Permintaan user: pembeli yang tidak mau pasang sendiri memakai aplikasi terpusat milik penjual, dan
 **datanya tidak boleh tercampur**; login tetap diblokir saat masa berlaku habis.

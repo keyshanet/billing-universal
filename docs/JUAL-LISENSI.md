@@ -188,3 +188,25 @@ done
   tagihan pelanggannya.
 - Selalu cadangkan `data/` (database) aplikasi Anda dan server pembeli; perpanjangan **tidak pernah**
   menyentuh data pelanggan.
+
+## Model terpusat: penyewa di satu server (18 Des 2026)
+
+Selain menjual salinan aplikasi (pembeli memasang sendiri), aplikasi ini juga bisa dipakai
+sebagai **server terpusat** milik Anda:
+
+- Akun penyewa **Anda buatkan** di halaman **Pembeli / Penyewa** (`/pembeli`) — tidak ada
+  formulir pendaftaran publik.
+- Semua penyewa masuk lewat **alamat yang sama**; aplikasi otomatis mengarahkan ke akunnya
+  masing-masing (satu email satu akun per penyewa).
+- Tiap penyewa punya **database sendiri** (`data/pembeli/<kode>.db`) — data pelanggan ISP tidak
+  pernah tercampur.
+- Tiap penyewa punya **kode lisensi sendiri** yang diterbitkan di server lisensi
+  (`lisensi-7x4q`). Aplikasi memeriksa kode itu ke server lisensi secara berkala; bila masa
+  berlakunya habis (atau dinonaktifkan), **hanya penyewa itu** yang terkunci — penyewa lain dan
+  akun Anda tetap jalan, dan data penyewa tidak dihapus.
+- Anda bisa menonaktifkan penyewa, memasang/mengganti kode lisensinya, dan mengatur ulang sandi
+  admin penyewa dari halaman yang sama.
+
+Catatan jujur: pada model terpusat, koneksi pelanggan tiap penyewa tetap lewat **API MikroTik**,
+jadi router penyewa harus bisa dijangkau dari server Anda (port 8728). Router di balik IP
+dinamis/NAT tidak akan tersambung.

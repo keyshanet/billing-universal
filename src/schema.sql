@@ -269,7 +269,7 @@ CREATE TABLE IF NOT EXISTS topup (
 -- `data/pembeli/<kode>.db` (lihat src/db.js) sehingga tidak pernah tercampur.
 CREATE TABLE IF NOT EXISTS pembeli (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  kode TEXT NOT NULL,                            -- slug di URL: /t/<kode>
+  kode TEXT NOT NULL,                            -- kode penyewa (dipakai untuk sidik lisensi)
   nama TEXT NOT NULL,
   kontak TEXT,
   email TEXT,
@@ -279,8 +279,15 @@ CREATE TABLE IF NOT EXISTS pembeli (
   mulai TEXT,
   sampai TEXT,                                   -- masa berlaku (sumber penguncian)
   status TEXT NOT NULL DEFAULT 'aktif',          -- aktif | nonaktif
-  db_file TEXT,                                  -- lokasi berkas database pembeli
+  db_file TEXT,                                  -- lokasi berkas database penyewa
   catatan TEXT,
+  -- Lisensi PENYEWA (diterbitkan di server lisensi terpisah `lisensi-7x4q`).
+  -- Dicek berkala oleh aplikasi ini (server-ke-server), bukan oleh penyewa.
+  lisensi_kode TEXT,
+  lisensi_sampai TEXT,                           -- tanggal berlaku hasil cek terakhir
+  lisensi_dicek_pada TEXT,                       -- waktu (ISO) upaya cek terakhir
+  lisensi_jaringan TEXT NOT NULL DEFAULT '0',    -- '1' = upaya terakhir gagal menghubungi server
+  lisensi_pesan TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_pembeli_kode ON pembeli(kode);

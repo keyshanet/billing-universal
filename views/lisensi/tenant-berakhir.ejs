@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Akun berakhir · <%= set.nama_app %></title>
+<link rel="icon" href="<%= ikon.besar %>">
+<link rel="stylesheet" href="<%= base %>/css/style.css?v=<%= aset %>">
+<style>:root{--warna:<%= warna %>}</style>
+<%- include('../partials/hp-css') %>
+</head>
+<body class="publik">
+<%/* HALAMAN TERKUNCI PENYEWA (model terpusat 18 Des 2026).
+     Ditampilkan bila LISENSI PENYEWA berakhir/nonaktif — hanya akun penyewa ini yang terkunci,
+     penyewa lain tetap jalan. Tidak ada formulir aktivasi di sini (kode lisensi penyewa diatur
+     penjual di panel /pembeli), jadi jangan menambahkan isian kode. */%>
+<div class="kotak-publik" style="max-width:520px">
+  <div class="merek-publik">
+    <span class="merek-logo"><img src="<%= ikon.besar %>" alt="Logo"></span>
+    <span class="merek-teks">
+      <strong><%= set.nama_app %></strong>
+      <small><%= set.slogan_app %></small>
+    </span>
+  </div>
+
+  <div style="text-align:center">
+    <div style="font-size:2.6rem">⏳</div>
+    <h1><%= status.keadaan === 'nonaktif' ? 'Akun dinonaktifkan'
+      : status.keadaan === 'belum_aktif' ? 'Akun belum aktif' : 'Masa berlaku akun berakhir' %></h1>
+    <p class="huruf-kecil">
+      <%= status.pesan || 'Hubungi penjual aplikasi untuk memperpanjang masa berlaku akun ini.' %>
+      <b>Data Anda aman dan tidak dihapus</b> — aplikasi hanya terkunci sementara.
+    </p>
+  </div>
+
+  <dl class="rincian" style="margin-top:14px">
+    <div class="rincian-baris"><dt>Akun</dt><dd><%= status.nama || status.kode %></dd></div>
+    <div class="rincian-baris"><dt>Status</dt><dd><%= status.keadaan === 'nonaktif' ? 'dinonaktifkan'
+      : status.keadaan === 'belum_aktif' ? 'belum aktif' : 'berakhir' %></dd></div>
+    <div class="rincian-baris"><dt>Berlaku sampai</dt><dd><%= status.sampai || '-' %></dd></div>
+    <% if (status.sisaHari !== null) { %>
+      <div class="rincian-baris"><dt>Selisih</dt><dd><%= Math.abs(status.sisaHari) %> hari <%= status.sisaHari < 0 ? 'yang lalu' : 'lagi' %></dd></div>
+    <% } %>
+  </dl>
+
+  <div class="form-aksi" style="margin-top:16px">
+    <% if (set.no_whatsapp_admin) { %>
+      <a class="btn btn-utama" href="https://wa.me/<%= h.normalWa(set.no_whatsapp_admin) %>" target="_blank" rel="noopener">💬 Hubungi penjual</a>
+    <% } %>
+    <form method="post" action="<%= base %>/logout">
+      <button class="btn" type="submit">🚪 Keluar</button>
+    </form>
+  </div>
+
+  <div class="publik-kaki">Data pelanggan, tagihan, dan riwayat akun ini tetap tersimpan.</div>
+</div>
+</body>
+</html>

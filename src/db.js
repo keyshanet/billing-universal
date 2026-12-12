@@ -162,6 +162,17 @@ function skemaHandle(h) {
   // lain dengan cookie sendiri membuat server "tidak menemukan sesi" lalu MENGHAPUS cookie —
   // pengguna jadi ter-logout dari sesinya sendiri hanya karena mengunjungi halaman pembeli lain.
   tambah('sessions', 'pembeli', 'TEXT');
+  // ---- 18 Des 2026: MODEL TERPUSAT DIHIDUPKAN LAGI (penyewa/pembeli) ----------------
+  // Permintaan user: "terpusat tetapi akun pembeli dibuatkan Bapak (tanpa formulir daftar
+  // publik)", "satu alamat, setelah login otomatis masuk ke akunnya sendiri", "kode lisensi
+  // per pembeli dari lisensi.keyshanet.my.id, dicek berkala". Kolom lisensi per penyewa
+  // disimpan di tabel master `pembeli` (bukan di database penyewa) supaya bisa dikelola
+  // pemilik aplikasi tanpa masuk ke akun penyewa.
+  tambah('pembeli', 'lisensi_kode', 'TEXT');
+  tambah('pembeli', 'lisensi_sampai', 'TEXT');
+  tambah('pembeli', 'lisensi_dicek_pada', 'TEXT');
+  tambah('pembeli', 'lisensi_jaringan', "TEXT NOT NULL DEFAULT '0'");
+  tambah('pembeli', 'lisensi_pesan', 'TEXT');
   h.exec('CREATE INDEX IF NOT EXISTS idx_sesi_sumber_status ON sesi(sumber, status)');
 
   // ---- 17 Des 2026: PERAN & PANEL `pemilik` DIHAPUS -------------------------------
@@ -204,6 +215,26 @@ function daftarKodePembeli() {
       .map((r) => String(r.kode || '').toLowerCase()).filter(Boolean);
   } catch (e) {
     return [];
+  }
+}
+
+/** Semua baris penyewa (tabel master). Aman walau tabel belum ada / kosong. */
+function daftarPembeli() {
+  try {
+    return utama().prepare('SELECT * FROM pembeli ORDER BY id').all();
+  } catch (e) {
+    return [];
+  }
+}
+
+/** Satu baris penyewa berdasarkan kode (huruf besar/kecil dianggap sama). */
+function ambilPembeli(kode) {
+  const k = String(kode || '').trim().toLowerCase();
+  if (!k) return null;
+  try {
+    return utama().prepare('SELECT * FROM pembeli WHERE lower(kode) = ?').get(k) || null;
+  } catch (e) {
+    return null;
   }
 }
 
@@ -272,7 +303,8 @@ const db = {
   // diekspor dengan nama berbeda (handleUtama) supaya tidak menimpa getter tersebut.
   KODE_UTAMA,
   kodeAktif, aktif, handleUtama: utama, jalankanDalam, ambilHandle, berkasPembeli, buatPembeli,
-  tutup, tutupSemua, daftarKodePembeli, init, migrasi, tambahKolom, kolomTabel, DIR_PEMBELI,
+  tutup, tutupSemua, daftarKodePembeli, daftarPembeli, ambilPembeli,
+  init, migrasi, tambahKolom, kolomTabel, DIR_PEMBELI,
 };
 
 // Skema database utama + SEMUA database pembeli disiapkan saat modul ini pertama dimuat.

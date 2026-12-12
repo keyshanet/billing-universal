@@ -65,6 +65,18 @@ Panduan lengkap lain (systemd, proksi web, HTTPS, backup): **[docs/PASANG-SERVER
 Integrasi router MikroTik: **[docs/INTEGRASI-MIKROTIK.md](docs/INTEGRASI-MIKROTIK.md)**.
 Menjual aplikasi per tahun (lisensi + perpanjangan otomatis): **[docs/JUAL-LISENSI.md](docs/JUAL-LISENSI.md)**.
 
+
+## Dua cara memakai aplikasi ini
+
+1. **Pasang sendiri (per pembeli).** Pembeli memasang salinan aplikasi di servernya, lalu memasukkan
+   kode lisensi dari penjual. Database pelanggan ada di server pembeli masing-masing.
+2. **Terpusat (penyewa).** Penjual menjalankan SATU aplikasi; setiap pembeli menjadi **penyewa**
+   dengan database sendiri (`data/pembeli/<kode>.db`). Akun penyewa dibuatkan penjual di halaman
+   **Pembeli / Penyewa**, tidak ada pendaftaran publik. Semua penyewa masuk lewat **alamat yang
+   sama** dan aplikasi otomatis mengarahkan ke akunnya sendiri. Setiap penyewa punya **kode lisensi
+   sendiri** dari server lisensi penjual dan diperiksa berkala; bila lisensinya berakhir, hanya akun
+   penyewa itu yang terkunci (data tidak dihapus, penyewa lain tetap jalan).
+
 ## Struktur
 
 ```
@@ -99,6 +111,7 @@ npm run test:fitur    # WhatsApp, bayar online (manual/Duitku/Tripay) + callback
 npm run test:tenant   # multi-tenant: 2 akun di 1 server, kunci per akun, perpanjangan per tahun
 npm run test:hp       # tampilan HP gaya aplikasi (hp.css terpisah, web tidak berubah)
 npm run test:uji      # lisensi wajib: terkunci tanpa kode, terbuka setelah kode aktif
+npm run test:tenant   # model terpusat: penyewa, isolasi data, lisensi per penyewa
 npm run test:pembaruan # pembaruan dari Git (git pull) memakai repo sungguhan
 npm run ikon          # buat ulang ikon aplikasi
 ```

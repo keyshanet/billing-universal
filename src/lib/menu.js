@@ -61,6 +61,9 @@ function menuUntuk(req, badge = {}) {
   if (admin) adminGrup.push({ label: 'Reseller', ikon: '🤝', url: `${b}/reseller` });
   if (reseller) adminGrup.push({ label: 'Saldo Saya', ikon: '💰', url: `${b}/saldo` });
   if (admin || reseller) adminGrup.push({ label: 'Jual Voucher', ikon: '🛒', url: `${b}/penjualan` });
+  // Panel penyewa (model terpusat) HANYA untuk pemilik aplikasi: akun penyewa dibuat di sini.
+  // Penyewa sendiri tidak pernah melihat menu ini (req.tenant terisi untuk mereka).
+  if (admin && !req.tenant) adminGrup.push({ label: 'Pembeli / Penyewa', ikon: '🏢', url: `${b}/pembeli` });
   if (admin) adminGrup.push({ label: 'Pengguna', ikon: '🧑‍💼', url: `${b}/pengguna` });
   if (admin) adminGrup.push({ label: 'Log Aktivitas', ikon: '📋', url: `${b}/log` });
   if (admin) adminGrup.push({ label: 'Pengaturan', ikon: '🛠️', url: `${b}/pengaturan` });

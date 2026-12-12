@@ -13,11 +13,12 @@
     "test:migrasi": "node test/migrasi.js",
     "test:uji": "node test/uji-coba.js",
     "test:pembaruan": "node test/pembaruan.js",
-    "test:semua": "node test/migrasi.js && node test/smoke.js && node test/router.js && node test/uji-coba.js && node test/pembaruan.js && node test/fitur-baru.js && node test/hp.js && node test/visual.js && node test/lisensi-server.js && node test/subpath.js",
+    "test:semua": "node test/migrasi.js && node test/smoke.js && node test/router.js && node test/uji-coba.js && node test/tenant.js && node test/pembaruan.js && node test/fitur-baru.js && node test/hp.js && node test/visual.js && node test/lisensi-server.js && node test/subpath.js",
     "ikon": "node tools/buat-ikon.js",
     "test:fitur": "node test/fitur-baru.js",
     "test:hp": "node test/hp.js",
-    "test:lisensi-server": "node test/lisensi-server.js"
+    "test:lisensi-server": "node test/lisensi-server.js",
+    "test:tenant": "node test/tenant.js"
   },
   "engines": {
     "node": ">=20"

@@ -101,8 +101,13 @@ app.get('/manifest.webmanifest', tampilan.manifestHandler);
 
 app.use(express.static(path.join(cfg.AKAR, 'public'), { maxAge: '7d', index: false }));
 
-// Penjaga lisensi: saat masa berlaku habis, login diblokir & hanya halaman "akun berakhir" tampil.
+// Penjaga lisensi INSTALASI: saat masa berlaku habis, halaman penyedia diganti halaman
+// "akun berakhir". Dilewati untuk permintaan penyewa (mereka dijaga penjaga penyewa di bawah).
 app.use(require('./src/middleware/lisensi').penjagaLisensi);
+
+// Penjaga lisensi PENYEWA (model terpusat 18 Des 2026): memeriksa kode lisensi penyewa ke
+// server lisensi terpisah (server-ke-server, ber-cache) dan mengunci HANYA akun penyewa itu.
+app.use(require('./src/middleware/tenant').penjaga);
 
 // ---- Rute ----
 // Catatan: callback gateway LISENSI (`/callback/tripay|duitku`) sudah TIDAK ada di aplikasi ini —
@@ -126,6 +131,7 @@ app.use(require('./src/routes/peta'));
 app.use(require('./src/routes/acs'));
 app.use(require('./src/routes/pembayaran-online'));
 app.use(require('./src/routes/lisensi'));
+app.use(require('./src/routes/pembeli'));
 
 app.use((req, res) => {
   res.status(404).render('404', { judul: 'Halaman tidak ditemukan' });
