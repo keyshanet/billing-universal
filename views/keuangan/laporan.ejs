@@ -1,0 +1,128 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div>
+    <h1>Laporan</h1>
+    <p>Periode <%= h.tanggalLabel(rentang.dari) %> s/d <%= h.tanggalLabel(rentang.sampai) %></p>
+  </div>
+  <div class="aksi-kepala">
+    <a class="btn" href="<%= base %>/laporan/export?periode=<%= periode %>&tanggal=<%= tanggal %>&pemisah=,">⬇️ Export Kas CSV</a>
+  </div>
+</div>
+
+<section class="kartu">
+  <form class="isi-kartu saring" method="get" action="<%= base %>/laporan">
+    <div class="form-baris">
+      <label>Jenis periode</label>
+      <select name="periode" data-kirim-otomatis>
+        <option value="bulanan" <%= periode === 'bulanan' ? 'selected' : '' %>>Bulanan</option>
+        <option value="harian" <%= periode === 'harian' ? 'selected' : '' %>>Harian</option>
+      </select>
+    </div>
+    <div class="form-baris">
+      <label><%= periode === 'harian' ? 'Tanggal' : 'Bulan' %></label>
+      <% if (periode === 'harian') { %>
+        <input type="date" name="tanggal" value="<%= tanggal %>">
+      <% } else { %>
+        <input type="month" name="tanggal" value="<%= tanggal %>">
+      <% } %>
+    </div>
+    <button class="btn btn-utama" type="submit">Tampilkan</button>
+  </form>
+</section>
+
+<div class="stat antar-blok">
+  <div class="stat-kartu tint-hijau">
+    <span class="stat-ikon">💵</span>
+    <span class="stat-teks"><small>Uang masuk (periode)</small><strong><%= h.rupiah(kas.masuk) %></strong><em>termasuk tagihan, voucher, topup</em></span>
+  </div>
+  <div class="stat-kartu tint-kuning">
+    <span class="stat-ikon">💸</span>
+    <span class="stat-teks"><small>Uang keluar (periode)</small><strong><%= h.rupiah(kas.keluar) %></strong><em>biaya &amp; pengeluaran</em></span>
+  </div>
+  <div class="stat-kartu tint-biru">
+    <span class="stat-ikon">🧮</span>
+    <span class="stat-teks"><small>Selisih kas</small><strong><%= h.rupiah(kas.saldo) %></strong><em>masuk − keluar</em></span>
+  </div>
+  <div class="stat-kartu tint-ungu">
+    <span class="stat-ikon">⏳</span>
+    <span class="stat-teks"><small>Tunggakan semua bulan</small><strong><%= h.rupiah(tunggakan.total) %></strong><em><%= tunggakan.pelanggan %> member menunggak</em></span>
+  </div>
+</div>
+
+<div class="grid grid-2 antar-blok">
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Ringkasan Tagihan <%= h.bulanLabel(bulanTagihan) %></h2></div>
+    <div class="isi-kartu">
+      <div class="angka-baris" style="border-top:0;margin-top:0;padding-top:0">
+        <div><b><%= ringkasTagihan.total %></b><span>Total tagihan</span></div>
+        <div class="hijau"><b><%= ringkasTagihan.lunasJumlah %></b><span>Lunas</span></div>
+        <div class="kuning"><b><%= ringkasTagihan.belumJumlah %></b><span>Belum lunas</span></div>
+      </div>
+      <ul class="rincian antar-blok">
+        <div class="rincian-baris"><dt>Nilai tagihan lunas</dt><dd><%= h.rupiah(ringkasTagihan.lunasNominal) %></dd></div>
+        <div class="rincian-baris"><dt>Nilai belum dibayar</dt><dd style="color:var(--merah)"><%= h.rupiah(ringkasTagihan.belumTotal) %></dd></div>
+        <div class="rincian-baris"><dt>Tagihan terlambat</dt><dd><%= ringkasTagihan.terlambat %></dd></div>
+      </ul>
+      <div class="angka-baris antar-blok">
+        <div><b><%= pelanggan.total %></b><span>Member</span></div>
+        <div class="hijau"><b><%= pelanggan.aktif %></b><span>Aktif</span></div>
+        <div class="merah"><b><%= pelanggan.isolir %></b><span>Isolir</span></div>
+      </div>
+      <ul class="rincian antar-blok">
+        <div class="rincian-baris"><dt>Member baru (periode)</dt><dd><%= pelangganBaru %></dd></div>
+        <div class="rincian-baris"><dt>Akun PPPoE online</dt><dd><%= pppoe.online %> / <%= pppoe.total %></dd></div>
+        <div class="rincian-baris"><dt>Voucher tersedia</dt><dd><%= hotspot.tersedia %> dari <%= hotspot.total %></dd></div>
+        <div class="rincian-baris"><dt>Penjualan voucher (periode)</dt><dd><%= h.rupiah(penjualanVoucher.total) %></dd></div>
+      </ul>
+      <p class="huruf-kecil">Dari <%= penjualanVoucher.jumlah %> transaksi penjualan voucher pada periode ini.</p>
+    </div>
+  </section>
+
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Pendapatan per Paket (periode)</h2></div>
+    <div class="bungkus-tabel">
+      <table class="tabel">
+        <thead><tr><th>Paket</th><th class="tengah">Pembayaran</th><th class="kanan">Total</th></tr></thead>
+        <tbody>
+          <% if (!pendapatanPaket.length) { %><tr><td colspan="3" class="kosong">Belum ada pembayaran pada periode ini.</td></tr><% } %>
+          <% pendapatanPaket.forEach(function (p) { %>
+            <tr><td><%= p.paket || 'tanpa paket' %></td><td class="tengah"><%= p.jumlah %></td><td class="kanan"><%= h.rupiah(p.total) %></td></tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+    <div class="kepala-kartu" style="border-top:1px solid var(--garis)"><h2>Penerimaan per Petugas</h2></div>
+    <div class="bungkus-tabel">
+      <table class="tabel">
+        <thead><tr><th>Petugas</th><th class="tengah">Transaksi</th><th class="kanan">Total</th></tr></thead>
+        <tbody>
+          <% if (!perPetugas.length) { %><tr><td colspan="3" class="kosong">Belum ada data.</td></tr><% } %>
+          <% perPetugas.forEach(function (p) { %>
+            <tr><td><%= p.petugas %></td><td class="tengah"><%= p.jumlah %></td><td class="kanan"><%= h.rupiah(p.total) %></td></tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<section class="kartu antar-blok">
+  <div class="kepala-kartu"><h2>Arus Kas Harian</h2></div>
+  <div class="bungkus-tabel">
+    <table class="tabel">
+      <thead><tr><th>Tanggal</th><th>Jenis</th><th class="tengah">Transaksi</th><th class="kanan">Total</th></tr></thead>
+      <tbody>
+        <% if (!kas.harian.length) { %><tr><td colspan="4" class="kosong">Belum ada arus kas pada periode ini.</td></tr><% } %>
+        <% kas.harian.forEach(function (k) { %>
+          <tr>
+            <td><%= h.tanggalLabel(k.tanggal) %></td>
+            <td><span class="badge <%= k.jenis === 'masuk' ? 'badge-hijau' : 'badge-merah' %>"><%= k.jenis %></span></td>
+            <td class="tengah"><%= k.jumlah %></td>
+            <td class="kanan"><%= h.rupiah(k.total) %></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<%- include('../partials/kaki') %>

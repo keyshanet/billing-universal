@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= judul %> · <%= set.nama_app %></title>
+<link rel="icon" href="<%= ikon.besar %>">
+<link rel="stylesheet" href="<%= base %>/css/style.css?v=<%= aset %>">
+<style>:root{--warna:<%= warna %>}</style>
+</head>
+<body class="publik">
+<div class="kotak-publik" style="text-align:center">
+  <div style="font-size:2.6rem">🚫</div>
+  <h1>Akses ditolak</h1>
+  <p class="huruf-kecil">Peran akun Anda (<%= user ? user.role : '-' %>) tidak punya wewenang untuk halaman ini.</p>
+  <div class="form-aksi" style="justify-content:center;margin-top:14px">
+    <a class="btn btn-utama" href="<%= base %>/dashboard">Kembali ke Dashboard</a>
+    <a class="btn" href="<%= base %>/akun">Profil Saya</a>
+  </div>
+</div>
+</body>
+</html>

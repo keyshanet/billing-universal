@@ -1,0 +1,220 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div><h1>Voucher Hotspot</h1><p><%= chips.total %> voucher · <%= chips.tersedia %> tersedia · <%= chips.online %> online sekarang</p></div>
+  <div class="aksi-kepala">
+    <a class="btn" href="<%= base %>/voucher/cetak<%= batch ? '?batch=' + encodeURIComponent(batch) : '' %>" target="_blank" rel="noopener">🖨 Cetak Voucher</a>
+    <a class="btn" href="<%= base %>/voucher/export?pemisah=,">⬇️ Export CSV</a>
+    <a class="btn" href="<%= base %>/profil-hotspot">⚙️ Profil Hotspot</a>
+  </div>
+</div>
+
+<div class="chip-baris">
+  <a class="chip <%= status === 'semua' ? 'aktif' : '' %>" href="<%= base %>/voucher?status=semua">Semua <b><%= chips.total %></b></a>
+  <a class="chip <%= status === 'tersedia' ? 'aktif' : '' %>" href="<%= base %>/voucher?status=tersedia">Tersedia <b><%= chips.tersedia %></b></a>
+  <a class="chip <%= status === 'terpakai' ? 'aktif' : '' %>" href="<%= base %>/voucher?status=terpakai">Terpakai <b><%= chips.terpakai %></b></a>
+  <a class="chip <%= status === 'kadaluarsa' ? 'aktif' : '' %>" href="<%= base %>/voucher?status=kadaluarsa">Kadaluarsa <b><%= chips.kadaluarsa %></b></a>
+  <span class="chip">Nilai stok <b><%= h.rupiah(chips.nilai) %></b></span>
+</div>
+
+<div class="grid grid-2">
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Generate Voucher</h2></div>
+    <div class="isi-kartu">
+      <% if (!profilList.length) { %>
+        <div class="pesan pesan-galat"><span>⚠️</span>Belum ada profil hotspot. Buat profil lebih dulu di menu Profil Hotspot.</div>
+      <% } %>
+      <form class="form" method="post" action="<%= base %>/voucher/generate">
+        <div class="form-dua">
+          <div class="form-baris">
+            <label for="profil_id">Profil</label>
+            <select id="profil_id" name="profil_id" required>
+              <% profilList.forEach(function (p) { %>
+                <option value="<%= p.id %>"><%= p.nama %> · <%= h.rupiah(p.harga) %> · <%= h.masaAktifLabel(p.masa_aktif_jam) %></option>
+              <% }); %>
+            </select>
+          </div>
+          <div class="form-baris">
+            <label for="jumlah">Jumlah voucher</label>
+            <input type="number" id="jumlah" name="jumlah" min="1" max="500" value="10" required>
+          </div>
+        </div>
+        <div class="form-tiga">
+          <div class="form-baris">
+            <label for="panjang">Panjang kode</label>
+            <input type="number" id="panjang" name="panjang" min="4" max="20" value="8">
+          </div>
+          <div class="form-baris">
+            <label for="jenis_kode">Jenis kode</label>
+            <select id="jenis_kode" name="jenis_kode">
+              <option value="campur">Huruf &amp; angka</option>
+              <option value="angka">Angka saja</option>
+            </select>
+          </div>
+          <div class="form-baris">
+            <label for="prefix">Awalan kode (opsional)</label>
+            <input type="text" id="prefix" name="prefix" placeholder="mis. NET">
+          </div>
+        </div>
+        <div class="form-tiga">
+          <div class="form-baris">
+            <label for="harga">Harga jual</label>
+            <input type="text" id="harga" name="harga" placeholder="kosong = harga profil">
+          </div>
+          <div class="form-baris">
+            <label for="masa_aktif">Masa aktif</label>
+            <input type="text" id="masa_aktif" name="masa_aktif" placeholder="kosong = ikut profil">
+            <small>Bisa: 12, 1d, 7d, 30d, minggu, atau "tanpa batas".</small>
+          </div>
+          <div class="form-baris">
+            <label for="batch">Batch / kelompok</label>
+            <input type="text" id="batch" name="batch" placeholder="otomatis bila kosong">
+          </div>
+        </div>
+        <div class="form-baris">
+          <label for="keterangan">Keterangan</label>
+          <input type="text" id="keterangan" name="keterangan" placeholder="opsional">
+        </div>
+        <div class="form-aksi">
+          <button class="btn btn-utama" type="submit" <%= profilList.length ? '' : 'disabled' %>>🎟️ Generate Voucher</button>
+        </div>
+      </form>
+
+      <% if (kodeTerakhir) { %>
+        <div class="petunjuk antar-blok">
+          Voucher terakhir dibuat: <b><%= kodeTerakhir %></b> — username &amp; password login hotspot = kode voucher.
+          <a href="<%= base %>/voucher/cetak<%= batch ? '?batch=' + encodeURIComponent(batch) : '' %>" target="_blank" rel="noopener">Cetak sekarang</a>
+        </div>
+      <% } %>
+
+      <% if (edit) { %>
+        <div class="antar-blok" style="border-top:1px solid var(--garis);padding-top:14px">
+          <h2 style="font-size:.95rem;margin-bottom:10px">Ubah Voucher <%= edit.kode %></h2>
+          <form class="form" method="post" action="<%= base %>/voucher/<%= edit.id %>/edit">
+            <div class="form-dua">
+              <div class="form-baris">
+                <label for="e-kode">Kode</label>
+                <input type="text" id="e-kode" name="kode" value="<%= edit.kode %>">
+              </div>
+              <div class="form-baris">
+                <label for="e-profil">Profil</label>
+                <select id="e-profil" name="profil_id">
+                  <% profilList.forEach(function (p) { %>
+                    <option value="<%= p.id %>" <%= String(edit.profil_id) === String(p.id) ? 'selected' : '' %>><%= p.nama %></option>
+                  <% }); %>
+                </select>
+              </div>
+            </div>
+            <div class="form-tiga">
+              <div class="form-baris">
+                <label for="e-harga">Harga</label>
+                <input type="text" id="e-harga" name="harga" value="<%= edit.harga %>">
+              </div>
+              <div class="form-baris">
+                <label for="e-masa">Masa aktif (jam/hari)</label>
+                <input type="text" id="e-masa" name="masa_aktif" value="<%= edit.masa_aktif_jam %>">
+              </div>
+              <div class="form-baris">
+                <label for="e-status">Status</label>
+                <select id="e-status" name="status">
+                  <% ['tersedia', 'terpakai', 'kadaluarsa', 'nonaktif'].forEach(function (s) { %>
+                    <option value="<%= s %>" <%= edit.status === s ? 'selected' : '' %>><%= s %></option>
+                  <% }); %>
+                </select>
+              </div>
+            </div>
+            <div class="form-dua">
+              <div class="form-baris">
+                <label for="e-batch">Batch</label>
+                <input type="text" id="e-batch" name="batch" value="<%= edit.batch || '' %>">
+              </div>
+              <div class="form-baris">
+                <label for="e-ket">Keterangan</label>
+                <input type="text" id="e-ket" name="keterangan" value="<%= edit.keterangan || '' %>">
+              </div>
+            </div>
+            <div class="form-aksi">
+              <button class="btn btn-utama" type="submit">💾 Simpan Perubahan</button>
+              <a class="btn" href="<%= base %>/voucher">Batal</a>
+            </div>
+          </form>
+        </div>
+      <% } %>
+    </div>
+  </section>
+
+  <section class="kartu">
+    <div class="kepala-kartu">
+      <h2>Daftar Voucher</h2>
+      <span class="huruf-kecil"><%= rows.length %> baris</span>
+    </div>
+    <form class="isi-kartu saring" method="get" action="<%= base %>/voucher" style="border-bottom:1px solid var(--garis)">
+      <div class="form-baris" style="flex:1;min-width:140px">
+        <label>Cari kode</label>
+        <input type="search" name="q" value="<%= q %>">
+      </div>
+      <div class="form-baris">
+        <label>Profil</label>
+        <select name="profil">
+          <option value="">Semua</option>
+          <% profilList.forEach(function (p) { %>
+            <option value="<%= p.id %>" <%= String(profilId) === String(p.id) ? 'selected' : '' %>><%= p.nama %></option>
+          <% }); %>
+        </select>
+      </div>
+      <div class="form-baris">
+        <label>Batch</label>
+        <select name="batch">
+          <option value="">Semua batch</option>
+          <% batchList.forEach(function (b) { %>
+            <option value="<%= b.batch %>" <%= batch === b.batch ? 'selected' : '' %>><%= b.batch %> (<%= b.jumlah %>)</option>
+          <% }); %>
+        </select>
+      </div>
+      <input type="hidden" name="status" value="<%= status %>">
+      <button class="btn btn-utama" type="submit">Saring</button>
+    </form>
+    <div class="bungkus-tabel">
+      <table class="tabel">
+        <thead><tr><th>Kode</th><th>Profil</th><th class="kanan">Harga</th><th>Masa aktif</th><th class="tengah">Koneksi</th>
+          <th class="tengah">Status</th><th>Batch</th><th class="kanan">Aksi</th></tr></thead>
+        <tbody>
+          <% if (!rows.length) { %><tr><td colspan="8" class="kosong">Belum ada voucher pada saringan ini.</td></tr><% } %>
+          <% rows.forEach(function (v) { %>
+            <tr>
+              <td><b style="font-family:ui-monospace,monospace"><%= v.kode %></b></td>
+              <td><%= v.nama_profil || '-' %></td>
+              <td class="kanan"><%= h.rupiah(v.harga) %></td>
+              <td><%= h.masaAktifLabel(v.masa_aktif_jam) %><div class="kecil"><%= v.berlaku_sampai ? 's/d ' + h.tanggalLabel(v.berlaku_sampai) : '' %></div></td>
+              <td class="tengah"><span class="badge <%= v.online ? 'badge-hijau' : 'badge-abu' %>"><%= v.online ? 'online' : 'offline' %></span></td>
+              <td class="tengah"><span class="badge <%= v.status === 'tersedia' ? 'badge-biru' : (v.status === 'terpakai' ? 'badge-hijau' : (v.status === 'kadaluarsa' ? 'badge-kuning' : 'badge-abu')) %>"><%= v.status %></span></td>
+              <td class="kecil"><%= v.batch || '-' %></td>
+              <td class="aksi-baris">
+                <details class="menu-baris">
+                  <summary>⋯</summary>
+                  <div class="isi">
+                    <a href="<%= base %>/voucher?edit=<%= v.id %>">✏️ Ubah voucher</a>
+                    <form method="post" action="<%= base %>/voucher/<%= v.id %>/status">
+                      <input type="hidden" name="status" value="<%= v.status === 'tersedia' ? 'terpakai' : 'tersedia' %>">
+                      <button type="submit"><%= v.status === 'tersedia' ? '✅ Tandai terpakai' : '↩️ Tersedia lagi' %></button>
+                    </form>
+                    <form method="post" action="<%= base %>/voucher/<%= v.id %>/status">
+                      <input type="hidden" name="status" value="nonaktif">
+                      <button type="submit">🚫 Nonaktifkan</button>
+                    </form>
+                    <% if (bolehHapus) { %>
+                      <form method="post" action="<%= base %>/voucher/<%= v.id %>/hapus"
+                            data-konfirmasi="Hapus voucher <%= v.kode %>?">
+                        <button type="submit">🗑 Hapus</button>
+                      </form>
+                    <% } %>
+                  </div>
+                </details>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+<%- include('../partials/kaki') %>

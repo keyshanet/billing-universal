@@ -1,0 +1,125 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div>
+    <h1><%= pel.nama %></h1>
+    <p><%= pel.kode %> · <span class="badge <%= pel.status === 'aktif' ? 'badge-hijau' : (pel.status === 'isolir' ? 'badge-merah' : 'badge-abu') %>"><%= pel.status %></span>
+      <% if (Number(tunggakan) > 0) { %> <span class="badge badge-kuning">tunggakan <%= h.rupiah(tunggakan) %></span><% } %></p>
+  </div>
+  <div class="aksi-kepala">
+    <a class="btn" href="<%= base %>/pelanggan">‹ Daftar</a>
+    <a class="btn" href="<%= base %>/pelanggan/<%= pel.id %>/edit">✏️ Ubah data</a>
+    <form method="post" action="<%= base %>/pelanggan/<%= pel.id %>/isolir">
+      <button class="btn <%= pel.status === 'aktif' ? 'btn-bahaya' : '' %>" type="submit">
+        <%= pel.status === 'aktif' ? '🚫 Isolir' : '✅ Aktifkan kembali' %>
+      </button>
+    </form>
+    <% if (bolehHapus) { %>
+      <form method="post" action="<%= base %>/pelanggan/<%= pel.id %>/hapus"
+            data-konfirmasi="Hapus member <%= pel.nama %> beserta tagihan &amp; riwayat pembayarannya?">
+        <button class="btn btn-bahaya" type="submit">🗑 Hapus</button>
+      </form>
+    <% } %>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Data Member</h2></div>
+    <div class="isi-kartu">
+      <dl class="rincian">
+        <div class="rincian-baris"><dt>Kode</dt><dd><%= pel.kode %></dd></div>
+        <div class="rincian-baris"><dt>Nama</dt><dd><%= pel.nama %></dd></div>
+        <div class="rincian-baris"><dt>WhatsApp</dt><dd><%= pel.no_wa || '-' %></dd></div>
+        <div class="rincian-baris"><dt>Email</dt><dd><%= pel.email || '-' %></dd></div>
+        <div class="rincian-baris"><dt>Alamat</dt><dd><%= pel.alamat || '-' %></dd></div>
+        <div class="rincian-baris"><dt>Area</dt><dd><%= pel.area || '-' %></dd></div>
+        <div class="rincian-baris"><dt>Paket</dt><dd><%= pel.nama_paket || '-' %><%= pel.harga ? ' · ' + h.rupiah(pel.harga) : '' %></dd></div>
+        <div class="rincian-baris"><dt>Kecepatan</dt><dd><%= pel.kecepatan || '-' %></dd></div>
+        <div class="rincian-baris"><dt>Reseller</dt><dd><%= pel.nama_reseller || '-' %></dd></div>
+        <div class="rincian-baris"><dt>Jatuh tempo</dt><dd>tanggal <%= pel.jatuh_tempo %> tiap bulan</dd></div>
+        <div class="rincian-baris"><dt>Terdaftar</dt><dd><%= h.tanggalLabel(pel.tgl_daftar) %></dd></div>
+        <div class="rincian-baris"><dt>Saldo lebih bayar</dt><dd><%= h.rupiah(pel.saldo) %></dd></div>
+        <div class="rincian-baris"><dt>Keterangan</dt><dd><%= pel.keterangan || '-' %></dd></div>
+      </dl>
+      <% if (pel.no_wa) { %>
+        <div class="form-aksi antar-blok">
+          <a class="btn btn-kecil" target="_blank" rel="noopener"
+             href="https://wa.me/<%= h.normalWa(pel.no_wa) %>?text=<%= encodeURIComponent('Yth. ' + pel.nama + ', tagihan internet Anda sebesar ' + h.rupiah(tunggakan) + ' belum kami terima. Terima kasih.') %>">💬 Tagih via WhatsApp</a>
+        </div>
+      <% } %>
+    </div>
+  </section>
+
+  <section class="kartu">
+    <div class="kepala-kartu">
+      <h2>Akun PPPoE</h2>
+      <a class="huruf-kecil" href="<%= base %>/pppoe">Kelola akun ›</a>
+    </div>
+    <div class="isi-kartu">
+      <% if (!akun.length) { %><p class="huruf-kecil">Belum ada akun PPPoE yang ditautkan ke member ini.</p><% } %>
+      <% akun.forEach(function (a) { %>
+        <dl class="rincian">
+          <div class="rincian-baris"><dt>Username</dt><dd><%= a.username %></dd></div>
+          <div class="rincian-baris"><dt>Password</dt><dd><%= a.password || '(kosong)' %></dd></div>
+          <div class="rincian-baris"><dt>NAS</dt><dd><%= a.nama_nas || '-' %></dd></div>
+          <div class="rincian-baris"><dt>IP statis</dt><dd><%= a.ip_static || '-' %></dd></div>
+          <div class="rincian-baris"><dt>Status</dt><dd><%= a.status %></dd></div>
+        </dl>
+      <% }); %>
+    </div>
+  </section>
+</div>
+
+<div class="grid grid-2 antar-blok">
+  <section class="kartu">
+    <div class="kepala-kartu">
+      <h2>Tagihan</h2>
+      <form method="post" action="<%= base %>/tagihan/generate">
+        <input type="hidden" name="bulan" value="<%= bulanIni %>">
+        <button class="btn btn-kecil" type="submit" title="Buat tagihan bulan ini bila belum ada">+ Tagihan bulan ini</button>
+      </form>
+    </div>
+    <div class="bungkus-tabel">
+      <table class="tabel">
+        <thead><tr><th>Bulan</th><th class="kanan">Total</th><th class="kanan">Dibayar</th><th class="kanan">Sisa</th><th class="tengah">Status</th><th class="kanan">Aksi</th></tr></thead>
+        <tbody>
+          <% if (!tagihan.length) { %><tr><td colspan="6" class="kosong">Belum ada tagihan.</td></tr><% } %>
+          <% tagihan.forEach(function (t) { %>
+            <tr>
+              <td><%= h.bulanLabel(t.bulan) %><div class="kecil">jatuh tempo <%= h.tanggalLabel(t.jatuh_tempo) %></div></td>
+              <td class="kanan"><%= h.rupiah(t.total) %></td>
+              <td class="kanan"><%= h.rupiah(t.dibayar) %></td>
+              <td class="kanan"><%= h.rupiah(t.sisa) %></td>
+              <td class="tengah">
+                <span class="badge <%= t.status === 'lunas' ? 'badge-hijau' : (t.status === 'sebagian' ? 'badge-kuning' : 'badge-merah') %>"><%= t.status %></span>
+              </td>
+              <td class="aksi-baris"><a class="btn btn-kecil" href="<%= base %>/tagihan/<%= t.id %>">Kasir</a></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Riwayat Pembayaran</h2></div>
+    <div class="bungkus-tabel">
+      <table class="tabel">
+        <thead><tr><th>Tanggal</th><th>Ref</th><th>Metode</th><th>Petugas</th><th class="kanan">Nominal</th></tr></thead>
+        <tbody>
+          <% if (!pembayaran.length) { %><tr><td colspan="5" class="kosong">Belum ada pembayaran.</td></tr><% } %>
+          <% pembayaran.forEach(function (p) { %>
+            <tr>
+              <td><%= h.tanggalLabel(p.tanggal) %></td>
+              <td><%= p.ref %></td>
+              <td><%= p.metode %></td>
+              <td><%= p.petugas || '-' %></td>
+              <td class="kanan"><%= h.rupiah(p.nominal) %></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+<%- include('../partials/kaki') %>

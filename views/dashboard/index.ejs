@@ -1,0 +1,256 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div>
+    <h1>Dashboard</h1>
+    <p>Ringkasan operasional <%= h.tanggalLabel(tanggalHariIni) %> · <%= set.nama_perusahaan || set.nama_app %></p>
+  </div>
+  <div class="aksi-kepala">
+    <a class="btn" href="<%= base %>/tagihan">🧾 Lihat Tagihan</a>
+    <a class="btn btn-utama" href="<%= base %>/pembayaran">💵 Terima Pembayaran</a>
+  </div>
+</div>
+
+<!-- Baris 1: pendapatan hari ini -->
+<div class="stat">
+  <a class="stat-kartu tint-hijau" href="<%= base %>/kas">
+    <span class="stat-ikon">💵</span>
+    <span class="stat-teks">
+      <small>Pendapatan Hari Ini</small>
+      <strong><%= h.rupiah(ringkasHari.pendapatan.total) %></strong>
+      <em><%= ringkasHari.pendapatan.jumlah %> transaksi</em>
+    </span>
+    <span class="stat-panah">›</span>
+  </a>
+  <a class="stat-kartu tint-kuning" href="<%= base %>/voucher">
+    <span class="stat-ikon">🎟️</span>
+    <span class="stat-teks">
+      <small>Pendapatan Voucher Hari Ini</small>
+      <strong><%= h.rupiah(ringkasHari.voucher.total) %></strong>
+      <em><%= ringkasHari.voucher.jumlah %> transaksi</em>
+    </span>
+    <span class="stat-panah">›</span>
+  </a>
+  <a class="stat-kartu tint-biru" href="<%= base %>/pembayaran">
+    <span class="stat-ikon">🧾</span>
+    <span class="stat-teks">
+      <small>Billing Hari Ini</small>
+      <strong><%= h.rupiah(ringkasHari.billing.total) %></strong>
+      <em><%= ringkasHari.billing.jumlah %> transaksi</em>
+    </span>
+    <span class="stat-panah">›</span>
+  </a>
+  <a class="stat-kartu tint-ungu" href="<%= base %>/penjualan">
+    <span class="stat-ikon">🤝</span>
+    <span class="stat-teks">
+      <small>Reseller Hari Ini</small>
+      <strong><%= h.rupiah(ringkasHari.reseller.total) %></strong>
+      <em><%= ringkasHari.reseller.jumlah %> transaksi</em>
+    </span>
+    <span class="stat-panah">›</span>
+  </a>
+</div>
+
+<!-- Baris 2: billing bulanan, PPPoE, hotspot, integrasi -->
+<div class="grid grid-4 antar-blok">
+  <section class="kartu">
+    <div class="kepala-kartu">
+      <h2>🧾 Billing Bulanan</h2>
+      <a class="huruf-kecil" href="<%= base %>/tagihan?bulan=<%= bulan %>"><%= h.bulanSingkat(bulan) %> ›</a>
+    </div>
+    <div class="isi-kartu">
+      <div class="angka-baris" style="border-top:0;margin-top:0;padding-top:0">
+        <div><b><%= billingBulanan.total %></b><span>Total</span></div>
+        <div class="kuning"><b><%= billingBulanan.belumJumlah %></b><span>belum dibayar</span></div>
+        <div class="merah"><b><%= billingBulanan.terlambat %></b><span>Terlambat</span></div>
+      </div>
+      <div class="panel-total">
+        <span class="huruf-kecil">Invoice Terbayar <b><%= billingBulanan.lunasJumlah %></b></span>
+        <strong style="color:var(--hijau)"><%= h.rupiah(billingBulanan.lunasNominal) %></strong>
+      </div>
+    </div>
+  </section>
+
+  <section class="kartu">
+    <div class="kepala-kartu">
+      <h2>🌐 PPPoE</h2>
+      <a class="huruf-kecil" href="<%= base %>/sesi">Sesi ›</a>
+    </div>
+    <div class="isi-kartu">
+      <div class="angka-baris" style="border-top:0;margin-top:0;padding-top:0">
+        <div class="hijau"><b><%= pppoe.online %></b><span>Online</span></div>
+        <div><b><%= pppoe.offline %></b><span>Offline</span></div>
+        <div class="merah"><b><%= pppoe.suspend %></b><span>Suspend</span></div>
+      </div>
+      <div class="panel-total">
+        <span class="huruf-kecil">Total akun PPPoE</span>
+        <strong><%= pppoe.total %></strong>
+      </div>
+    </div>
+  </section>
+
+  <section class="kartu">
+    <div class="kepala-kartu">
+      <h2>🎟️ Hotspot</h2>
+      <a class="huruf-kecil" href="<%= base %>/voucher">Voucher ›</a>
+    </div>
+    <div class="isi-kartu">
+      <div class="angka-baris" style="border-top:0;margin-top:0;padding-top:0">
+        <div class="hijau"><b><%= hotspot.online %></b><span>Online</span></div>
+        <div class="kuning"><b><%= hotspot.kadaluarsa %></b><span>Expired</span></div>
+        <div class="merah"><b><%= hotspot.nonaktif %></b><span>Disabled</span></div>
+      </div>
+      <div class="panel-total">
+        <span class="huruf-kecil">Total voucher (tersedia <b><%= hotspot.tersedia %></b>)</span>
+        <strong><%= hotspot.total %></strong>
+      </div>
+    </div>
+  </section>
+
+  <section class="kartu">
+    <div class="kepala-kartu">
+      <h2>💬 Integrasi</h2>
+      <span class="badge <%= (integrasi.wa.aktif || integrasi.gateway.aktif) ? 'badge-hijau' : 'badge-abu' %>">
+        <%= (integrasi.wa.aktif || integrasi.gateway.aktif) ? 'Aktif' : 'Belum' %>
+      </span>
+    </div>
+    <div class="isi-kartu">
+      <div class="baris-lencana">
+        <div class="kiri"><b>WhatsApp</b><span><%= integrasi.wa.keterangan %></span></div>
+        <span class="badge <%= integrasi.wa.aktif ? 'badge-hijau' : 'badge-abu' %>"><%= integrasi.wa.aktif ? 'siap' : 'kosong' %></span>
+      </div>
+      <div class="baris-lencana">
+        <div class="kiri"><b>Payment Gateway</b><span><%= integrasi.gateway.keterangan %> (<%= integrasi.gateway.jenis %>/<%= integrasi.gateway.mode %>)</span></div>
+        <span class="badge <%= integrasi.gateway.aktif ? 'badge-hijau' : 'badge-abu' %>"><%= integrasi.gateway.aktif ? 'aktif' : 'mati' %></span>
+      </div>
+      <% if (user.role === 'admin') { %>
+        <a class="btn btn-kecil" style="margin-top:10px" href="<%= base %>/pengaturan?bagian=integrasi">Atur integrasi</a>
+      <% } %>
+    </div>
+  </section>
+</div>
+
+<!-- Baris 3: kesehatan NAS, log audit, transaksi terbaru -->
+<div class="grid grid-3 antar-blok">
+  <section class="kartu">
+    <div class="kepala-kartu">
+      <h2>🛰️ Kesehatan NAS</h2>
+      <span class="huruf-kecil"><%= jumlahNas %> perangkat</span>
+    </div>
+    <div class="isi-kartu">
+      <ul class="rincian">
+        <div class="rincian-baris"><dt>Host server</dt><dd><%= perangkat.host %></dd></div>
+        <div class="rincian-baris"><dt>Beban CPU (<%= perangkat.cpu %> inti)</dt><dd><%= perangkat.load.toFixed(2) %></dd></div>
+        <div class="rincian-baris"><dt>Memori terpakai</dt><dd><%= h.ukuran(perangkat.memakai) %> / <%= h.ukuran(perangkat.total) %></dd></div>
+        <div class="rincian-baris"><dt>Uptime aplikasi</dt><dd><%= h.durasi(perangkat.uptime) %></dd></div>
+        <div class="rincian-baris"><dt>Sesi online</dt><dd><%= sesiAktif %></dd></div>
+        <div class="rincian-baris"><dt>Integrasi router</dt>
+          <dd><%= statusRouter.tarikSesi ? 'otomatis ' + statusRouter.jeda + ' menit' : 'manual' %>
+            <% if (statusRouter.sesiRouter) { %> · <%= statusRouter.sesiRouter %> dari router<% } %></dd></div>
+        <div class="rincian-baris"><dt>Sinkron router terakhir</dt><dd><%= statusRouter.terakhirSukses || 'belum pernah' %></dd></div>
+      </ul>
+      <% if (statusRouter.gagal) { %>
+        <div class="pesan pesan-galat" style="margin-top:12px"><span>⚠️</span>Router: <%= statusRouter.gagal %></div>
+      <% } %>
+      <div class="antar-blok">
+        <% if (!nas.length) { %>
+          <p class="huruf-kecil">Belum ada NAS/router terdaftar. Tambahkan lewat menu NAS / Router.</p>
+        <% } %>
+        <% nas.forEach(function (n) { %>
+          <div class="baris-lencana">
+            <div class="kiri"><b><%= n.nama %></b><span><%= n.host || 'host belum diisi' %> · <%= n.jumlah_akun %> akun</span></div>
+            <span class="badge <%= n.aktif ? 'badge-hijau' : 'badge-abu' %>"><%= n.jumlah_sesi %> sesi</span>
+          </div>
+        <% }); %>
+      </div>
+    </div>
+  </section>
+
+  <section class="kartu">
+    <div class="kepala-kartu">
+      <h2>📋 Log Audit</h2>
+      <a class="huruf-kecil" href="<%= base %>/log"><%= log.length %> entri ›</a>
+    </div>
+    <div class="isi-kartu">
+      <% if (!log.length) { %><p class="huruf-kecil">Belum ada aktivitas.</p><% } %>
+      <% log.forEach(function (l) { %>
+        <div class="baris-lencana">
+          <div class="kiri">
+            <b><%= l.aksi %></b>
+            <span><%= l.nama %> — <%= l.keterangan || '-' %></span>
+          </div>
+          <span class="huruf-kecil"><%= h.waktuLalu(l.dibuat) %></span>
+        </div>
+      <% }); %>
+    </div>
+  </section>
+
+  <section class="kartu">
+    <div class="kepala-kartu">
+      <h2>🧾 Transaksi Terbaru</h2>
+      <a class="huruf-kecil" href="<%= base %>/kas"><%= transaksi.length %> item ›</a>
+    </div>
+    <div class="isi-kartu">
+      <% if (!transaksi.length) { %><p class="huruf-kecil">Belum ada transaksi.</p><% } %>
+      <% transaksi.forEach(function (t) { %>
+        <div class="baris-lencana">
+          <div class="kiri">
+            <b><%= t.nomor_tagihan ? ('Invoice ' + t.nomor_tagihan) : (t.sumber ? t.sumber.toUpperCase() : 'KAS') %></b>
+            <span><%= t.nama_pelanggan ? (t.nama_pelanggan + ' · ' + (t.metode || 'kas')) : (t.keterangan || '-') %></span>
+            <span class="huruf-kecil"><%= h.tanggalLabel(t.dibuat) %> <%= String(t.dibuat || '').slice(11, 16) %></span>
+          </div>
+          <div style="text-align:right">
+            <strong style="color:<%= t.jenis === 'masuk' ? 'var(--hijau)' : 'var(--merah)' %>"><%= h.rupiah(t.nominal) %></strong>
+          </div>
+        </div>
+      <% }); %>
+    </div>
+  </section>
+</div>
+
+<!-- Baris 4: monitor trafik + ringkasan cepat -->
+<div class="grid grid-2 antar-blok">
+  <section class="kartu">
+    <div class="kepala-kartu">
+      <h2>📈 Monitor Trafik</h2>
+      <span class="huruf-kecil">agregat sesi aktif · per menit</span>
+    </div>
+    <div class="isi-kartu">
+      <div class="angka-baris" style="border-top:0;margin-top:0;padding-top:0">
+        <div class="hijau"><b id="unduh-sekarang"><%= trafik.length ? trafik[trafik.length - 1].unduh.toFixed(2) : '0.00' %></b><span>Unduh (Mbps)</span></div>
+        <div class="merah"><b id="unggah-sekarang"><%= trafik.length ? trafik[trafik.length - 1].unggah.toFixed(2) : '0.00' %></b><span>Unggah (Mbps)</span></div>
+        <div><b><%= sesiAktif %></b><span>Total sesi aktif</span></div>
+      </div>
+      <div class="grafik-bungkus">
+        <canvas id="grafik-trafik" data-nilai="<%= JSON.stringify(trafik.map(function (t) { return { unduh: Number(t.unduh.toFixed(3)), unggah: Number(t.unggah.toFixed(3)) }; })) %>"></canvas>
+      </div>
+      <div class="grafik-kaki">
+        <span><span class="tanda tanda-hijau"></span>Unduh</span>
+        <span><span class="tanda tanda-merah"></span>Unggah</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="kartu">
+    <div class="kepala-kartu">
+      <h2>👥 Ringkasan Pelanggan</h2>
+      <a class="huruf-kecil" href="<%= base %>/pelanggan">Semua member ›</a>
+    </div>
+    <div class="isi-kartu">
+      <div class="angka-baris" style="border-top:0;margin-top:0;padding-top:0">
+        <div><b><%= pelanggan.total %></b><span>Total member</span></div>
+        <div class="hijau"><b><%= pelanggan.aktif %></b><span>Aktif</span></div>
+        <div class="merah"><b><%= pelanggan.isolir %></b><span>Isolir</span></div>
+      </div>
+      <ul class="rincian antar-blok">
+        <div class="rincian-baris"><dt>Member baru bulan ini</dt><dd><%= pelanggan.baru %></dd></div>
+        <div class="rincian-baris"><dt>Member nonaktif</dt><dd><%= pelanggan.nonaktif %></dd></div>
+        <div class="rincian-baris"><dt>Tunggakan (semua bulan)</dt><dd style="color:var(--merah)"><%= h.rupiah(tunggakan.total) %></dd></div>
+        <div class="rincian-baris"><dt>Pelanggan menunggak</dt><dd><%= tunggakan.pelanggan %></dd></div>
+        <% if (saldoKas !== null) { %>
+          <div class="rincian-baris"><dt>Saldo kas</dt><dd><%= h.rupiah(saldoKas) %></dd></div>
+        <% } %>
+      </ul>
+    </div>
+  </section>
+</div>
+<%- include('../partials/kaki') %>

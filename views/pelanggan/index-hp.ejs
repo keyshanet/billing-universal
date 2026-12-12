@@ -1,0 +1,103 @@
+<%- include('../partials/kepala') %>
+<%
+  /* DAFTAR MEMBER KHUSUS TAMPILAN HP — satu pelanggan = satu KARTU.
+     Permintaan user 13 Des 2026: "tampilan sub pelanggan dan tagihan sama kan seperti
+     wifi billing". Di layar HP tabel 9 kolom harus digeser ke samping terus; sekarang
+     kuncinya: nama + status, kode/PPPoE, paket & harga, nomor WA, tunggakan, dan
+     tombol Detail. Warna garis kiri mengikuti status (hijau aktif, merah isolir,
+     abu nonaktif) — seperti daftar pelanggan wifi-billing.
+
+     Dipisah supaya tampilan WEB tidak tersentuh (route memilih view ini hanya bila
+     `perangkatHp`). Datanya SAMA dengan views/pelanggan/index.ejs: `rows`, `ringkas`,
+     `filter`, `paketList`, `resellerList`, `batas`, `totalTunggakan`.
+  */
+  const q = filter.q || '';
+  const sisaFilter = ['status', 'paket', 'tipe', 'reseller'].filter(function (k) {
+    return filter[k] && filter[k] !== 'semua' && filter[k] !== '';
+  }).length + (q ? 1 : 0);
+%>
+<div class="hp-kepala">
+  <h1>Member</h1>
+  <p><b><%= ringkas.total %></b> total · <b><%= ringkas.aktif %></b> aktif · <b><%= ringkas.isolir %></b> isolir
+    · tunggakan <b><%= h.rupiah(totalTunggakan.total) %></b></p>
+</div>
+
+<div class="chip-baris">
+  <a class="chip <%= filter.status === 'semua' ? 'aktif' : '' %>" href="<%= base %>/pelanggan?status=semua">Total <b><%= ringkas.total %></b></a>
+  <a class="chip <%= filter.status === 'aktif' ? 'aktif' : '' %>" href="<%= base %>/pelanggan?status=aktif">Aktif <b><%= ringkas.aktif %></b></a>
+  <a class="chip <%= filter.status === 'isolir' ? 'aktif' : '' %>" href="<%= base %>/pelanggan?status=isolir">Isolir <b><%= ringkas.isolir %></b></a>
+  <a class="chip <%= filter.status === 'nonaktif' ? 'aktif' : '' %>" href="<%= base %>/pelanggan?status=nonaktif">Nonaktif <b><%= ringkas.nonaktif %></b></a>
+</div>
+
+<form class="hp-saring" method="get" action="<%= base %>/pelanggan">
+  <input class="hp-saring-cari" type="search" name="q" value="<%= q %>" placeholder="Cari nama, kode, nomor WA">
+  <select name="paket" aria-label="Saring paket">
+    <option value="">Semua paket</option>
+    <% paketList.forEach(function (p) { %>
+      <option value="<%= p.id %>" <%= String(filter.paket) === String(p.id) ? 'selected' : '' %>><%= p.nama %></option>
+    <% }); %>
+  </select>
+  <select name="tipe" aria-label="Saring tipe">
+    <option value="">Semua tipe</option>
+    <option value="pppoe" <%= filter.tipe === 'pppoe' ? 'selected' : '' %>>PPPoE</option>
+    <option value="hotspot" <%= filter.tipe === 'hotspot' ? 'selected' : '' %>>Hotspot</option>
+  </select>
+  <% if (user.role === 'admin' && resellerList.length) { %>
+    <select name="reseller" aria-label="Saring reseller">
+      <option value="">Semua reseller</option>
+      <% resellerList.forEach(function (r) { %>
+        <option value="<%= r.id %>" <%= String(filter.reseller) === String(r.id) ? 'selected' : '' %>><%= r.nama %></option>
+      <% }); %>
+    </select>
+  <% } %>
+  <input type="hidden" name="status" value="<%= filter.status %>">
+  <button type="submit">Terapkan</button>
+  <% if (sisaFilter) { %><a href="<%= base %>/pelanggan">Reset</a><% } %>
+</form>
+
+<% if (!rows.length) { %>
+  <div class="hp-kosong">Belum ada member yang cocok dengan saringan ini.</div>
+<% } else { %>
+  <div class="hp-daftar">
+    <% rows.forEach(function (p) { %>
+      <%
+        const kelas = p.status === 'aktif' ? 'aktif' : (p.status === 'isolir' ? 'isolir' : 'nonaktif');
+        const kelasPil = p.status === 'aktif' ? 'hijau' : (p.status === 'isolir' ? 'merah' : 'abu');
+        const teksPil = p.status === 'aktif' ? 'Aktif' : (p.status === 'isolir' ? 'Isolir' : 'Nonaktif');
+      %>
+      <a class="hp-kartu <%= kelas %>" href="<%= base %>/pelanggan/<%= p.id %>">
+        <div class="hp-kartu-kepala">
+          <span class="hp-kartu-nama"><%= p.nama %></span>
+          <span class="hp-pil <%= kelasPil %>"><%= teksPil %></span>
+        </div>
+        <div class="hp-kartu-baris">
+          <span>🆔 <%= p.kode %><% if (p.pppoe_username) { %> · <%= p.pppoe_username %><% } %></span>
+          <% if (p.online) { %><span class="hp-pil biru">online</span><% } %>
+        </div>
+        <div class="hp-kartu-baris">
+          <span>📦 <%= p.nama_paket || 'paket belum diisi' %><% if (p.harga) { %> · <%= h.rupiah(p.harga) %>/bln<% } %></span>
+        </div>
+        <% if (p.no_wa || p.area) { %>
+          <div class="hp-kartu-baris">
+            <span>📞 <%= p.no_wa || '-' %><% if (p.area) { %> · <%= p.area %><% } %></span>
+          </div>
+        <% } %>
+        <div class="hp-kartu-kaki">
+          <% if (Number(p.tunggakan) > 0) { %>
+            <span class="hp-kecil">🧾 <b><%= p.tagihan_belum %></b> tagihan · <b><%= h.rupiah(p.tunggakan) %></b></span>
+          <% } else { %>
+            <span class="hp-kecil">✅ tidak ada tunggakan</span>
+          <% } %>
+          <span class="hp-tombol">Detail</span>
+        </div>
+      </a>
+    <% }); %>
+  </div>
+  <% if (rows.length >= batas) { %>
+    <div class="hp-kosong" style="margin-top:10px">
+      Menampilkan <%= batas %> teratas.
+      <a href="<%= base %>/pelanggan?status=<%= filter.status %>&q=<%= encodeURIComponent(q) %>&semua=1">Tampilkan semua</a>
+    </div>
+  <% } %>
+<% } %>
+<%- include('../partials/kaki') %>

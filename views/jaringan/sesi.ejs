@@ -1,0 +1,102 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div><h1>Sesi / Online</h1><p>Data sesi berasal dari laporan router (API) atau pencatatan manual.</p></div>
+  <div class="aksi-kepala">
+    <% if (user.role === 'admin' || user.role === 'operator') { %>
+      <form method="post" action="<%= base %>/sesi/tarik-router" style="display:inline">
+        <button class="btn btn-utama" type="submit">📡 Tarik dari Router</button>
+      </form>
+    <% } %>
+    <% if (user.role === 'admin') { %>
+      <a class="btn" href="<%= base %>/pengaturan?bagian=integrasi">⚙️ Atur sinkron router</a>
+    <% } %>
+    <% if (bolehTutup) { %>
+      <form method="post" action="<%= base %>/sesi/tutup-semua"
+            data-konfirmasi="Tutup SEMUA sesi aktif di aplikasi? Catatan: koneksi pelanggan di router TIDAK ikut terputus.">
+        <button class="btn btn-bahaya" type="submit">Tutup Semua Sesi</button>
+      </form>
+    <% } %>
+    <a class="btn" href="<%= base %>/pppoe">🌐 Akun PPPoE</a>
+  </div>
+</div>
+
+<div class="chip-baris">
+  <span class="chip">Sumber data <b><%= router.tarikSesi ? 'router tiap ' + router.jeda + ' menit' : 'manual / skrip lapor' %></b></span>
+  <span class="chip">Sesi dari router <b><%= sesiRouter %></b></span>
+  <span class="chip">Penarikan terakhir <b><%= router.terakhirSukses || 'belum pernah' %></b></span>
+  <% if (router.gagal) { %><span class="chip" style="border-color:#f6c6c1;color:var(--merah)">Router: <b><%= router.gagal %></b></span><% } %>
+  <span class="chip">Online <b><%= ringkas.online %></b></span>
+  <span class="chip">Offline <b><%= ringkas.offline %></b></span>
+  <span class="chip">Isolir <b><%= ringkas.suspend %></b></span>
+  <span class="chip">Total akun <b><%= ringkas.total %></b></span>
+  <span class="chip">Trafik sesi aktif: ⬇ <b><%= h.ukuran(totalRx) %></b> · ⬆ <b><%= h.ukuran(totalTx) %></b></span>
+</div>
+
+<section class="kartu">
+  <form class="isi-kartu saring" method="get" action="<%= base %>/sesi" style="border-bottom:1px solid var(--garis)">
+    <div class="form-baris" style="flex:1;min-width:180px">
+      <label>Cari</label>
+      <input type="search" name="q" value="<%= q %>" placeholder="Username / IP">
+    </div>
+    <div class="form-baris">
+      <label>Tampilkan</label>
+      <select name="tampil" data-kirim-otomatis>
+        <option value="aktif" <%= tampil === 'aktif' ? 'selected' : '' %>>Hanya yang aktif</option>
+        <option value="semua" <%= tampil === 'semua' ? 'selected' : '' %>>Semua (termasuk riwayat)</option>
+      </select>
+    </div>
+    <button class="btn btn-utama" type="submit">Saring</button>
+  </form>
+
+  <div class="bungkus-tabel">
+    <table class="tabel">
+      <thead><tr><th>Username</th><th>Member</th><th>NAS</th><th>IP</th><th>Mulai</th><th>Durasi</th>
+        <th class="kanan">Unduh</th><th class="kanan">Unggah</th><th class="tengah">Sumber</th><th class="tengah">Status</th><th class="kanan">Aksi</th></tr></thead>
+      <tbody>
+        <% if (!rows.length) { %><tr><td colspan="11" class="kosong">Belum ada data sesi. Nyalakan "Ambil status online dari router" di Pengaturan → Integrasi, atau tekan "Tarik dari Router".</td></tr><% } %>
+        <% rows.forEach(function (s) { %>
+          <tr>
+            <td><b><%= s.username %></b><div class="kecil"><%= s.sebab || '' %></div></td>
+            <td><%= s.nama_pelanggan || '-' %></td>
+            <td><%= s.nama_nas || s.nas_ip || '-' %></td>
+            <td><%= s.framed_ip || '-' %></td>
+            <td><%= String(s.mulai || '').slice(0, 16) %></td>
+            <td><%= h.durasi(s.uptime_detik) %></td>
+            <td class="kanan"><%= h.ukuran(s.rx) %></td>
+            <td class="kanan"><%= h.ukuran(s.tx) %></td>
+            <td class="tengah"><span class="badge badge-abu"><%= s.sumber || 'manual' %></span></td>
+            <td class="tengah">
+              <span class="badge <%= s.status === 'aktif' ? 'badge-hijau' : 'badge-abu' %>"><%= s.status %></span>
+              <div class="kecil">lihat: <%= h.waktuLalu(s.terakhir_lihat || s.mulai) %></div>
+            </td>
+            <td class="aksi-baris">
+              <% if (s.status === 'aktif' && bolehTutup) { %>
+                <form method="post" action="<%= base %>/sesi/<%= s.id %>/tutup" style="display:inline"
+                      data-konfirmasi="Tutup sesi <%= s.username %> di aplikasi?">
+                  <button class="btn btn-kecil btn-bahaya" type="submit">Tutup</button>
+                </form>
+              <% } %>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<% if (voucherOnline.length) { %>
+  <section class="kartu antar-blok">
+    <div class="kepala-kartu"><h2>Voucher Hotspot Online</h2><span class="huruf-kecil"><%= voucherOnline.length %> sesi</span></div>
+    <div class="bungkus-tabel">
+      <table class="tabel">
+        <thead><tr><th>Kode</th><th>IP</th><th>Mulai</th><th class="kanan">Harga</th></tr></thead>
+        <tbody>
+          <% voucherOnline.forEach(function (v) { %>
+            <tr><td><b><%= v.username %></b></td><td><%= v.framed_ip || '-' %></td><td><%= v.mulai %></td><td class="kanan"><%= h.rupiah(v.harga) %></td></tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+<% } %>
+<%- include('../partials/kaki') %>

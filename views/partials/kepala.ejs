@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= judul ? judul + ' · ' + set.nama_app : set.nama_app %></title>
+<link rel="icon" href="<%= ikon.besar %>">
+<link rel="apple-touch-icon" href="<%= ikon.besar %>">
+<link rel="manifest" href="<%= base %>/manifest.webmanifest">
+<meta name="theme-color" content="<%= warna %>">
+<link rel="stylesheet" href="<%= base %>/css/style.css?v=<%= aset %>">
+<%/* TATA LETAK HP DIPISAH (permintaan user: "buatkan juga tampilan HP kaya wifi billing").
+     style.css = tampilan WEB; hp.css = tampilan HP gaya aplikasi (bilah tab bawah, kartu besar,
+     menu ikon). hp.css HANYA dimuat di HP (deteksi User-Agent di src/lib/tampilan.js), jadi
+     mengubah hp.css tidak bisa merusak tampilan web. Jaring pengaman: jendela web yang sempit
+     tetap memuat hp.css supaya tata letaknya tidak rusak (ambang 1024px). */%>
+<% if (typeof perangkatHp !== 'undefined' && perangkatHp) { %>
+<link rel="stylesheet" href="<%= base %>/css/hp.css?v=<%= aset %>" data-hp>
+<% } %>
+<script>
+  /* Halaman dibuka DI DALAM LEMBAR (iframe dari beranda HP)? Tandai <html> sejak
+     <head> — sebelum halaman digambar — supaya judul halaman tidak berkedip dan
+     bilah atas lembar (public/js/app.js) bisa mengisi judulnya. Lihat hp.css
+     (html.hp-lembar-anak). */
+  try { if (window.self !== window.top) document.documentElement.className += ' hp-lembar-anak'; } catch (e) { /* diabaikan */ }
+</script>
+<script>
+  window.HP_CSS = '<%= base %>/css/hp.css?v=<%= aset %>';
+  <% if (typeof perangkatHp === 'undefined' || !perangkatHp) { %>
+  if (window.innerWidth <= 1024 && !document.querySelector('link[data-hp]')) {
+    document.write('<link rel="stylesheet" href="' + window.HP_CSS + '" data-hp>');
+  }
+  <% } %>
+</script>
+<style>:root{--warna:<%= warna %>}</style>
+<% if (typeof headExtra !== 'undefined' && headExtra) { %><%- headExtra %><% } %>
+</head>
+<body class="<%= (typeof hpApp !== 'undefined' && hpApp) ? 'hp-app' : '' %>">
+<div class="lapis-menu" data-tutup="sidebar"></div>
+<aside class="sidebar" id="sidebar">
+  <div class="merek">
+    <span class="merek-logo"><img src="<%= ikon.besar %>" alt="Logo"></span>
+    <span class="merek-teks">
+      <strong><%= set.nama_app %></strong>
+      <small><%= set.slogan_app %></small>
+    </span>
+  </div>
+  <nav class="nav-samping">
+    <% menu.forEach(function (grup) { %>
+      <div class="nav-grup">
+        <div class="nav-judul"><%= grup.grup %></div>
+        <% grup.item.forEach(function (it) { %>
+          <a href="<%= it.url %>" class="<%= jalur === it.url.replace(base, '') ? 'aktif' : '' %>">
+            <span class="nav-ikon"><%= it.ikon %></span>
+            <span class="nav-label"><%= it.label %></span>
+            <% if (it.badge) { %><span class="nav-badge"><%= it.badge %></span><% } %>
+          </a>
+        <% }); %>
+      </div>
+    <% }); %>
+  </nav>
+  <div class="sidebar-kaki">
+    <div class="versi">v<%= versi %></div>
+  </div>
+</aside>
+
+<div class="utama">
+  <header class="topbar" data-nama="<%= set.nama_app %>">
+    <% if (!(typeof hpApp !== 'undefined' && hpApp)) { %>
+    <button class="tombol-menu" type="button" data-tutup="sidebar" aria-label="Menu">☰</button>
+    <% } %>
+    <div class="jam-pill"><span class="titik-hijau"></span><span id="jam-server">memuat…</span></div>
+    <form class="cari-atas" action="<%= base %>/tagihan" method="get" <%= user ? '' : 'style="display:none"' %>>
+      <span class="cari-ikon">🔍</span>
+      <input type="search" name="q" value="<%= typeof q !== 'undefined' && q ? q : '' %>" placeholder="Cari invoice / nama pelanggan">
+    </form>
+    <div class="topbar-aksi">
+      <% if (user) { %>
+      <a class="tombol-ikon" title="Notifikasi" href="<%= base %>/notifikasi" style="position:relative">
+        🔔<% if (typeof notifJumlah !== 'undefined' && notifJumlah > 0) { %><span class="nav-badge" style="position:absolute;top:-4px;right:-4px;font-size:.62rem"><%= notifJumlah > 9 ? '9+' : notifJumlah %></span><% } %>
+      </a>
+      <% } %>
+      <button type="button" class="tombol-ikon" title="Muat ulang" onclick="location.reload()">🔄</button>
+      <% if (set.no_whatsapp_admin) { %>
+        <a class="tombol-ikon" title="WhatsApp admin" target="_blank" rel="noopener"
+           href="https://wa.me/<%= h.normalWa(set.no_whatsapp_admin) %>">💬</a>
+      <% } %>
+      <a class="tombol-ikon" title="Toko/publik" href="<%= base %>/manifest.webmanifest">⤓</a>
+      <%/* Tahan pengunjung TANPA login: halaman lisensi & perpanjangan harus bisa dibuka
+           walau login diblokir (masa berlaku habis). Jangan memakai user.* tanpa penjagaan. */%>
+      <% if (user) { %>
+        <details class="pengguna-menu">
+          <summary>
+            <span class="avatar"><%= (user.nama || '?').slice(0, 1).toUpperCase() %></span>
+            <span class="pengguna-teks">
+              <strong><%= user.nama %></strong>
+              <small><%= user.role %></small>
+            </span>
+          </summary>
+          <div class="menu-turun">
+            <a href="<%= base %>/akun">👤 Profil saya</a>
+            <% if (['admin', 'pemilik'].includes(user.role)) { %><a href="<%= base %>/pengaturan">🛠️ Pengaturan</a><% } %>
+            <form method="post" action="<%= base %>/logout">
+              <button type="submit" class="tautan-keluar">🚪 Keluar</button>
+            </form>
+          </div>
+        </details>
+      <% } else { %>
+        <a class="btn btn-kecil" href="<%= base %>/login">Masuk</a>
+      <% } %>
+    </div>
+  </header>
+  <main class="konten">
+    <%/* Status lisensi ringkas di setiap halaman (bukan kartu besar): masa uji coba / hampir habis.
+         `lisensi` dipasang middleware lisensi; di jalur pembeli (/t/<kode>) tidak ada → dijaga. */%>
+    <% if (typeof lisensi !== 'undefined' && lisensi && user
+        && ['uji_coba', 'segera_berakhir', 'tenggang'].includes(lisensi.keadaan)) { %>
+      <%
+        const perhatian = lisensi.keadaan !== 'uji_coba';
+        const teks = lisensi.keadaan === 'uji_coba'
+          ? `Masa uji coba: sisa ${lisensi.sisaHari} hari (s/d ${lisensi.uji ? lisensi.uji.akhir : '-'}) — masukkan kode lisensi.`
+          : lisensi.keadaan === 'tenggang'
+            ? `Server lisensi belum terjangkau — aplikasi masih terbuka sementara (masa tenggang).`
+            : `Lisensi berakhir dalam ${lisensi.sisaHari} hari — sebaiknya perpanjang sekarang.`;
+      %>
+      <a class="bilah-lisensi <%= perhatian ? 'perhatian' : '' %>" href="<%= base %>/lisensi">
+        <span><%= lisensi.keadaan === 'uji_coba' ? '🧪' : '⏳' %> <%= teks %></span>
+        <b>Buka Lisensi →</b>
+      </a>
+    <% } %>
+    <% flash.forEach(function (f) { %>
+      <div class="pesan pesan-<%= f.jenis === 'sukses' ? 'sukses' : 'galat' %>">
+        <span><%= f.jenis === 'sukses' ? '✅' : '⚠️' %></span><%= f.pesan %>
+      </div>
+    <% }); %>

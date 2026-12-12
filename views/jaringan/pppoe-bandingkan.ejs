@@ -1,0 +1,103 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div>
+    <h1>Bandingkan dengan Router</h1>
+    <p>Membandingkan akun PPPoE di aplikasi dengan daftar <code>/ppp/secret</code> di router — tanpa mengubah apa pun.</p>
+  </div>
+  <div class="aksi-kepala">
+    <a class="btn" href="<%= base %>/pppoe">‹ Akun PPPoE</a>
+    <form method="post" action="<%= base %>/pppoe/sinkron-router" style="display:inline"
+          data-konfirmasi="Buat/samakan SEMUA akun PPPoE &amp; paket ke router sekarang?">
+      <button class="btn btn-utama" type="submit">🔄 Sinkronkan ke Router</button>
+    </form>
+  </div>
+</div>
+
+<% if (!hasil.ok) { %>
+  <div class="pesan pesan-galat"><span>⚠️</span>Gagal membaca router: <%= hasil.pesan %></div>
+<% } else { %>
+  <div class="chip-baris">
+    <span class="chip">Secret di router <b><%= hasil.totalRouter %></b></span>
+    <span class="chip">Akun di aplikasi <b><%= hasil.totalApp %></b></span>
+    <span class="chip">Cocok <b><%= hasil.cocok.length %></b></span>
+    <span class="chip">Beda <b><%= hasil.beda.length %></b></span>
+    <span class="chip">Hanya di router <b><%= hasil.hanyaRouter.length %></b></span>
+    <span class="chip">Hanya di aplikasi <b><%= hasil.hanyaApp.length %></b></span>
+  </div>
+
+  <div class="petunjuk">
+    <b>Arah sinkron satu arah (aplikasi → router):</b> password &amp; profil yang dipakai pelanggan adalah
+    yang ada di router, jadi tombol "Sinkronkan ke Router" akan <b>menulis data aplikasi ke router</b>.
+    Periksa daftar "Hanya di router" lebih dulu bila ada pelanggan lama yang belum terdaftar di aplikasi —
+    sync tidak akan menghapus secret di router, hanya menambah/menyamakan.
+  </div>
+
+  <div class="grid grid-2 antar-blok">
+    <section class="kartu">
+      <div class="kepala-kartu"><h2>Hanya di aplikasi (belum ada di router)</h2><span class="huruf-kecil"><%= hasil.hanyaApp.length %></span></div>
+      <div class="bungkus-tabel">
+        <table class="tabel">
+          <thead><tr><th>Username</th><th>Paket</th><th class="tengah">Status</th><th>Terakhir sinkron</th></tr></thead>
+          <tbody>
+            <% if (!hasil.hanyaApp.length) { %><tr><td colspan="4" class="kosong">Semua akun aplikasi sudah ada di router.</td></tr><% } %>
+            <% hasil.hanyaApp.forEach(function (a) { %>
+              <tr>
+                <td><b><%= a.username %></b></td>
+                <td><%= a.nama_paket || '-' %></td>
+                <td class="tengah"><span class="badge <%= a.status === 'aktif' ? 'badge-hijau' : 'badge-abu' %>"><%= a.status %></span></td>
+                <td class="kecil"><%= a.sinkron_at || '(belum pernah)' %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="kartu">
+      <div class="kepala-kartu"><h2>Beda (password/profil tidak sama)</h2><span class="huruf-kecil"><%= hasil.beda.length %></span></div>
+      <div class="bungkus-tabel">
+        <table class="tabel">
+          <thead><tr><th>Username</th><th>Password aplikasi</th><th>Password router</th><th>Profil (app → router)</th></tr></thead>
+          <tbody>
+            <% if (!hasil.beda.length) { %><tr><td colspan="4" class="kosong">Tidak ada perbedaan.</td></tr><% } %>
+            <% hasil.beda.forEach(function (a) { %>
+              <tr>
+                <td><b><%= a.username %></b></td>
+                <td class="kecil"><%= a.password || '(kosong)' %></td>
+                <td class="kecil"><%= a.sandi_router || '(kosong)' %></td>
+                <td class="kecil"><%= a.nama_paket || '(tanpa paket)' %> → <%= a.profil_router || '(tanpa profil)' %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <% if (hasil.hanyaRouter.length) { %>
+    <section class="kartu antar-blok">
+      <div class="kepala-kartu"><h2>Hanya di router (belum terdaftar di aplikasi)</h2><span class="huruf-kecil"><%= hasil.hanyaRouter.length %></span></div>
+      <div class="bungkus-tabel">
+        <table class="tabel">
+          <thead><tr><th>Username</th><th>Profil</th><th class="tengah">Nonaktif?</th><th>Komentar</th></tr></thead>
+          <tbody>
+            <% hasil.hanyaRouter.slice(0, 200).forEach(function (sr) { %>
+              <tr>
+                <td><b><%= sr.name %></b></td>
+                <td><%= sr.profile || '-' %></td>
+                <td class="tengah"><%= sr.disabled === 'true' || sr.disabled === 'yes' ? 'ya' : 'tidak' %></td>
+                <td class="kecil"><%= sr.comment || '-' %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+      <div class="isi-kartu huruf-kecil">
+        Akun-akun ini aktif di router tetapi belum ada di aplikasi. Buat akunnya di menu
+        <a href="<%= base %>/pppoe">Akun PPPoE</a> (atau lewat import CSV) bila memang pelanggan.
+        Sinkron tidak akan menghapus secret di router.
+      </div>
+    </section>
+  <% } %>
+<% } %>
+<%- include('../partials/kaki') %>

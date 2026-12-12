@@ -1,0 +1,89 @@
+<%- include('../partials/kepala') %>
+<%
+  /* DAFTAR TAGIHAN KHUSUS TAMPILAN HP — satu tagihan = satu KARTU.
+     Permintaan user 13 Des 2026: "tampilan sub pelanggan dan tagihan sama kan seperti
+     wifi billing". Tabel 9 kolom diganti kartu supaya tidak perlu digeser ke samping:
+     nama member + status, nomor invoice & bulan, Total/Dibayar/Sisa, jatuh tempo, dan
+     tombol Kasir + cetak.
+
+     Dipisah supaya tampilan WEB tidak tersentuh (route memilih view ini hanya bila
+     `perangkatHp`). Datanya SAMA dengan views/tagihan/index.ejs: `rows`, `chips`,
+     `bulan`, `status`, `q`, `bolehGenerate`.
+  */
+  const kelasStatus = function (s) {
+    if (s === 'lunas') return 'hijau';
+    if (s === 'sebagian') return 'kuning';
+    if (s === 'batal') return 'abu';
+    return 'merah';
+  };
+%>
+<div class="kepala-halaman">
+  <div>
+    <h1>Tagihan <%= h.bulanSingkat(bulan) %></h1>
+    <p>Tunggakan semua bulan <b><%= h.rupiah(tunggakanSemua) %></b> · belum dibayar periode ini <b><%= h.rupiah(chips.belumNominal) %></b></p>
+  </div>
+  <div class="aksi-kepala">
+    <% if (bolehGenerate) { %>
+      <form method="post" action="<%= base %>/tagihan/generate">
+        <input type="hidden" name="bulan" value="<%= bulan %>">
+        <button class="btn btn-utama" type="submit"
+          data-konfirmasi="Buat tagihan <%= h.bulanLabel(bulan) %> untuk semua member aktif yang belum punya tagihan bulan ini?">+ Generate <%= h.bulanSingkat(bulan) %></button>
+      </form>
+    <% } %>
+  </div>
+</div>
+
+<div class="chip-baris">
+  <span class="chip">Total <b><%= chips.total %></b></span>
+  <a class="chip <%= status === 'belum' ? 'aktif' : '' %>" href="<%= base %>/tagihan?bulan=<%= bulan %>&status=belum">Belum dibayar <b><%= chips.belumJumlah %></b></a>
+  <a class="chip <%= status === 'lunas' ? 'aktif' : '' %>" href="<%= base %>/tagihan?bulan=<%= bulan %>&status=lunas">Lunas <b><%= chips.lunasJumlah %></b></a>
+  <span class="chip">Terlambat <b><%= chips.terlambat %></b></span>
+</div>
+
+<form class="hp-saring" method="get" action="<%= base %>/tagihan">
+  <input class="hp-saring-cari" type="search" name="q" value="<%= q %>" placeholder="Cari invoice / nama / kode member">
+  <input type="month" name="bulan" value="<%= bulan %>" aria-label="Bulan">
+  <select name="status" aria-label="Saring status">
+    <option value="semua" <%= status === 'semua' ? 'selected' : '' %>>Semua status</option>
+    <option value="belum" <%= status === 'belum' ? 'selected' : '' %>>Belum lunas</option>
+    <option value="sebagian" <%= status === 'sebagian' ? 'selected' : '' %>>Sebagian</option>
+    <option value="lunas" <%= status === 'lunas' ? 'selected' : '' %>>Lunas</option>
+  </select>
+  <button type="submit">Terapkan</button>
+</form>
+
+<% if (!rows.length) { %>
+  <div class="hp-kosong">Tidak ada tagihan pada saringan ini. Pakai tombol Generate untuk membuatnya.</div>
+<% } else { %>
+  <div class="hp-daftar">
+    <% rows.forEach(function (t) { %>
+      <% const pil = kelasStatus(t.status); %>
+      <div class="hp-kartu <%= pil === 'hijau' ? 'aktif' : (pil === 'merah' ? 'isolir' : 'nonaktif') %>">
+        <div class="hp-kartu-kepala">
+          <a class="hp-kartu-nama" href="<%= base %>/pelanggan/<%= t.pelanggan_id %>"><%= t.nama_pelanggan || '-' %></a>
+          <span class="hp-pil <%= pil %>"><%= t.status %></span>
+        </div>
+        <div class="hp-kartu-baris">
+          <span>🧾 <%= t.nomor || '-' %> · <%= h.bulanLabel(t.bulan) %><% if (t.nama_paket) { %> · <%= t.nama_paket %><% } %></span>
+        </div>
+        <div class="hp-kartu-angka">
+          <span><small>Total</small><b><%= h.rupiah(t.total) %></b></span>
+          <span><small>Dibayar</small><b class="hijau"><%= h.rupiah(t.dibayar) %></b></span>
+          <span><small>Sisa</small><b class="<%= Number(t.sisa) > 0 ? 'merah' : '' %>"><%= h.rupiah(t.sisa) %></b></span>
+        </div>
+        <div class="hp-kartu-kaki">
+          <span class="hp-kecil">Jatuh tempo <%= h.tanggalLabel(t.jatuh_tempo) %></span>
+          <a class="hp-tombol" href="<%= base %>/tagihan/<%= t.id %>">Kasir</a>
+          <a class="hp-tombol putih" href="<%= base %>/tagihan/<%= t.id %>/cetak" target="_blank" rel="noopener" title="Cetak invoice">🖨</a>
+        </div>
+      </div>
+    <% }); %>
+  </div>
+  <% if (rows.length >= 300) { %>
+    <div class="hp-kosong" style="margin-top:10px">
+      Menampilkan 300 teratas.
+      <a href="<%= base %>/tagihan?bulan=<%= bulan %>&status=<%= status %>&q=<%= encodeURIComponent(q) %>&semua=1">Tampilkan semua</a>
+    </div>
+  <% } %>
+<% } %>
+<%- include('../partials/kaki') %>

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Akun berakhir · <%= set.nama_app %></title>
+<link rel="icon" href="<%= ikon.besar %>">
+<link rel="stylesheet" href="<%= base %>/css/style.css?v=<%= aset %>">
+<style>:root{--warna:<%= warna %>}</style>
+<%- include('../partials/hp-css') %>
+</head>
+<body class="publik">
+<div class="kotak-publik" style="max-width:520px">
+  <div class="merek-publik">
+    <span class="merek-logo"><img src="<%= ikon.besar %>" alt="Logo"></span>
+    <span class="merek-teks">
+      <strong><%= set.nama_app %></strong>
+      <small><%= set.slogan_app %></small>
+    </span>
+  </div>
+
+  <div style="text-align:center">
+    <div style="font-size:2.6rem"><%= lisensi.keadaan === 'uji_berakhir' ? '⌛' : '⏳' %></div>
+    <h1><%= lisensi.keadaan === 'uji_berakhir' ? 'Masa uji coba berakhir' : 'Masa berlaku aplikasi berakhir' %></h1>
+    <p class="huruf-kecil">
+      <%= lisensi.keadaan === 'belum_aktif'
+        ? 'Instalasi ini belum diaktifkan.'
+        : lisensi.keadaan === 'uji_berakhir'
+          ? 'Masa uji coba instalasi ini sudah habis. Masukkan kode lisensi dari penjual untuk melanjutkan.'
+          : 'Masa berlaku berakhir' + (lisensi.sampai ? ' pada ' + lisensi.sampai : '') + '.' %>
+      <% if (typeof terpusat !== 'undefined' && terpusat) { %>
+        Akun pembeli <b><%= lisensi.namaPembeli || lisensi.kode %></b> dikelola oleh penyedia aplikasi —
+        hubungi penyedia untuk memperpanjang.
+      <% } %>
+      <b>Data Anda aman dan tidak dihapus</b> — aplikasi hanya terkunci sementara sampai diperpanjang.
+    </p>
+  </div>
+
+  <% if (lisensi.pesan) { %>
+    <div class="pesan pesan-galat" style="margin-top:14px"><span>⚠️</span><%= lisensi.pesan %></div>
+  <% } %>
+
+  <dl class="rincian" style="margin-top:14px">
+    <div class="rincian-baris"><dt>Status</dt><dd><%= lisensi.keadaan === 'belum_aktif' ? 'belum aktif' : lisensi.keadaan === 'uji_berakhir' ? 'uji coba berakhir' : 'berakhir' %></dd></div>
+    <div class="rincian-baris"><dt>Kode lisensi</dt><dd><%= lisensi.kode || '(belum diisi)' %></dd></div>
+    <div class="rincian-baris"><dt>Berlaku sampai</dt><dd><%= lisensi.sampai || (lisensi.uji && lisensi.uji.akhir ? lisensi.uji.akhir + ' (uji coba)' : '-') %></dd></div>
+    <% if (lisensi.sisaHari !== null) { %>
+      <div class="rincian-baris"><dt>Selisih</dt><dd><%= Math.abs(lisensi.sisaHari) %> hari <%= lisensi.sisaHari < 0 ? 'yang lalu' : 'lagi' %></dd></div>
+    <% } %>
+    <div class="rincian-baris"><dt>Pemilik</dt><dd><%= (typeof terpusat !== 'undefined' && terpusat) ? (lisensi.namaPembeli || lisensi.kode) : (set.lisensi_nama_pembeli || set.nama_perusahaan || '-') %></dd></div>
+  </dl>
+
+  <% if (typeof terpusat !== 'undefined' && terpusat) { %>
+    <%/* Akun PEMBELI TERPUSAT (/t/<kode>): tidak memakai kode aktivasi — cukup perpanjang
+         lewat halaman perpanjangan tenant ini (kodenya sudah otomatis). */%>
+    <div class="form-aksi" style="margin-top:16px;justify-content:center">
+      <a class="btn btn-utama" href="<%= base %>/lisensi-bayar">💳 Perpanjang sekarang</a>
+      <a class="btn" href="<%= base %>/lisensi">Lihat status akun</a>
+    </div>
+    <% if (set.no_whatsapp_admin) { %>
+      <div class="publik-kaki">
+        Butuh bantuan perpanjangan?
+        <a href="https://wa.me/<%= h.normalWa(set.no_whatsapp_admin) %>" target="_blank" rel="noopener">Hubungi penyedia</a>
+      </div>
+    <% } %>
+  <% } else { %>
+  <%/* Aktivasi bisa dilakukan TANPA login (login ikut terkunci). Jangan hapus form ini. */%>
+  <form class="form" method="post" action="<%= base %>/lisensi/aktifkan" style="margin-top:16px">
+    <div class="form-baris">
+      <label for="kode">Kode lisensi dari penjual</label>
+      <input type="text" id="kode" name="kode" value="<%= lisensi.kode || '' %>" placeholder="LIS-XXXX-XXXX-XXXX" required>
+    </div>
+    <div class="form-baris">
+      <label for="server">Alamat server lisensi (penjual)</label>
+      <input type="text" id="server" name="server" value="<%= set.lisensi_url || '' %>"
+             placeholder="https://penjual.contoh.com/billing-universal">
+    </div>
+    <div class="form-aksi">
+      <button class="btn btn-utama" type="submit">🔑 Aktifkan sekarang</button>
+      <a class="btn" href="<%= base %>/lisensi-bayar">💳 Perpanjang sekarang</a>
+    </div>
+  </form>
+
+  <div class="form-aksi" style="margin-top:12px;justify-content:center">
+    <a class="btn" href="<%= base %>/lisensi">Halaman lisensi</a>
+  </div>
+  <% } %>
+
+  <% if (set.no_whatsapp_admin) { %>
+    <div class="publik-kaki">
+      Butuh bantuan? <a href="https://wa.me/<%= h.normalWa(set.no_whatsapp_admin) %>" target="_blank" rel="noopener">Hubungi penjual via WhatsApp</a>
+    </div>
+  <% } %>
+  <div class="publik-kaki">Data pelanggan, tagihan, dan riwayat Anda tetap tersimpan di server ini.</div>
+</div>
+</body>
+</html>

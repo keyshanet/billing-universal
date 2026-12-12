@@ -1,0 +1,71 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div><h1>Profil Saya</h1><p>Kelola data akun, password, dan sesi login Anda.</p></div>
+</div>
+
+<div class="grid grid-2">
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Data Akun</h2></div>
+    <div class="isi-kartu">
+      <form class="form" method="post" action="<%= base %>/akun/simpan">
+        <div class="form-baris"><label for="nama">Nama</label><input type="text" id="nama" name="nama" value="<%= user.nama %>" required></div>
+        <div class="form-baris"><label for="email">Email (untuk masuk)</label><input type="email" id="email" name="email" value="<%= user.email || '' %>" required></div>
+        <div class="form-baris"><label for="no_wa">Nomor WhatsApp</label><input type="tel" id="no_wa" name="no_wa" value="<%= user.no_wa || '' %>"></div>
+        <div class="form-aksi"><button class="btn btn-utama" type="submit">💾 Simpan Profil</button></div>
+      </form>
+      <dl class="rincian antar-blok">
+        <div class="rincian-baris"><dt>Peran</dt><dd><%= user.role %></dd></div>
+        <% if (user.role === 'reseller') { %>
+          <div class="rincian-baris"><dt>Saldo</dt><dd><%= h.rupiah(user.saldo) %></dd></div>
+        <% } %>
+        <div class="rincian-baris"><dt>Versi aplikasi</dt><dd>v<%= versi %></dd></div>
+      </dl>
+      <% if (user.role === 'reseller') { %>
+        <div class="form-aksi antar-blok"><a class="btn" href="<%= base %>/penjualan">🛒 Jual Voucher</a></div>
+      <% } %>
+    </div>
+  </section>
+
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Ganti Password</h2></div>
+    <div class="isi-kartu">
+      <form class="form" method="post" action="<%= base %>/akun/password">
+        <div class="form-baris"><label for="lama">Password lama</label><input type="password" id="lama" name="lama" required></div>
+        <div class="form-baris">
+          <label for="baru">Password baru (minimal 6 karakter)</label>
+          <div class="sandi-bungkus">
+            <input type="password" id="baru" name="baru" minlength="6" required>
+            <button type="button" class="sandi-lihat" data-lihat-sandi="baru">👁</button>
+          </div>
+        </div>
+        <div class="form-aksi"><button class="btn btn-utama" type="submit">🔑 Ganti Password</button></div>
+      </form>
+    </div>
+  </section>
+</div>
+
+<section class="kartu antar-blok">
+  <div class="kepala-kartu"><h2>Sesi Login Aktif</h2><span class="huruf-kecil"><%= sesi.length %> sesi</span></div>
+  <div class="bungkus-tabel">
+    <table class="tabel">
+      <thead><tr><th>Dibuat</th><th>Kedaluwarsa</th><th>IP</th><th>Perangkat</th><th class="kanan">Aksi</th></tr></thead>
+      <tbody>
+        <% sesi.forEach(function (s) { %>
+          <tr>
+            <td><%= s.dibuat %> <%= s.token === token ? '(sesi ini)' : '' %></td>
+            <td><%= s.kedaluwarsa %></td>
+            <td class="kecil"><%= s.ip || '-' %></td>
+            <td class="kecil"><%= (s.agent || '-').slice(0, 60) %></td>
+            <td class="aksi-baris">
+              <form method="post" action="<%= base %>/akun/sesi/<%= s.token %>/hapus"
+                    data-konfirmasi="Keluarkan sesi ini?">
+                <button class="btn btn-kecil btn-bahaya" type="submit">Keluarkan</button>
+              </form>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<%- include('../partials/kaki') %>

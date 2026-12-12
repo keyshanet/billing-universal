@@ -1,0 +1,79 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div><h1>Tagihan</h1><p>Periode <%= h.bulanLabel(bulan) %> · total tunggakan semua bulan <b><%= h.rupiah(tunggakanSemua) %></b></p></div>
+  <div class="aksi-kepala">
+    <form method="post" action="<%= base %>/tagihan/generate" class="aksi-kepala">
+      <input type="hidden" name="bulan" value="<%= bulan %>">
+      <% if (bolehGenerate) { %>
+        <button class="btn btn-utama" type="submit" data-konfirmasi="Buat tagihan <%= h.bulanLabel(bulan) %> untuk semua member aktif yang belum punya tagihan bulan ini?">+ Generate Tagihan <%= h.bulanSingkat(bulan) %></button>
+      <% } %>
+    </form>
+    <a class="btn" href="<%= base %>/pembayaran">💵 Pembayaran</a>
+  </div>
+</div>
+
+<div class="chip-baris">
+  <span class="chip">Total tagihan <b><%= chips.total %></b></span>
+  <a class="chip <%= status === 'belum' ? 'aktif' : '' %>" href="<%= base %>/tagihan?bulan=<%= bulan %>&status=belum">Belum dibayar <b><%= chips.belumJumlah %></b></a>
+  <span class="chip">Terlambat <b><%= chips.terlambat %></b></span>
+  <a class="chip <%= status === 'lunas' ? 'aktif' : '' %>" href="<%= base %>/tagihan?bulan=<%= bulan %>&status=lunas">Lunas <b><%= chips.lunasJumlah %></b></a>
+  <span class="chip">Nilai belum dibayar <b><%= h.rupiah(chips.belumNominal) %></b></span>
+</div>
+
+<section class="kartu">
+  <form class="isi-kartu saring" method="get" action="<%= base %>/tagihan" style="border-bottom:1px solid var(--garis)">
+    <div class="form-baris">
+      <label>Bulan</label>
+      <input type="month" name="bulan" value="<%= bulan %>">
+    </div>
+    <div class="form-baris">
+      <label>Status</label>
+      <select name="status">
+        <option value="semua" <%= status === 'semua' ? 'selected' : '' %>>Semua</option>
+        <option value="belum" <%= status === 'belum' ? 'selected' : '' %>>Belum lunas</option>
+        <option value="lunas" <%= status === 'lunas' ? 'selected' : '' %>>Lunas</option>
+        <option value="sebagian" <%= status === 'sebagian' ? 'selected' : '' %>>Sebagian</option>
+      </select>
+    </div>
+    <div class="form-baris" style="flex:1;min-width:190px">
+      <label>Cari</label>
+      <input type="search" name="q" value="<%= q %>" placeholder="Nomor invoice / nama / kode member">
+    </div>
+    <button class="btn btn-utama" type="submit">Saring</button>
+    <a class="btn" href="<%= base %>/tagihan">Reset</a>
+  </form>
+
+  <div class="bungkus-tabel">
+    <table class="tabel">
+      <thead>
+        <tr><th>Invoice</th><th>Member</th><th>Paket</th><th class="kanan">Total</th><th class="kanan">Dibayar</th>
+          <th class="kanan">Sisa</th><th class="tengah">Jatuh tempo</th><th class="tengah">Status</th><th class="kanan">Aksi</th></tr>
+      </thead>
+      <tbody>
+        <% if (!rows.length) { %><tr><td colspan="9" class="kosong">Tidak ada tagihan pada saringan ini. Pakai tombol Generate Tagihan untuk membuatnya.</td></tr><% } %>
+        <% rows.forEach(function (t) { %>
+          <tr>
+            <td><b><%= t.nomor || '-' %></b><div class="kecil"><%= h.bulanSingkat(t.bulan) %></div></td>
+            <td><a href="<%= base %>/pelanggan/<%= t.pelanggan_id %>"><%= t.nama_pelanggan %></a><div class="kecil"><%= t.kode_pelanggan %></div></td>
+            <td><%= t.nama_paket || '-' %></td>
+            <td class="kanan"><%= h.rupiah(t.total) %></td>
+            <td class="kanan"><%= h.rupiah(t.dibayar) %></td>
+            <td class="kanan"><%= h.rupiah(t.sisa) %></td>
+            <td class="tengah"><%= h.tanggalLabel(t.jatuh_tempo) %></td>
+            <td class="tengah">
+              <span class="badge <%= t.status === 'lunas' ? 'badge-hijau' : (t.status === 'sebagian' ? 'badge-kuning' : 'badge-merah') %>"><%= t.status %></span>
+            </td>
+            <td class="aksi-baris">
+              <a class="btn btn-kecil" href="<%= base %>/tagihan/<%= t.id %>">Kasir</a>
+              <a class="btn btn-kecil" href="<%= base %>/tagihan/<%= t.id %>/cetak" target="_blank" rel="noopener">🖨</a>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+  <% if (rows.length >= 300) { %>
+    <div class="isi-kartu huruf-kecil">Menampilkan 300 teratas. <a href="<%= base %>/tagihan?bulan=<%= bulan %>&status=<%= status %>&q=<%= encodeURIComponent(q) %>&semua=1">Tampilkan semua</a></div>
+  <% } %>
+</section>
+<%- include('../partials/kaki') %>

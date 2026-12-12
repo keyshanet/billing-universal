@@ -1,0 +1,122 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div>
+    <h1>Member</h1>
+    <p>Total tunggakan semua member: <b><%= h.rupiah(totalTunggakan.total) %></b> dari <%= totalTunggakan.pelanggan %> member</p>
+  </div>
+  <div class="aksi-kepala">
+    <% if (bolehTambah) { %><a class="btn btn-utama" href="<%= base %>/pelanggan/baru">+ Tambah Member</a><% } %>
+    <a class="btn" href="<%= base %>/pelanggan/export?pemisah=,">⬇️ Export CSV</a>
+    <% if (user.role === 'admin') { %><a class="btn" href="<%= base %>/pelanggan/import">⬆️ Import CSV</a><% } %>
+  </div>
+</div>
+
+<div class="chip-baris">
+  <a class="chip <%= filter.status === 'semua' ? 'aktif' : '' %>" href="<%= base %>/pelanggan?status=semua">Total <b><%= ringkas.total %></b></a>
+  <a class="chip <%= filter.status === 'aktif' ? 'aktif' : '' %>" href="<%= base %>/pelanggan?status=aktif">Aktif <b><%= ringkas.aktif %></b></a>
+  <a class="chip <%= filter.status === 'isolir' ? 'aktif' : '' %>" href="<%= base %>/pelanggan?status=isolir">Isolir <b><%= ringkas.isolir %></b></a>
+  <a class="chip <%= filter.status === 'nonaktif' ? 'aktif' : '' %>" href="<%= base %>/pelanggan?status=nonaktif">Nonaktif <b><%= ringkas.nonaktif %></b></a>
+  <span class="chip">Baru bulan ini <b><%= ringkas.baru %></b></span>
+</div>
+
+<section class="kartu">
+  <form class="isi-kartu saring" method="get" action="<%= base %>/pelanggan" style="border-bottom:1px solid var(--garis)">
+    <div class="form-baris" style="flex:1;min-width:200px">
+      <label>Cari</label>
+      <input type="search" name="q" value="<%= filter.q %>" placeholder="Nama, kode, email, nomor WA">
+    </div>
+    <div class="form-baris">
+      <label>Paket</label>
+      <select name="paket">
+        <option value="">Semua paket</option>
+        <% paketList.forEach(function (p) { %>
+          <option value="<%= p.id %>" <%= String(filter.paket) === String(p.id) ? 'selected' : '' %>><%= p.nama %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div class="form-baris">
+      <label>Tipe</label>
+      <select name="tipe">
+        <option value="">Semua</option>
+        <option value="pppoe" <%= filter.tipe === 'pppoe' ? 'selected' : '' %>>PPPoE</option>
+        <option value="hotspot" <%= filter.tipe === 'hotspot' ? 'selected' : '' %>>Hotspot</option>
+      </select>
+    </div>
+    <% if (user.role === 'admin' && resellerList.length) { %>
+      <div class="form-baris">
+        <label>Reseller</label>
+        <select name="reseller">
+          <option value="">Semua reseller</option>
+          <% resellerList.forEach(function (r) { %>
+            <option value="<%= r.id %>" <%= String(filter.reseller) === String(r.id) ? 'selected' : '' %>><%= r.nama %></option>
+          <% }); %>
+        </select>
+      </div>
+    <% } %>
+    <input type="hidden" name="status" value="<%= filter.status %>">
+    <button class="btn btn-utama" type="submit">Saring</button>
+    <a class="btn" href="<%= base %>/pelanggan">Reset</a>
+  </form>
+
+  <div class="bungkus-tabel">
+    <table class="tabel">
+      <thead>
+        <tr>
+          <th>Kode</th><th>Nama lengkap</th><th>Kontak</th><th>Paket</th><th>Akun PPPoE</th>
+          <th>Reseller</th><th class="tengah">Status</th><th class="kanan">Tunggakan</th><th class="kanan">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (!rows.length) { %>
+          <tr><td colspan="9" class="kosong">Belum ada member yang cocok dengan saringan ini.</td></tr>
+        <% } %>
+        <% rows.forEach(function (p) { %>
+          <tr>
+            <td><%= p.kode %><div class="kecil"><%= h.tanggalLabel(p.tgl_daftar) %></div></td>
+            <td><a href="<%= base %>/pelanggan/<%= p.id %>"><b><%= p.nama %></b></a>
+              <% if (p.area) { %><div class="kecil"><%= p.area %></div><% } %></td>
+            <td><%= p.no_wa || '-' %><div class="kecil"><%= p.email || '' %></div></td>
+            <td><%= p.nama_paket || '-' %><div class="kecil"><%= p.harga ? h.rupiah(p.harga) + '/bln' : '' %></div></td>
+            <td><%= p.pppoe_username || '-' %><div class="kecil"><%= p.tipe %></div></td>
+            <td><%= p.nama_reseller || '-' %></td>
+            <td class="tengah">
+              <% if (p.status === 'isolir') { %><span class="badge badge-merah">Isolir</span>
+              <% } else if (p.status === 'nonaktif') { %><span class="badge badge-abu">Nonaktif</span>
+              <% } else { %><span class="badge badge-hijau">Aktif</span><% } %>
+              <% if (p.online) { %><div><span class="badge badge-biru">online</span></div><% } %>
+            </td>
+            <td class="kanan">
+              <% if (Number(p.tunggakan) > 0) { %>
+                <span class="badge badge-kuning"><%= h.rupiah(p.tunggakan) %></span>
+                <div class="kecil"><%= p.tagihan_belum %> tagihan</div>
+              <% } else { %><span class="badge badge-hijau">lunas</span><% } %>
+            </td>
+            <td class="aksi-baris">
+              <details class="menu-baris">
+                <summary>⋯</summary>
+                <div class="isi">
+                  <a href="<%= base %>/pelanggan/<%= p.id %>">👁 Lihat detail</a>
+                  <a href="<%= base %>/pelanggan/<%= p.id %>/edit">✏️ Ubah data</a>
+                  <a href="<%= base %>/tagihan?q=<%= encodeURIComponent(p.kode) %>">🧾 Tagihan member</a>
+                  <form method="post" action="<%= base %>/pelanggan/<%= p.id %>/isolir">
+                    <button type="submit"><%= p.status === 'aktif' ? '🚫 Isolir' : '✅ Aktifkan kembali' %></button>
+                  </form>
+                  <% if (bolehHapus) { %>
+                    <form method="post" action="<%= base %>/pelanggan/<%= p.id %>/hapus"
+                          data-konfirmasi="Hapus member <%= p.nama %> beserta tagihan &amp; riwayat pembayarannya?">
+                      <button type="submit">🗑 Hapus member</button>
+                    </form>
+                  <% } %>
+                </div>
+              </details>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+  <% if (rows.length >= batas) { %>
+    <div class="isi-kartu huruf-kecil">Menampilkan <%= batas %> teratas. <a href="<%= base %>/pelanggan?status=<%= filter.status %>&q=<%= encodeURIComponent(filter.q) %>&semua=1">Tampilkan semua</a></div>
+  <% } %>
+</section>
+<%- include('../partials/kaki') %>

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= judul %> · <%= set.nama_app %></title>
+<link rel="icon" href="<%= ikon.besar %>">
+<link rel="stylesheet" href="<%= base %>/css/style.css?v=<%= aset %>">
+<style>:root{--warna:<%= warna %>}</style>
+</head>
+<body class="publik">
+<div class="kotak-publik">
+  <div style="font-size:2.6rem;text-align:center">⚠️</div>
+  <h1 style="text-align:center">Terjadi kesalahan</h1>
+  <p class="huruf-kecil" style="text-align:center">Aplikasi gagal memproses permintaan ini. Kejadiannya sudah dicatat di Log Aktivitas.</p>
+  <div class="petunjuk" style="margin-top:12px"><b>Pesan teknis:</b> <%= pesan || '-' %></div>
+  <div class="form-aksi" style="justify-content:center;margin-top:14px">
+    <a class="btn btn-utama" href="<%= base %>/dashboard">Kembali ke Dashboard</a>
+  </div>
+</div>
+</body>
+</html>

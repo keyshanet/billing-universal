@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Masuk · <%= set.nama_app %></title>
+<link rel="icon" href="<%= ikon.besar %>">
+<link rel="manifest" href="<%= base %>/manifest.webmanifest">
+<meta name="theme-color" content="<%= warna %>">
+<link rel="stylesheet" href="<%= base %>/css/style.css?v=<%= aset %>">
+<style>:root{--warna:<%= warna %>}</style>
+<%- include('partials/hp-css') %>
+</head>
+<body class="publik">
+<div class="kotak-publik">
+  <div class="merek-publik">
+    <span class="merek-logo"><img src="<%= ikon.besar %>" alt="Logo"></span>
+    <span class="merek-teks">
+      <strong><%= set.nama_app %></strong>
+      <small><%= set.slogan_app %></small>
+    </span>
+  </div>
+  <h1>Masuk ke aplikasi</h1>
+  <p class="huruf-kecil">Gunakan email atau nomor WhatsApp yang terdaftar.</p>
+  <% if (pesan) { %>
+    <div class="pesan pesan-galat"><span>⚠️</span><%= pesan %></div>
+  <% } %>
+  <form class="form" method="post" action="<%= base %>/login">
+    <div class="form-baris">
+      <label for="identitas">Email atau nomor WhatsApp</label>
+      <input type="text" id="identitas" name="identitas" autocapitalize="none" autocorrect="off" autocomplete="username" required>
+    </div>
+    <div class="form-baris">
+      <label for="sandi">Password</label>
+      <div class="sandi-bungkus">
+        <input type="password" id="sandi" name="sandi" autocapitalize="none" autocorrect="off" autocomplete="current-password" required>
+        <button type="button" class="sandi-lihat" data-lihat-sandi="sandi" title="Lihat password">👁</button>
+      </div>
+    </div>
+    <div class="form-aksi">
+      <button type="submit" class="btn btn-utama" style="width:100%;justify-content:center">Masuk</button>
+    </div>
+  </form>
+  <% if (set.login_catatan) { %>
+    <div class="petunjuk" style="margin-top:16px"><%= set.login_catatan %></div>
+  <% } %>
+  <div class="publik-kaki">
+    <%= set.nama_perusahaan || set.nama_app %>
+    <% if (set.no_whatsapp_admin) { %> · <a href="https://wa.me/<%= h.normalWa(set.no_whatsapp_admin) %>" target="_blank" rel="noopener">Bantuan WhatsApp</a><% } %>
+  </div>
+</div>
+<script src="<%= base %>/js/app.js?v=<%= aset %>"></script>
+</body>
+</html>

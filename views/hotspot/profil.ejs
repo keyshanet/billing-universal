@@ -1,0 +1,86 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div><h1>Profil Hotspot</h1><p>Kecepatan, harga, masa aktif, dan jumlah perangkat (shared users) per profil voucher.</p></div>
+  <div class="aksi-kepala">
+    <a class="btn" href="<%= base %>/voucher">🎟️ Voucher</a>
+    <a class="btn btn-utama" href="<%= base %>/profil-hotspot#form-profil">+ Tambah Profil</a>
+  </div>
+</div>
+
+<section class="kartu">
+  <div class="kepala-kartu"><h2>Daftar Profil</h2><span class="huruf-kecil"><%= rows.length %> profil</span></div>
+  <div class="bungkus-tabel">
+    <table class="tabel">
+      <thead><tr><th>Nama</th><th>Kecepatan</th><th class="kanan">Harga</th><th>Masa aktif</th><th class="tengah">Shared users</th>
+        <th class="tengah">Voucher</th><th class="tengah">Status</th><th class="kanan">Aksi</th></tr></thead>
+      <tbody>
+        <% if (!rows.length) { %><tr><td colspan="8" class="kosong">Belum ada profil hotspot. Tambahkan profil pertama (mis. "1 Jam 3.000").</td></tr><% } %>
+        <% rows.forEach(function (p) { %>
+          <tr>
+            <td><b><%= p.nama %></b><div class="kecil"><%= p.keterangan || '' %></div></td>
+            <td><%= p.kecepatan || '-' %></td>
+            <td class="kanan"><%= h.rupiah(p.harga) %></td>
+            <td><%= p.masa_aktif_jam === 0 ? '<span class="badge badge-ungu">tanpa batas</span>' : h.masaAktifLabel(p.masa_aktif_jam) %></td>
+            <td class="tengah"><%= p.shared_users === 0 ? 'tanpa batas' : p.shared_users + ' perangkat' %></td>
+            <td class="tengah"><%= p.jumlah_voucher %></td>
+            <td class="tengah"><span class="badge <%= p.aktif ? 'badge-hijau' : 'badge-abu' %>"><%= p.aktif ? 'aktif' : 'nonaktif' %></span></td>
+            <td class="aksi-baris">
+              <a class="btn btn-kecil" href="<%= base %>/profil-hotspot?edit=<%= p.id %>#form-profil">✏️</a>
+              <form method="post" action="<%= base %>/profil-hotspot/<%= p.id %>/hapus" style="display:inline"
+                    data-konfirmasi="Hapus profil <%= p.nama %>?">
+                <button class="btn btn-kecil btn-bahaya" type="submit">🗑</button>
+              </form>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="kartu antar-blok" id="form-profil">
+  <div class="kepala-kartu"><h2><%= edit ? 'Ubah Profil ' + edit.nama : 'Tambah Profil Hotspot' %></h2></div>
+  <div class="isi-kartu">
+    <form class="form" method="post" action="<%= base %>/profil-hotspot/simpan">
+      <input type="hidden" name="id" value="<%= edit ? edit.id : '' %>">
+      <div class="form-tiga">
+        <div class="form-baris">
+          <label for="nama">Nama profil</label>
+          <input type="text" id="nama" name="nama" value="<%= edit ? edit.nama : '' %>" placeholder="1 Hari 5.000" required>
+        </div>
+        <div class="form-baris">
+          <label for="harga">Harga</label>
+          <input type="text" id="harga" name="harga" value="<%= edit ? edit.harga : '' %>" placeholder="5000">
+        </div>
+        <div class="form-baris">
+          <label for="kecepatan">Kecepatan (rate limit)</label>
+          <input type="text" id="kecepatan" name="kecepatan" value="<%= edit ? (edit.kecepatan || '') : '' %>" placeholder="5M/5M">
+        </div>
+      </div>
+      <div class="form-tiga">
+        <div class="form-baris">
+          <label for="masa_aktif">Masa aktif</label>
+          <input type="text" id="masa_aktif" name="masa_aktif" value="<%= edit ? h.masaAktifLabel(edit.masa_aktif_jam) : '24' %>">
+          <small>Contoh: 12, 1d, 7d, 30d, "tanpa batas" (0).</small>
+        </div>
+        <div class="form-baris">
+          <label for="shared_users">Shared users (perangkat bersamaan)</label>
+          <input type="number" id="shared_users" name="shared_users" min="0" max="1000" value="<%= edit ? edit.shared_users : 1 %>">
+          <small>1 = satu perangkat, 0 = tanpa batas.</small>
+        </div>
+        <div class="form-baris">
+          <label for="keterangan">Keterangan</label>
+          <input type="text" id="keterangan" name="keterangan" value="<%= edit ? (edit.keterangan || '') : '' %>">
+        </div>
+      </div>
+      <label style="display:flex;gap:9px;align-items:center;font-weight:600">
+        <input type="checkbox" name="aktif" value="1" style="width:auto" <%= !edit || edit.aktif ? 'checked' : '' %>> Profil aktif (muncul di form generate & penjualan)
+      </label>
+      <div class="form-aksi">
+        <button class="btn btn-utama" type="submit">💾 Simpan Profil</button>
+        <% if (edit) { %><a class="btn" href="<%= base %>/profil-hotspot">Batal</a><% } %>
+      </div>
+    </form>
+  </div>
+</section>
+<%- include('../partials/kaki') %>

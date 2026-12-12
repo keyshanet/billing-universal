@@ -1,0 +1,110 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div><h1>Pengguna</h1><p>Akun yang bisa masuk ke aplikasi (admin, operator, reseller, pelanggan).</p></div>
+  <div class="aksi-kepala"><a class="btn btn-utama" href="<%= base %>/pengguna#form-pengguna">+ Tambah Pengguna</a></div>
+</div>
+
+<section class="kartu">
+  <form class="isi-kartu saring" method="get" action="<%= base %>/pengguna" style="border-bottom:1px solid var(--garis)">
+    <div class="form-baris" style="flex:1;min-width:170px"><label>Cari</label><input type="search" name="q" value="<%= q %>" placeholder="nama / email / WA"></div>
+    <div class="form-baris">
+      <label>Peran</label>
+      <select name="role">
+        <option value="semua" <%= role === 'semua' ? 'selected' : '' %>>Semua</option>
+        <% roleList.forEach(function (r) { %>
+          <option value="<%= r %>" <%= role === r ? 'selected' : '' %>><%= r %></option>
+        <% }); %>
+      </select>
+    </div>
+    <button class="btn btn-utama" type="submit">Saring</button>
+  </form>
+  <div class="bungkus-tabel">
+    <table class="tabel">
+      <thead><tr><th>Nama</th><th>Kontak</th><th>Peran</th><th>Jabatan</th><th class="kanan">Saldo</th><th class="tengah">Status</th><th class="kanan">Aksi</th></tr></thead>
+      <tbody>
+        <% if (!rows.length) { %><tr><td colspan="7" class="kosong">Tidak ada pengguna pada saringan ini.</td></tr><% } %>
+        <% rows.forEach(function (u) { %>
+          <tr>
+            <td><b><%= u.nama %></b><% if (u.id === user.id) { %> <span class="badge badge-biru">akun Anda</span><% } %></td>
+            <td><%= u.no_wa || '-' %><div class="kecil"><%= u.email %></div></td>
+            <td><span class="badge badge-ungu"><%= u.role %></span></td>
+            <td><%= u.jabatan || '-' %><div class="kecil"><%= u.catatan || '' %></div></td>
+            <td class="kanan"><%= u.role === 'reseller' ? h.rupiah(u.saldo) : '-' %></td>
+            <td class="tengah"><span class="badge <%= u.status === 'aktif' ? 'badge-hijau' : 'badge-abu' %>"><%= u.status %></span></td>
+            <td class="aksi-baris">
+              <a class="btn btn-kecil" href="<%= base %>/pengguna?edit=<%= u.id %>#form-pengguna">✏️</a>
+              <form method="post" action="<%= base %>/pengguna/<%= u.id %>/reset" style="display:inline"
+                    data-konfirmasi="Reset password <%= u.nama %>? Semua sesi login-nya akan dikeluarkan.">
+                <button class="btn btn-kecil" type="submit">🔑 Reset</button>
+              </form>
+              <form method="post" action="<%= base %>/pengguna/<%= u.id %>/hapus" style="display:inline"
+                    data-konfirmasi="Hapus pengguna <%= u.nama %>?">
+                <button class="btn btn-kecil btn-bahaya" type="submit">🗑</button>
+              </form>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="kartu antar-blok" id="form-pengguna">
+  <div class="kepala-kartu"><h2><%= edit ? 'Ubah Pengguna ' + edit.nama : 'Tambah Pengguna' %></h2></div>
+  <div class="isi-kartu">
+    <form class="form" method="post" action="<%= base %>/pengguna/simpan">
+      <input type="hidden" name="id" value="<%= edit ? edit.id : '' %>">
+      <div class="form-tiga">
+        <div class="form-baris">
+          <label for="nama">Nama</label>
+          <input type="text" id="nama" name="nama" value="<%= edit ? edit.nama : '' %>" required>
+        </div>
+        <div class="form-baris">
+          <label for="email">Email (untuk masuk)</label>
+          <input type="email" id="email" name="email" value="<%= edit ? edit.email : '' %>" required>
+        </div>
+        <div class="form-baris">
+          <label for="no_wa">Nomor WhatsApp</label>
+          <input type="tel" id="no_wa" name="no_wa" value="<%= edit ? (edit.no_wa || '') : '' %>">
+        </div>
+      </div>
+      <div class="form-tiga">
+        <div class="form-baris">
+          <label for="role">Peran</label>
+          <select id="role" name="role">
+            <% roleList.forEach(function (r) { %>
+              <option value="<%= r %>" <%= edit && edit.role === r ? 'selected' : '' %>><%= r %></option>
+            <% }); %>
+          </select>
+          <small>admin = semua · operator = kasir &amp; jaringan · reseller = penjualan voucher · pelanggan = portal tagihan.</small>
+        </div>
+        <div class="form-baris">
+          <label for="status">Status</label>
+          <select id="status" name="status">
+            <option value="aktif" <%= edit && edit.status === 'aktif' ? 'selected' : '' %>>Aktif</option>
+            <option value="nonaktif" <%= edit && edit.status === 'nonaktif' ? 'selected' : '' %>>Nonaktif</option>
+          </select>
+        </div>
+        <div class="form-baris">
+          <label for="sandi"><%= edit ? 'Password baru (opsional)' : 'Password' %></label>
+          <input type="text" id="sandi" name="sandi" placeholder="<%= edit ? 'biarkan kosong = tidak diubah' : 'kosong = dibuat otomatis' %>">
+        </div>
+      </div>
+      <div class="form-dua">
+        <div class="form-baris">
+          <label for="jabatan">Jabatan</label>
+          <input type="text" id="jabatan" name="jabatan" value="<%= edit ? (edit.jabatan || '') : '' %>">
+        </div>
+        <div class="form-baris">
+          <label for="catatan">Catatan</label>
+          <input type="text" id="catatan" name="catatan" value="<%= edit ? (edit.catatan || '') : '' %>">
+        </div>
+      </div>
+      <div class="form-aksi">
+        <button class="btn btn-utama" type="submit">💾 Simpan Pengguna</button>
+        <% if (edit) { %><a class="btn" href="<%= base %>/pengguna">Batal</a><% } %>
+      </div>
+    </form>
+  </div>
+</section>
+<%- include('../partials/kaki') %>

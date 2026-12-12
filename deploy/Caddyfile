@@ -1,0 +1,18 @@
+# Contoh Caddyfile untuk Billing Universal
+# Ganti billing.contoh.com dengan domain Anda, lalu: sudo systemctl reload caddy
+# Caddy mengurus sertifikat HTTPS otomatis (butuh port 80 & 443 terbuka dan DNS mengarah ke server).
+
+billing.contoh.com {
+	encode gzip
+	reverse_proxy 127.0.0.1:3005 {
+		# Header ini penting supaya aplikasi tahu IP asli & protokol pengunjung
+		header_up Host {host}
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}
+
+# Alternatif untuk jaringan lokal (HTTPS dengan sertifikat internal Caddy):
+# http://192.168.1.10:8080 {
+# 	reverse_proxy 127.0.0.1:3005
+# }

@@ -1,0 +1,190 @@
+'use strict';
+// Satu sumber angka untuk dashboard & laporan. View TIDAK menghitung sendiri.
+const db = require('../db');
+const h = require('./helpers');
+const set = require('./settings');
+const T = require('./tagihan');
+
+// ---- Uang ---------------------------------------------------------------------------
+function kasHariIni(sumber = null, resellerSaja = false) {
+  const where = ["k.jenis = 'masuk'", 'k.tanggal = date(\'now\',\'localtime\')'];
+  const param = [];
+  if (sumber) { where.push('k.sumber = ?'); param.push(sumber); }
+  if (resellerSaja) where.push('k.reseller_id IS NOT NULL');
+  const r = db.prepare(`SELECT COALESCE(SUM(k.nominal),0) AS total, COUNT(*) AS jumlah
+      FROM kas k WHERE ${where.join(' AND ')}`).get(...param);
+  return { total: Number(r.total || 0), jumlah: Number(r.jumlah || 0) };
+}
+
+function pendapatanHariIni() { return kasHariIni(); }
+function voucherHariIni() { return kasHariIni('voucher'); }
+function resellerHariIni() { return kasHariIni(null, true); }
+
+function billingHariIni() {
+  const r = db.prepare(`SELECT COALESCE(SUM(nominal),0) AS total, COUNT(*) AS jumlah
+      FROM pembayaran WHERE tanggal = date('now','localtime')`).get();
+  return { total: Number(r.total || 0), jumlah: Number(r.jumlah || 0) };
+}
+
+// Rentang tanggal untuk laporan (bawaan: bulan berjalan)
+function rentang(periode = 'bulan', tanggal = null) {
+  if (periode === 'hari') {
+    const t = tanggal || h.tanggalHariIni();
+    return { dari: t, sampai: t };
+  }
+  const bulan = tanggal || h.bulanIni();
+  const [y, m] = bulan.split('-').map(Number);
+  const akhir = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return { dari: `${bulan}-01`, sampai: `${bulan}-${String(akhir).padStart(2, '0')}` };
+}
+
+function laporanKas(dari, sampai) {
+  const masuk = db.prepare(`SELECT COALESCE(SUM(nominal),0) AS total FROM kas
+      WHERE jenis = 'masuk' AND tanggal BETWEEN ? AND ?`).get(dari, sampai).total;
+  const keluar = db.prepare(`SELECT COALESCE(SUM(nominal),0) AS total FROM kas
+      WHERE jenis = 'keluar' AND tanggal BETWEEN ? AND ?`).get(dari, sampai).total;
+  const perKategori = db.prepare(`SELECT sumber, kategori, jenis, COALESCE(SUM(nominal),0) AS total, COUNT(*) AS jumlah
+      FROM kas WHERE tanggal BETWEEN ? AND ? GROUP BY sumber, jenis ORDER BY total DESC`).all(dari, sampai);
+  const harian = db.prepare(`SELECT tanggal, jenis, COALESCE(SUM(nominal),0) AS total, COUNT(*) AS jumlah
+      FROM kas WHERE tanggal BETWEEN ? AND ? GROUP BY tanggal, jenis ORDER BY tanggal DESC`).all(dari, sampai);
+  return {
+    masuk: Number(masuk || 0), keluar: Number(keluar || 0),
+    saldo: Number(masuk || 0) - Number(keluar || 0), perKategori, harian,
+  };
+}
+
+function saldoKas() {
+  const r = db.prepare(`SELECT
+      COALESCE(SUM(CASE WHEN jenis='masuk' THEN nominal ELSE 0 END),0) AS masuk,
+      COALESCE(SUM(CASE WHEN jenis='keluar' THEN nominal ELSE 0 END),0) AS keluar FROM kas`).get();
+  return Number(r.masuk || 0) - Number(r.keluar || 0);
+}
+
+// Tagihan belum dibayar (semua bulan)
+function tunggakanTotal(resellerId = null) {
+  const param = [];
+  let where = T.BELUM_SQL;
+  if (resellerId) { where += ' AND p.reseller_id = ?'; param.push(resellerId); }
+  const r = db.prepare(`SELECT COALESCE(SUM(${T.SISA_SQL}),0) AS total, COUNT(*) AS jumlah,
+      COUNT(DISTINCT t.pelanggan_id) AS pelanggan
+    FROM tagihan t LEFT JOIN pelanggan p ON p.id = t.pelanggan_id WHERE ${where}`).get(...param);
+  return { total: Number(r.total || 0), jumlah: Number(r.jumlah || 0), pelanggan: Number(r.pelanggan || 0) };
+}
+
+// ---- Status jaringan ------------------------------------------------------------------
+function ringkasPppoe(resellerId = null) {
+  const param = []; const where = ['1=1'];
+  if (resellerId) { where.push('p.reseller_id = ?'); param.push(resellerId); }
+  const r = db.prepare(`SELECT
+      COUNT(*) AS total,
+      SUM(CASE WHEN EXISTS (SELECT 1 FROM sesi s WHERE s.username = a.username AND s.status = 'aktif') THEN 1 ELSE 0 END) AS online,
+      SUM(CASE WHEN a.status = 'aktif' AND NOT EXISTS (SELECT 1 FROM sesi s WHERE s.username = a.username AND s.status = 'aktif') THEN 1 ELSE 0 END) AS offline,
+      SUM(CASE WHEN a.status = 'isolir' OR COALESCE(p.status,'') = 'isolir' THEN 1 ELSE 0 END) AS suspend,
+      SUM(CASE WHEN a.status = 'nonaktif' THEN 1 ELSE 0 END) AS nonaktif
+    FROM pppoe_akun a LEFT JOIN pelanggan p ON p.id = a.pelanggan_id WHERE ${where.join(' AND ')}`).get(...param);
+  return {
+    total: Number(r.total || 0), online: Number(r.online || 0), offline: Number(r.offline || 0),
+    suspend: Number(r.suspend || 0), nonaktif: Number(r.nonaktif || 0),
+  };
+}
+
+function ringkasHotspot(resellerId = null) {
+  const param = []; let where = '1=1';
+  if (resellerId) { where += ' AND v.reseller_id = ?'; param.push(resellerId); }
+  const r = db.prepare(`SELECT
+      COUNT(*) AS total,
+      SUM(CASE WHEN EXISTS (SELECT 1 FROM sesi s WHERE s.username = v.kode AND s.status = 'aktif') THEN 1 ELSE 0 END) AS online,
+      SUM(CASE WHEN v.status = 'kadaluarsa' THEN 1 ELSE 0 END) AS kadaluarsa,
+      SUM(CASE WHEN v.status = 'nonaktif' THEN 1 ELSE 0 END) AS nonaktif,
+      SUM(CASE WHEN v.status = 'tersedia' THEN 1 ELSE 0 END) AS tersedia,
+      SUM(CASE WHEN v.status = 'terpakai' THEN 1 ELSE 0 END) AS terpakai
+    FROM voucher v WHERE ${where}`).get(...param);
+  return {
+    total: Number(r.total || 0), online: Number(r.online || 0), kadaluarsa: Number(r.kadaluarsa || 0),
+    nonaktif: Number(r.nonaktif || 0), tersedia: Number(r.tersedia || 0), terpakai: Number(r.terpakai || 0),
+  };
+}
+
+function ringkasPelanggan(resellerId = null) {
+  const param = []; const where = ['1=1'];
+  if (resellerId) { where.push('reseller_id = ?'); param.push(resellerId); }
+  const r = db.prepare(`SELECT COUNT(*) AS total,
+      SUM(CASE WHEN status = 'aktif' THEN 1 ELSE 0 END) AS aktif,
+      SUM(CASE WHEN status = 'isolir' THEN 1 ELSE 0 END) AS isolir,
+      SUM(CASE WHEN status = 'nonaktif' THEN 1 ELSE 0 END) AS nonaktif,
+      SUM(CASE WHEN strftime('%Y-%m', tgl_daftar) = strftime('%Y-%m','now','localtime') THEN 1 ELSE 0 END) AS baru
+    FROM pelanggan WHERE ${where.join(' AND ')}`).get(...param);
+  return {
+    total: Number(r.total || 0), aktif: Number(r.aktif || 0), isolir: Number(r.isolir || 0),
+    nonaktif: Number(r.nonaktif || 0), baru: Number(r.baru || 0),
+  };
+}
+
+function jumlahSesiAktif() {
+  return Number(db.prepare("SELECT COUNT(*) AS n FROM sesi WHERE status = 'aktif'").get().n || 0);
+}
+
+// ---- Daftar untuk kartu dashboard ----------------------------------------------------
+function transaksiTerbaru(batas = 7) {
+  return db.prepare(`SELECT k.id, k.jenis, k.sumber, k.nominal, k.keterangan, k.ref, k.dibuat,
+      p.nama AS nama_pelanggan, p.kode AS kode_pelanggan, t.nomor AS nomor_tagihan, pb.metode
+    FROM kas k
+    LEFT JOIN pembayaran pb ON pb.ref = k.ref
+    LEFT JOIN pelanggan p ON p.id = pb.pelanggan_id
+    LEFT JOIN tagihan t ON t.id = pb.tagihan_id
+    ORDER BY k.id DESC LIMIT ?`).all(batas);
+}
+
+function catatTrafik() {
+  const r = db.prepare("SELECT COALESCE(SUM(rx),0) AS rx, COALESCE(SUM(tx),0) AS tx, COUNT(*) AS n FROM sesi WHERE status = 'aktif'").get();
+  db.prepare('INSERT INTO trafik (rx, tx) VALUES (?, ?)').run(Number(r.rx || 0), Number(r.tx || 0));
+  db.prepare('DELETE FROM trafik WHERE id NOT IN (SELECT id FROM trafik ORDER BY id DESC LIMIT 120)').run();
+  return { rx: Number(r.rx || 0), tx: Number(r.tx || 0), sesi: Number(r.n || 0) };
+}
+
+// Sampel trafik -> Mbps (dihitung dari selisih antar sampel)
+function trafikTerbaru(batas = 60) {
+  const baris = db.prepare('SELECT * FROM trafik ORDER BY id DESC LIMIT ?').all(batas).reverse();
+  const hasil = [];
+  for (let i = 1; i < baris.length; i++) {
+    const a = baris[i - 1]; const b = baris[i];
+    const dt = Math.max((new Date(String(b.waktu).replace(' ', 'T')) - new Date(String(a.waktu).replace(' ', 'T'))) / 1000, 1);
+    const drx = Number(b.rx) - Number(a.rx);
+    const dtx = Number(b.tx) - Number(a.tx);
+    if (drx < 0 || dtx < 0) continue; // sesi baru / hitungan ulang
+    hasil.push({
+      waktu: b.waktu,
+      unduh: (drx * 8) / dt / 1e6,
+      unggah: (dtx * 8) / dt / 1e6,
+    });
+  }
+  return hasil;
+}
+
+function statusIntegrasi() {
+  const s = set.semua();
+  const waAktif = Boolean(String(s.no_whatsapp_admin || '').trim());
+  const gatewayAktif = String(s.gateway_aktif) === '1' && Boolean(String(s.gateway_api_key || '').trim());
+  return {
+    wa: { aktif: waAktif, nomor: s.no_whatsapp_admin || '', keterangan: waAktif ? 'Nomor admin terpasang' : 'Nomor WhatsApp admin belum diisi' },
+    gateway: {
+      aktif: gatewayAktif, jenis: s.gateway_jenis || '-', mode: s.gateway_mode || '-',
+      keterangan: gatewayAktif ? 'Gateway terhubung' : 'Belum diaktifkan',
+    },
+  };
+}
+
+function statusNas() {
+  const daftar = db.prepare(`SELECT n.*,
+      (SELECT COUNT(*) FROM pppoe_akun a WHERE a.nas_id = n.id) AS jumlah_akun,
+      (SELECT COUNT(*) FROM sesi s WHERE s.nas_id = n.id AND s.status = 'aktif') AS jumlah_sesi
+    FROM nas n ORDER BY n.nama`).all();
+  return daftar;
+}
+
+module.exports = {
+  kasHariIni, pendapatanHariIni, voucherHariIni, resellerHariIni, billingHariIni,
+  rentang, laporanKas, saldoKas, tunggakanTotal,
+  ringkasPppoe, ringkasHotspot, ringkasPelanggan, jumlahSesiAktif,
+  transaksiTerbaru, catatTrafik, trafikTerbaru, statusIntegrasi, statusNas,
+};

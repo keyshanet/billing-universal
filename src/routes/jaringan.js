@@ -1,0 +1,383 @@
+'use strict';
+// Jaringan: akun PPPoE, sesi online, NAS/router, dan API pelaporan sesi dari router.
+const express = require('express');
+const net = require('net');
+const db = require('../db');
+const h = require('../lib/helpers');
+const audit = require('../lib/audit');
+const S = require('../lib/statistik');
+const RouterSync = require('../lib/router-sync');
+const mk = require('../lib/mikrotik');
+const { requireLogin, requireRole, cekTokenApi } = require('../middleware/auth');
+const set = require('../lib/settings');
+
+const router = express.Router();
+
+function daftarNas() {
+  return db.prepare(`SELECT n.*, (SELECT COUNT(*) FROM pppoe_akun a WHERE a.nas_id = n.id) AS jumlah_akun
+      FROM nas n ORDER BY n.nama`).all();
+}
+
+function daftarPaket() {
+  return db.prepare('SELECT * FROM paket ORDER BY harga').all();
+}
+
+// =========================== AKUN PPPoE ===========================
+router.get('/pppoe', requireLogin, requireRole('admin', 'operator'), (req, res) => {
+  const q = String(req.query.q || '').trim();
+  const status = req.query.status || 'semua';
+  const nasId = req.query.nas || '';
+  const where = ['1=1']; const param = [];
+  if (q) { where.push('(a.username LIKE ? OR p.nama LIKE ? OR a.ip_static LIKE ?)'); param.push(`%${q}%`, `%${q}%`, `%${q}%`); }
+  if (status !== 'semua') {
+    if (status === 'online') where.push("EXISTS (SELECT 1 FROM sesi s WHERE s.username = a.username AND s.status = 'aktif')");
+    else if (status === 'offline') where.push("a.status = 'aktif' AND NOT EXISTS (SELECT 1 FROM sesi s WHERE s.username = a.username AND s.status = 'aktif')");
+    else { where.push('a.status = ?'); param.push(status); }
+  }
+  if (nasId) { where.push('a.nas_id = ?'); param.push(Number(nasId)); }
+  const rows = db.prepare(`SELECT a.*, p.nama AS nama_pelanggan, p.kode AS kode_pelanggan, n.nama AS nama_nas,
+      pk.nama AS nama_paket,
+      (SELECT CASE WHEN COUNT(*) > 0 THEN 1 ELSE 0 END FROM sesi s WHERE s.username = a.username AND s.status = 'aktif') AS online,
+      (SELECT s.framed_ip FROM sesi s WHERE s.username = a.username AND s.status = 'aktif' ORDER BY s.id DESC LIMIT 1) AS framed_ip,
+      (SELECT s.mulai FROM sesi s WHERE s.username = a.username AND s.status = 'aktif' ORDER BY s.id DESC LIMIT 1) AS mulai
+    FROM pppoe_akun a LEFT JOIN pelanggan p ON p.id = a.pelanggan_id LEFT JOIN nas n ON n.id = a.nas_id
+    LEFT JOIN paket pk ON pk.id = a.paket_id
+    WHERE ${where.join(' AND ')} ORDER BY a.username LIMIT 300`).all(...param);
+  res.render('jaringan/pppoe', {
+    judul: 'Akun PPPoE', rows, q, status, nasId, nasList: daftarNas(), paketList: daftarPaket(),
+    ringkas: S.ringkasPppoe(),
+    router: RouterSync.status(),
+    bolehUbah: ['admin', 'operator'].includes(req.user.role),
+    edit: req.query.edit ? db.prepare('SELECT * FROM pppoe_akun WHERE id = ?').get(Number(req.query.edit)) : null,
+    pelangganList: db.prepare('SELECT id, kode, nama FROM pelanggan ORDER BY nama').all(),
+  });
+});
+
+router.post('/pppoe/simpan', requireLogin, requireRole('admin', 'operator'), async (req, res) => {
+  const id = Number(req.body.id) || 0;
+  const username = String(req.body.username || '').trim();
+  if (!username) {
+    req.flashSimpan('galat', 'Username PPPoE wajib diisi.');
+    return res.redirect(`${req.BASE}/pppoe`);
+  }
+  const bentrok = db.prepare('SELECT id FROM pppoe_akun WHERE lower(username) = lower(?) AND id <> ?').get(username, id);
+  if (bentrok) {
+    req.flashSimpan('galat', `Username "${username}" sudah dipakai akun lain.`);
+    return res.redirect(`${req.BASE}/pppoe`);
+  }
+  const data = {
+    username,
+    password: String(req.body.password || '').trim() || null,
+    pelanggan_id: Number(req.body.pelanggan_id) || null,
+    paket_id: Number(req.body.paket_id) || null,
+    nas_id: Number(req.body.nas_id) || null,
+    ip_static: String(req.body.ip_static || '').trim() || null,
+    kecepatan: String(req.body.kecepatan || '').trim() || null,
+    status: ['aktif', 'isolir', 'nonaktif'].includes(req.body.status) ? req.body.status : 'aktif',
+    expired_at: String(req.body.expired_at || '').trim() || null,
+    keterangan: String(req.body.keterangan || '').trim() || null,
+  };
+  if (id) {
+    db.prepare(`UPDATE pppoe_akun SET username=@username, password=@password, pelanggan_id=@pelanggan_id,
+        paket_id=@paket_id, nas_id=@nas_id, ip_static=@ip_static, kecepatan=@kecepatan, status=@status,
+        expired_at=@expired_at, keterangan=@keterangan WHERE id=@id`).run({ ...data, id });
+    audit.catat(req, 'PPPOE_UBAH', username);
+    req.flashSimpan('sukses', `Akun PPPoE ${username} diperbarui.`);
+  } else {
+    db.prepare(`INSERT INTO pppoe_akun (username, password, pelanggan_id, paket_id, nas_id, ip_static,
+        kecepatan, status, expired_at, keterangan)
+        VALUES (@username, @password, @pelanggan_id, @paket_id, @nas_id, @ip_static, @kecepatan, @status, @expired_at, @keterangan)`)
+      .run(data);
+    audit.catat(req, 'PPPOE_BARU', username);
+    req.flashSimpan('sukses', `Akun PPPoE ${username} ditambahkan.`);
+  }
+
+  // Tulis/samakan PPP secret di router (satu arah: aplikasi -> router).
+  const tersimpan = db.prepare('SELECT a.*, p.nama AS nama_pelanggan, p.kode AS kode_pelanggan, pk.nama AS nama_paket FROM pppoe_akun a LEFT JOIN pelanggan p ON p.id = a.pelanggan_id LEFT JOIN paket pk ON pk.id = a.paket_id WHERE lower(a.username) = lower(?)').get(username);
+  if (tersimpan) {
+    const hasil = await RouterSync.setelahSimpan('secret', tersimpan);
+    audit.catat(req, hasil.ok ? 'ROUTER_SECRET' : 'ROUTER_SECRET_GAGAL', hasil.pesan);
+    if (hasil.ok) req.flashSimpan('sukses', `Router: ${hasil.pesan}`);
+    else if (hasil.pesan && !/dimatikan/.test(hasil.pesan)) {
+      req.flashSimpan('galat', `Akun tersimpan, tetapi secret di router belum dibuat: ${hasil.pesan}`);
+    }
+  }
+  res.redirect(`${req.BASE}/pppoe`);
+});
+
+router.post('/pppoe/:id/hapus', requireLogin, requireRole('admin'), async (req, res) => {
+  const a = db.prepare('SELECT * FROM pppoe_akun WHERE id = ?').get(Number(req.params.id));
+  if (!a) {
+    req.flashSimpan('galat', 'Akun tidak ditemukan.');
+    return res.redirect(`${req.BASE}/pppoe`);
+  }
+  const hasilRouter = req.body.hapus_di_router
+    ? await RouterSync.setelahHapus(a)
+    : { ok: false, pesan: 'Secret di router dibiarkan (tidak diminta dihapus).' };
+  const jalan = db.transaction(() => {
+    db.prepare("UPDATE sesi SET status='selesai', selesai=datetime('now','localtime'), sebab='Akun dihapus' WHERE username = ? AND status='aktif'").run(a.username);
+    db.prepare('DELETE FROM pppoe_akun WHERE id = ?').run(a.id);
+  });
+  jalan();
+  audit.catat(req, 'PPPOE_HAPUS', `${a.username}${hasilRouter.ok ? ' + secret router dihapus' : ''}`);
+  req.flashSimpan('sukses', `Akun PPPoE ${a.username} dihapus.${hasilRouter.ok ? ` Router: ${hasilRouter.pesan}` : ''}`);
+  res.redirect(`${req.BASE}/pppoe`);
+});
+
+// ---- Sinkron manual ke router (semua akun & paket) ----
+router.post('/pppoe/sinkron-router', requireLogin, requireRole('admin'), async (req, res) => {
+  const hasil = await RouterSync.sinkronSemua({ user: req.user, paksa: req.body.paksa === '1' });
+  if (!hasil.ok) {
+    req.flashSimpan('galat', `Sinkron ke router gagal: ${hasil.pesan}`);
+  } else {
+    let pesan = `Sinkron ke router selesai. ${hasil.pesan}`;
+    if (hasil.ringkas.gagal.length) pesan += ` Contoh gagal: ${hasil.ringkas.gagal.slice(0, 2).join('; ')}`;
+    req.flashSimpan(hasil.ringkas.gagal.length ? 'galat' : 'sukses', pesan);
+  }
+  res.redirect(`${req.BASE}/pppoe`);
+});
+
+// ---- Bandingkan akun aplikasi dengan PPP secret di router ----
+router.get('/pppoe/bandingkan', requireLogin, requireRole('admin'), async (req, res) => {
+  const hasil = await RouterSync.bandingkan({ user: req.user });
+  res.render('jaringan/pppoe-bandingkan', {
+    judul: 'Bandingkan dengan Router',
+    hasil,
+    router: RouterSync.status(),
+  });
+});
+
+// ---- Uji koneksi API router (login sungguhan + baca identitas) ----
+router.post('/pppoe/uji-router', requireLogin, requireRole('admin'), async (req, res) => {
+  try {
+    const info = await mk.kesehatan(set.semua(), { timeout: 8000 });
+    audit.catat(req, 'ROUTER_UJI', `${info.host}:${info.port} — ${info.identitas.name || '-'} ${info.resource.version || ''}`);
+    req.flashSimpan('sukses', `Terhubung ke ${info.host}:${info.port} (${info.sumber}) — `
+      + `router "${info.identitas.name || '-'}", RouterOS ${info.resource.version || '?'}, `
+      + `CPU ${info.resource['cpu-load'] ?? '?'}%, uptime ${info.resource.uptime || '?'}.`);
+  } catch (e) {
+    audit.catat(req, 'ROUTER_UJI_GAGAL', e.message);
+    req.flashSimpan('galat', `Uji koneksi gagal: ${e.message}`);
+  }
+  res.redirect(req.get('referer') || `${req.BASE}/pppoe`);
+});
+
+// ---- Tutup sesi router yang basi (manual, dari halaman Sesi) ----
+router.post('/sesi/tutup-basi', requireLogin, requireRole('admin'), (req, res) => {
+  const hasil = RouterSync.tutupSesiRouterBasi();
+  req.flashSimpan(hasil.ditutup ? 'sukses' : 'galat', hasil.pesan);
+  res.redirect(`${req.BASE}/sesi`);
+});
+
+router.get('/pppoe/export', requireLogin, requireRole('admin', 'operator'), (req, res) => {
+  const rows = db.prepare(`SELECT a.username, a.password, a.kecepatan, n.nama AS nas, a.ip_static, a.status,
+      a.expired_at, p.kode AS kode_pelanggan, p.nama AS nama_pelanggan, p.no_wa, p.email, p.alamat, pk.nama AS paket
+    FROM pppoe_akun a LEFT JOIN pelanggan p ON p.id = a.pelanggan_id LEFT JOIN nas n ON n.id = a.nas_id
+    LEFT JOIN paket pk ON pk.id = a.paket_id ORDER BY a.username`).all();
+  const csv = h.tulisCsv(rows, ['username', 'password', 'kecepatan', 'nas', 'ip_static', 'status', 'expired_at',
+    'kode_pelanggan', 'nama_pelanggan', 'no_wa', 'email', 'alamat', 'paket'], h.pemisahDari(req.query.pemisah));
+  audit.catat(req, 'EXPORT_PPPOE', `${rows.length} baris`);
+  res.type('text/csv');
+  res.setHeader('Content-Disposition', `attachment; filename="akun-pppoe-${h.tanggalHariIni()}.csv"`);
+  res.send('\uFEFF' + csv);
+});
+
+// =========================== SESI ===========================
+router.get('/sesi', requireLogin, requireRole('admin', 'operator', 'reseller'), (req, res) => {
+  const tampil = req.query.tampil || 'aktif';
+  const q = String(req.query.q || '').trim();
+  const where = []; const param = [];
+  if (tampil === 'aktif') where.push("s.status = 'aktif'");
+  if (q) { where.push('(s.username LIKE ? OR s.framed_ip LIKE ?)'); param.push(`%${q}%`, `%${q}%`); }
+  const rows = db.prepare(`SELECT s.*, n.nama AS nama_nas, a.pelanggan_id, p.nama AS nama_pelanggan
+      FROM sesi s LEFT JOIN nas n ON n.id = s.nas_id LEFT JOIN pppoe_akun a ON a.username = s.username
+      LEFT JOIN pelanggan p ON p.id = a.pelanggan_id
+      ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+      ORDER BY s.status = 'aktif' DESC, s.id DESC LIMIT 300`).all(...param);
+  const totalRx = rows.filter((r) => r.status === 'aktif').reduce((s, r) => s + Number(r.rx || 0), 0);
+  const totalTx = rows.filter((r) => r.status === 'aktif').reduce((s, r) => s + Number(r.tx || 0), 0);
+  res.render('jaringan/sesi', {
+    judul: 'Sesi / Online', rows, tampil, q, totalRx, totalTx,
+    ringkas: S.ringkasPppoe(),
+    router: RouterSync.status(),
+    sesiRouter: db.prepare("SELECT COUNT(*) AS n FROM sesi WHERE status = 'aktif' AND sumber = 'router'").get().n,
+    voucherOnline: req.user.role === 'admin'
+      ? db.prepare("SELECT s.username, s.framed_ip, s.mulai, v.harga FROM sesi s JOIN voucher v ON upper(v.kode) = upper(s.username) WHERE s.status = 'aktif' LIMIT 50").all()
+      : [],
+    bolehTutup: ['admin', 'operator'].includes(req.user.role),
+  });
+});
+
+function tutupSesi(id, sebab) {
+  const s = db.prepare('SELECT * FROM sesi WHERE id = ?').get(id);
+  if (!s || s.status !== 'aktif') return null;
+  db.prepare("UPDATE sesi SET status = 'selesai', selesai = datetime('now','localtime'), sebab = ? WHERE id = ?")
+    .run(sebab, id);
+  return s;
+}
+
+router.post('/sesi/:id/tutup', requireLogin, requireRole('admin', 'operator'), (req, res) => {
+  const s = tutupSesi(Number(req.params.id), `Ditutup manual oleh ${req.user.nama}`);
+  audit.catat(req, 'SESI_TUTUP', s ? s.username : `id ${req.params.id}`);
+  req.flashSimpan('sukses', s ? `Sesi ${s.username} ditutup. Catatan: ini hanya menghapus data sesi di aplikasi, koneksi di router tidak terputus.` : 'Sesi sudah tidak aktif.');
+  res.redirect(`${req.BASE}/sesi`);
+});
+
+router.post('/sesi/tarik-router', requireLogin, requireRole('admin', 'operator'), async (req, res) => {
+  const hasil = await RouterSync.tarikSesi({ user: req.user, catatLog: true });
+  req.flashSimpan(hasil.ok ? 'sukses' : 'galat',
+    hasil.ok ? hasil.pesan : `Gagal menarik sesi dari router: ${hasil.pesan}`);
+  res.redirect(`${req.BASE}/sesi`);
+});
+
+router.post('/sesi/tutup-semua', requireLogin, requireRole('admin'), (req, res) => {
+  const n = db.prepare("SELECT COUNT(*) AS n FROM sesi WHERE status = 'aktif'").get().n;
+  db.prepare("UPDATE sesi SET status='selesai', selesai=datetime('now','localtime'), sebab=? WHERE status='aktif'")
+    .run(`Ditutup manual oleh ${req.user.nama}`);
+  audit.catat(req, 'SESI_TUTUP_SEMUA', `${n} sesi`);
+  req.flashSimpan('sukses', `${n} sesi ditutup di aplikasi (koneksi pelanggan di router tidak terputus).`);
+  res.redirect(`${req.BASE}/sesi`);
+});
+
+// =========================== NAS / ROUTER ===========================
+router.get('/nas', requireLogin, requireRole('admin'), (req, res) => {
+  res.render('jaringan/nas', {
+    judul: 'NAS / Router',
+    rows: daftarNas(),
+    router: RouterSync.status(),
+    edit: req.query.edit ? db.prepare('SELECT * FROM nas WHERE id = ?').get(Number(req.query.edit)) : null,
+  });
+});
+
+router.post('/nas/simpan', requireLogin, requireRole('admin'), (req, res) => {
+  const id = Number(req.body.id) || 0;
+  const data = {
+    nama: String(req.body.nama || '').trim(),
+    host: String(req.body.host || '').trim() || null,
+    port: Number(req.body.port) || 8728,
+    username: String(req.body.username || '').trim() || null,
+    password: String(req.body.password || '').trim() || null,
+    tipe: String(req.body.tipe || 'mikrotik'),
+    keterangan: String(req.body.keterangan || '').trim() || null,
+    aktif: req.body.aktif ? 1 : 0,
+  };
+  if (!data.nama) {
+    req.flashSimpan('galat', 'Nama NAS wajib diisi.');
+    return res.redirect(`${req.BASE}/nas`);
+  }
+  if (id) {
+    db.prepare(`UPDATE nas SET nama=@nama, host=@host, port=@port, username=@username, password=@password, tipe=@tipe,
+        keterangan=@keterangan, aktif=@aktif WHERE id=@id`).run({ ...data, id });
+    audit.catat(req, 'NAS_UBAH', data.nama);
+    req.flashSimpan('sukses', `NAS ${data.nama} diperbarui.`);
+  } else {
+    db.prepare(`INSERT INTO nas (nama, host, port, username, password, tipe, keterangan, aktif)
+        VALUES (@nama, @host, @port, @username, @password, @tipe, @keterangan, @aktif)`).run(data);
+    audit.catat(req, 'NAS_BARU', `${data.nama} (${data.host})`);
+    req.flashSimpan('sukses', `NAS ${data.nama} ditambahkan.`);
+  }
+  res.redirect(`${req.BASE}/nas`);
+});
+
+router.post('/nas/:id/hapus', requireLogin, requireRole('admin'), (req, res) => {
+  const n = db.prepare('SELECT * FROM nas WHERE id = ?').get(Number(req.params.id));
+  if (!n) {
+    req.flashSimpan('galat', 'NAS tidak ditemukan.');
+    return res.redirect(`${req.BASE}/nas`);
+  }
+  const jalan = db.transaction(() => {
+    db.prepare('UPDATE pppoe_akun SET nas_id = NULL WHERE nas_id = ?').run(n.id);
+    db.prepare("UPDATE sesi SET status='selesai', selesai=datetime('now','localtime'), sebab=? WHERE nas_id = ? AND status='aktif'")
+      .run(`NAS ${n.nama} dihapus`, n.id);
+    db.prepare('DELETE FROM nas WHERE id = ?').run(n.id);
+  });
+  jalan();
+  audit.catat(req, 'NAS_HAPUS', n.nama);
+  req.flashSimpan('sukses', `NAS ${n.nama} dihapus. Akun PPPoE-nya tidak terhapus, hanya kehilangan tautan perangkat.`);
+  res.redirect(`${req.BASE}/nas`);
+});
+
+// Uji jangkauan port (TCP) — jujur: ini hanya menguji port terbuka, bukan login router.
+router.post('/nas/:id/uji', requireLogin, requireRole('admin'), (req, res) => {
+  const n = db.prepare('SELECT * FROM nas WHERE id = ?').get(Number(req.params.id));
+  if (!n || !n.host) {
+    req.flashSimpan('galat', 'NAS atau host belum diisi.');
+    return res.redirect(`${req.BASE}/nas`);
+  }
+  const port = Number(req.body.port || 8728);
+  const soket = net.connect({ host: n.host, port, timeout: 3000 });
+  soket.on('connect', () => {
+    soket.destroy();
+    req.flashSimpan('sukses', `Port ${port} di ${n.host} TERBUKA. (Uji ini hanya memeriksa port, bukan login router.)`);
+    audit.catat(req, 'NAS_UJI', `${n.nama} ${n.host}:${port} terbuka`);
+    res.redirect(`${req.BASE}/nas`);
+  });
+  soket.on('timeout', () => {
+    soket.destroy();
+    req.flashSimpan('galat', `Port ${port} di ${n.host} tidak menjawab (timeout 3 detik).`);
+    res.redirect(`${req.BASE}/nas`);
+  });
+  soket.on('error', (e) => {
+    req.flashSimpan('galat', `Gagal menghubungi ${n.host}:${port} — ${e.message}`);
+    res.redirect(`${req.BASE}/nas`);
+  });
+});
+
+// =========================== API: pelaporan sesi dari router ===========================
+// POST /api/sesi/lapor  header X-Api-Token, body JSON:
+// { "nas": "nama-nama-nas", "sesi": [ { "username": "budi", "ip": "10.10.0.2", "rx": 1234, "tx": 5678, "uptime": 3600 } ] }
+// Sesi aktif yang TIDAK ada di daftar akan ditutup (dianggap sudah putus).
+router.post('/api/sesi/lapor', cekTokenApi, (req, res) => {
+  const daftar = Array.isArray(req.body && req.body.sesi) ? req.body.sesi : [];
+  const namaNas = String((req.body && req.body.nas) || '').trim();
+  const nas = namaNas
+    ? db.prepare('SELECT * FROM nas WHERE nama = ? OR host = ?').get(namaNas, namaNas)
+    : null;
+  let baru = 0; let diperbarui = 0; let ditutup = 0;
+  const usernames = [];
+
+  const jalan = db.transaction(() => {
+    for (const s of daftar) {
+      const username = String(s.username || '').trim();
+      if (!username) continue;
+      usernames.push(username);
+      const akun = db.prepare('SELECT * FROM pppoe_akun WHERE lower(username) = lower(?)').get(username);
+      const aktif = db.prepare("SELECT * FROM sesi WHERE lower(username) = lower(?) AND status = 'aktif' ORDER BY id DESC LIMIT 1").get(username);
+      const rx = Number(s.rx || 0); const tx = Number(s.tx || 0); const uptime = Number(s.uptime || 0);
+      if (aktif) {
+        db.prepare(`UPDATE sesi SET rx=?, tx=?, uptime_detik=?, framed_ip=COALESCE(?, framed_ip),
+            nas_id=COALESCE(?, nas_id), sumber='lapor', terakhir_lihat=datetime('now','localtime') WHERE id=?`)
+          .run(rx, tx, uptime, s.ip || null, nas ? nas.id : null, aktif.id);
+        diperbarui++;
+      } else {
+        db.prepare(`INSERT INTO sesi (username, nas_id, nas_ip, framed_ip, rx, tx, uptime_detik, kecepatan, terakhir_lihat, sumber)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now','localtime'), 'lapor')`)
+          .run(username, nas ? nas.id : (akun ? akun.nas_id : null), nas ? nas.host : null, s.ip || null,
+            rx, tx, uptime, akun ? akun.kecepatan : null);
+        baru++;
+      }
+    }
+    // Sesi aktif yang TIDAK ada di laporan dianggap sudah putus.
+    // Cakupan: seluruh sesi aktif, atau dibatasi ke NAS yang dilaporkan.
+    const laporanPenuh = Array.isArray(req.body && req.body.sesi);
+    if (laporanPenuh) {
+      const where = ["status = 'aktif'"]; const param = [];
+      if (nas) { where.push('(nas_id = ? OR nas_id IS NULL)'); param.push(nas.id); }
+      if (usernames.length) {
+        where.push(`lower(username) NOT IN (${usernames.map(() => '?').join(',')})`);
+        param.push(...usernames.map((u) => u.toLowerCase()));
+      }
+      where.push("sumber = 'lapor'");   // jangan menutup sesi yang dipelihara penarikan router
+      const sisa = db.prepare(`SELECT id, username FROM sesi WHERE ${where.join(' AND ')}`).all(...param);
+      for (const s of sisa) {
+        db.prepare(`UPDATE sesi SET status='selesai', selesai=datetime('now','localtime'),
+            sebab='Tidak ada di laporan router' WHERE id = ?`).run(s.id);
+        ditutup++;
+      }
+    }
+  });
+  jalan();
+  res.json({ ok: true, baru, diperbarui, ditutup, total_lapor: daftar.length });
+});
+
+module.exports = router;

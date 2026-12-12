@@ -1,0 +1,148 @@
+<%- include('../partials/kepala') %>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<div class="kepala-halaman">
+  <div>
+    <h1>Peta Pelanggan</h1>
+    <p>Titik pelanggan di peta. Pilih pelanggan di kanan, lalu klik peta untuk memindahkan titiknya.</p>
+  </div>
+</div>
+
+<form class="form-aksi" method="get" action="<%= base %>/peta" style="margin-bottom:14px">
+  <input type="search" name="q" value="<%= q %>" placeholder="Cari nama / kode / alamat" style="max-width:280px">
+  <select name="status" style="max-width:160px">
+    <option value="semua" <%= status === 'semua' ? 'selected' : '' %>>Semua status</option>
+    <option value="aktif" <%= status === 'aktif' ? 'selected' : '' %>>Aktif</option>
+    <option value="isolir" <%= status === 'isolir' ? 'selected' : '' %>>Isolir</option>
+    <option value="nonaktif" <%= status === 'nonaktif' ? 'selected' : '' %>>Nonaktif</option>
+  </select>
+  <button class="btn btn-utama" type="submit">🔍 Saring</button>
+  <span class="chip">Di peta <b><%= bertitik.length %></b></span>
+  <span class="chip">Belum bertitik <b><%= tanpatitik.length %></b></span>
+</form>
+
+<div class="grid-peta">
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Peta</h2><span class="huruf-kecil" id="petunjuk-peta">Klik pelanggan di daftar untuk memindahkan titik</span></div>
+    <div id="peta" style="height:520px;border-radius:0 0 var(--radius) var(--radius)"></div>
+  </section>
+
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Daftar Pelanggan</h2><span class="huruf-kecil"><%= total %> pelanggan</span></div>
+    <div class="isi-kartu" style="max-height:520px;overflow:auto">
+      <form id="form-titik" method="post" action="<%= base %>/peta/titik" class="form">
+        <input type="hidden" name="id" id="titik-id">
+        <input type="hidden" name="lat" id="titik-lat">
+        <input type="hidden" name="lng" id="titik-lng">
+        <div class="petunjuk" id="titik-info">Belum ada pelanggan dipilih.</div>
+        <div class="form-aksi" style="margin-top:8px">
+          <button class="btn btn-kecil btn-utama" type="submit" id="titik-simpan" disabled>💾 Simpan titik</button>
+          <button class="btn btn-kecil" type="button" id="titik-hapus">🗑 Hapus titik</button>
+        </div>
+      </form>
+      <div class="bungkus-tabel" style="margin-top:12px">
+        <table class="tabel">
+          <thead><tr><th>Pelanggan</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            <% if (!bertitik.length && !tanpatitik.length) { %>
+              <tr><td colspan="3" class="kosong">Tidak ada pelanggan pada saringan ini.</td></tr>
+            <% } %>
+            <% bertitik.concat(tanpatitik).forEach(function (p) { %>
+              <tr>
+                <td>
+                  <b><%= p.nama %></b>
+                  <div class="kecil"><%= p.kode || '' %> · <%= p.paket || '-' %></div>
+                  <div class="kecil"><%= p.alamat || '' %></div>
+                </td>
+                <td><span class="badge <%= p.status === 'aktif' ? 'badge-hijau' : (p.status === 'isolir' ? 'badge-kuning' : 'badge-abu') %>"><%= p.status %></span></td>
+                <td class="kanan">
+                  <button class="btn btn-kecil" type="button"
+                          data-pilih="<%= p.id %>" data-nama="<%= p.nama %>"
+                          data-lat="<%= p.lat === null ? '' : p.lat %>" data-lng="<%= p.lng === null ? '' : p.lng %>">🎯 Pilih</button>
+                </td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+  var data = <%- JSON.stringify(bertitik.map(function (p) { return {
+    id: p.id, nama: p.nama, kode: p.kode || '', status: p.status,
+    paket: p.paket || '', alamat: p.alamat || '', lat: p.lat, lng: p.lng }; })) %>;
+  var peta = L.map('peta').setView([-2.5, 118], 5);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19, attribution: '&copy; OpenStreetMap'
+  }).addTo(peta);
+  var warna = { aktif: '#16a34a', isolir: '#f59e0b', nonaktif: '#6b7280' };
+  var lapisan = [];
+  data.forEach(function (p) {
+    if (p.lat === null || p.lng === null) return;
+    var m = L.circleMarker([p.lat, p.lng], {
+      radius: 8, color: '#fff', weight: 2, fillColor: warna[p.status] || '#4f46e5', fillOpacity: 1
+    }).addTo(peta);
+    m.bindPopup('<b>' + p.nama + '</b><br>' + p.kode + ' · ' + (p.paket || '-') +
+      '<br>Status: ' + p.status + (p.alamat ? '<br>' + p.alamat : ''));
+    lapisan.push(m);
+  });
+  if (data.length) {
+    var koordinat = data.filter(function (p) { return p.lat !== null; }).map(function (p) { return [p.lat, p.lng]; });
+    if (koordinat.length) peta.fitBounds(koordinat, { padding: [30, 30], maxZoom: 16 });
+  }
+
+  var idAktif = null;
+  var penanda = null;
+  var info = document.getElementById('titik-info');
+  var inputLat = document.getElementById('titik-lat');
+  var inputLng = document.getElementById('titik-lng');
+  var inputId = document.getElementById('titik-id');
+  var tombolSimpan = document.getElementById('titik-simpan');
+
+  function pasangTitik(lat, lng) {
+    inputLat.value = lat.toFixed(6);
+    inputLng.value = lng.toFixed(6);
+    if (penanda) { penanda.setLatLng([lat, lng]); }
+    else {
+      penanda = L.marker([lat, lng], { draggable: true }).addTo(peta);
+      penanda.on('dragend', function (e) {
+        var pos = e.target.getLatLng();
+        inputLat.value = pos.lat.toFixed(6);
+        inputLng.value = pos.lng.toFixed(6);
+      });
+    }
+    tombolSimpan.disabled = false;
+  }
+
+  peta.on('click', function (e) {
+    if (!idAktif) { return; }
+    pasangTitik(e.latlng.lat, e.latlng.lng);
+  });
+
+  document.querySelectorAll('[data-pilih]').forEach(function (tombol) {
+    tombol.addEventListener('click', function () {
+      idAktif = tombol.getAttribute('data-pilih');
+      inputId.value = idAktif;
+      inputLat.value = '';
+      inputLng.value = '';
+      tombolSimpan.disabled = true;
+      info.innerHTML = '<b>' + tombol.getAttribute('data-nama') + '</b> dipilih — klik peta untuk menaruh titik, ' +
+        'atau isi manual di bawah.';
+      var lat = tombol.getAttribute('data-lat');
+      var lng = tombol.getAttribute('data-lng');
+      if (lat && lng) pasangTitik(parseFloat(lat), parseFloat(lng));
+    });
+  });
+
+  document.getElementById('titik-hapus').addEventListener('click', function () {
+    if (!idAktif) return;
+    inputLat.value = '';
+    inputLng.value = '';
+    document.getElementById('form-titik').submit();
+  });
+})();
+</script>
+<%- include('../partials/kaki') %>

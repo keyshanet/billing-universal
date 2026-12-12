@@ -1,0 +1,50 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div><h1>Status Pembayaran</h1><p>Nomor tagihan: <b><%= ref || '-' %></b></p></div>
+  <div class="aksi-kepala">
+    <a class="btn" href="<%= base %>/lisensi-bayar">‹ Perpanjang</a>
+  </div>
+</div>
+
+<% if (!bayar) { %>
+  <div class="pesan pesan-galat"><span>⚠️</span>Tagihan tidak ditemukan. Periksa nomor tagihannya, atau hubungi penjual.</div>
+<% } else { %>
+  <section class="kartu">
+    <div class="kepala-kartu">
+      <h2>Tagihan <%= bayar.ref %></h2>
+      <span class="badge <%= bayar.status === 'berhasil' ? 'badge-hijau' : (bayar.status === 'menunggu' ? 'badge-kuning' : 'badge-merah') %>"><%= bayar.status %></span>
+    </div>
+    <div class="isi-kartu">
+      <dl class="rincian">
+        <div class="rincian-baris"><dt>Nominal</dt><dd><%= h.rupiah(bayar.nominal) %></dd></div>
+        <div class="rincian-baris"><dt>Perpanjangan</dt><dd><%= bayar.masa_bulan %> bulan</dd></div>
+        <div class="rincian-baris"><dt>Lisensi</dt><dd><%= bayar.kode %><%= lis ? ' — ' + lis.pemilik : '' %></dd></div>
+        <% if (lis) { %><div class="rincian-baris"><dt>Berlaku sampai</dt><dd><%= lis.sampai || '-' %></dd></div><% } %>
+        <div class="rincian-baris"><dt>Dibuat</dt><dd><%= bayar.created_at %></dd></div>
+        <% if (bayar.dibayar_at) { %><div class="rincian-baris"><dt>Dibayar</dt><dd><%= bayar.dibayar_at %></dd></div><% } %>
+      </dl>
+
+      <% if (bayar.status === 'berhasil') { %>
+        <div class="pesan pesan-sukses antar-blok" style="margin-bottom:0"><span>✅</span>
+          Pembayaran diterima dan lisensi sudah diperpanjang otomatis. Aplikasi Anda kembali terbuka penuh.
+        </div>
+      <% } else if (bayar.status === 'menunggu') { %>
+        <div class="petunjuk antar-blok">
+          Pembayaran belum dikonfirmasi gateway. Bila Anda sudah membayar, tunggu beberapa detik lalu
+          muat ulang halaman ini. Notifikasi gateway (callback) yang akan menandai lunas &amp; memperpanjang lisensi.
+        </div>
+        <div class="form-aksi antar-blok">
+          <% if (bayar.tautan_bayar) { %>
+            <a class="btn btn-utama" href="<%= bayar.tautan_bayar %>" target="_blank" rel="noopener">💳 Buka halaman pembayaran</a>
+          <% } %>
+          <a class="btn" href="<%= base %>/lisensi-bayar/selesai?ref=<%= bayar.ref %>">🔄 Muat ulang</a>
+        </div>
+      <% } else { %>
+        <div class="pesan pesan-galat antar-blok" style="margin-bottom:0"><span>⚠️</span>
+          Pembayaran tidak berhasil (<%= bayar.status %>). Silakan buat tagihan baru atau hubungi penjual.
+        </div>
+      <% } %>
+    </div>
+  </section>
+<% } %>
+<%- include('../partials/kaki') %>

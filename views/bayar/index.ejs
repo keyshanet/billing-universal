@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bayar Tagihan · <%= set.nama_app %></title>
+<link rel="icon" href="<%= ikon.besar %>">
+<link rel="stylesheet" href="<%= base %>/css/style.css?v=<%= aset %>">
+<style>:root{--warna:<%= warna %>}</style>
+<%- include('../partials/hp-css') %>
+</head>
+<body class="publik">
+<div class="kotak-publik">
+  <div class="merek-publik">
+    <span class="merek-logo"><img src="<%= ikon.besar %>" alt="Logo"></span>
+    <span class="merek-teks">
+      <strong><%= set.nama_app %></strong>
+      <small><%= set.slogan_app %></small>
+    </span>
+  </div>
+  <h1>Bayar Tagihan Internet</h1>
+  <p class="huruf-kecil">Masukkan <b>nomor invoice</b>, <b>kode pelanggan</b>, atau <b>nomor WhatsApp</b> Anda.</p>
+
+  <% if (pesan) { %><div class="pesan pesan-galat"><span>⚠️</span><%= pesan %></div><% } %>
+  <% if (!aktif) { %>
+    <div class="pesan pesan-galat"><span>ℹ️</span>
+      Pembayaran online belum diaktifkan admin. Silakan hubungi admin untuk cara pembayaran.
+    </div>
+  <% } %>
+
+  <form class="form" method="get" action="<%= base %>/bayar">
+    <div class="form-baris">
+      <label for="q">Cari tagihan</label>
+      <input type="text" id="q" name="q" value="<%= q %>" placeholder="INV-202612-00001 / PLG0001 / 0812xxxx" required>
+    </div>
+    <div class="form-aksi">
+      <button class="btn btn-utama" type="submit" style="width:100%;justify-content:center">🔍 Cari Tagihan</button>
+    </div>
+  </form>
+
+  <% if (q) { %>
+    <section class="kartu antar-blok">
+      <div class="kepala-kartu"><h2>Hasil Pencarian</h2><span class="huruf-kecil"><%= hasil.length %> tagihan</span></div>
+      <div class="isi-kartu">
+        <% if (!hasil.length) { %>
+          <p class="huruf-kecil">Tidak ada tagihan belum lunas untuk "<%= q %>". Pastikan nomor/kode benar,
+            atau hubungi admin bila sudah membayar.</p>
+        <% } else { %>
+          <div class="bungkus-tabel">
+            <table class="tabel">
+              <thead><tr><th>Invoice</th><th>Pelanggan</th><th>Bulan</th><th class="kanan">Sisa</th><th></th></tr></thead>
+              <tbody>
+                <% hasil.forEach(function (t) { %>
+                  <tr>
+                    <td class="kecil"><%= t.nomor || '-' %></td>
+                    <td><%= t.nama_pelanggan || '-' %><div class="kecil"><%= t.kode_pelanggan || '' %></div></td>
+                    <td><%= h.bulanLabel(t.bulan) %></td>
+                    <td class="kanan"><b><%= h.rupiah(t.sisa) %></b></td>
+                    <td class="kanan"><a class="btn btn-kecil btn-utama" href="<%= base %>/bayar/t/<%= tokenTagihan(t.id) %>">Bayar</a></td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </div>
+    </section>
+  <% } %>
+
+  <% if (set.no_whatsapp_admin) { %>
+    <div class="publik-kaki">
+      Butuh bantuan? <a href="https://wa.me/<%= h.normalWa(set.no_whatsapp_admin) %>" target="_blank" rel="noopener">Hubungi admin via WhatsApp</a>
+    </div>
+  <% } %>
+  <div class="publik-kaki"><a href="<%= base %>/login">Masuk ke aplikasi</a></div>
+</div>
+</body>
+</html>

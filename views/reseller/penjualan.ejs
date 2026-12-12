@@ -1,0 +1,97 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div>
+    <h1>Jual Voucher</h1>
+    <p><%= user.role === 'reseller' ? 'Saldo Anda: ' + h.rupiah(saldo) + ' (dipotong otomatis)' : 'Penjualan langsung oleh admin (tidak memotong saldo)' %></p>
+  </div>
+  <div class="aksi-kepala">
+    <a class="btn" href="<%= base %>/voucher">🎟️ Stok Voucher</a>
+    <% if (user.role === 'reseller') { %><a class="btn" href="<%= base %>/saldo">💰 Saldo</a><% } %>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Form Penjualan</h2></div>
+    <div class="isi-kartu">
+      <form class="form" method="post" action="<%= base %>/penjualan/jual" data-jual="1">
+        <div class="form-baris">
+          <label for="jual-profil">Paket / profil hotspot</label>
+          <select id="jual-profil" name="profil_id" required>
+            <% profilList.forEach(function (p) { %>
+              <option value="<%= p.id %>" data-harga="<%= p.harga %>">
+                <%= p.nama %> · <%= h.rupiah(p.harga) %> · masa aktif <%= h.masaAktifLabel(p.masa_aktif_jam) %> · stok <%= p.stok %>
+              </option>
+            <% }); %>
+          </select>
+        </div>
+        <div class="form-tiga">
+          <div class="form-baris">
+            <label for="jual-jumlah">Jumlah</label>
+            <input type="number" id="jual-jumlah" name="jumlah" min="1" max="500" value="1" required>
+          </div>
+          <div class="form-baris">
+            <label for="jual-harga">Harga satuan</label>
+            <input type="text" id="jual-harga" name="harga" placeholder="ikut profil">
+          </div>
+          <div class="form-baris">
+            <label for="pembeli">Pembeli (opsional)</label>
+            <input type="text" id="pembeli" name="pembeli" placeholder="nama / warung">
+          </div>
+        </div>
+        <div class="petunjuk">Total bayar: <b id="jual-total">Rp 0</b></div>
+        <div class="form-aksi"><button class="btn btn-utama" type="submit">🛒 Proses Penjualan</button></div>
+      </form>
+      <div class="petunjuk antar-blok">
+        Stok tersedia dipakai lebih dulu (voucher tertua). Bila stok kurang, kode baru dibuat otomatis.
+        Kode hasil penjualan bisa langsung dicetak.
+      </div>
+    </div>
+  </section>
+
+  <section class="kartu">
+    <div class="kepala-kartu">
+      <h2>Kode Hasil Penjualan</h2>
+      <% if (ref) { %><span class="huruf-kecil">Ref <%= ref %></span><% } %>
+    </div>
+    <div class="isi-kartu">
+      <% if (!terjual.length) { %>
+        <p class="huruf-kecil">Belum ada hasil penjualan pada sesi ini. Setelah memproses penjualan, kode voucher akan tampil di sini untuk dicetak/diberikan ke pembeli.</p>
+      <% } else { %>
+        <div class="grid-voucher">
+          <% terjual.forEach(function (v) { %>
+            <div class="kupon-voucher">
+              <small><%= v.nama_profil || '' %></small>
+              <div class="kode"><%= v.kode %></div>
+              <small><%= h.rupiah(v.harga) %> · <%= h.masaAktifLabel(v.masa_aktif_jam) %></small>
+            </div>
+          <% }); %>
+        </div>
+        <div class="form-aksi antar-blok">
+          <button class="btn btn-utama" type="button" onclick="window.print()">🖨 Cetak Kode</button>
+        </div>
+      <% } %>
+    </div>
+  </section>
+</div>
+
+<section class="kartu antar-blok">
+  <div class="kepala-kartu"><h2>Penjualan Terakhir</h2></div>
+  <div class="bungkus-tabel">
+    <table class="tabel">
+      <thead><tr><th>Waktu</th><th>Ref</th><th>Keterangan</th><th class="kanan">Nominal</th></tr></thead>
+      <tbody>
+        <% if (!riwayat.length) { %><tr><td colspan="4" class="kosong">Belum ada penjualan.</td></tr><% } %>
+        <% riwayat.forEach(function (r) { %>
+          <tr>
+            <td><%= h.tanggalLabel(r.tanggal) %> <span class="kecil"><%= String(r.dibuat || '').slice(11, 16) %></span></td>
+            <td class="kecil"><%= r.ref %></td>
+            <td><%= r.keterangan %></td>
+            <td class="kanan"><%= h.rupiah(r.nominal) %></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<%- include('../partials/kaki') %>

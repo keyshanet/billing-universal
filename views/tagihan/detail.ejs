@@ -1,0 +1,115 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div>
+    <h1>Kasir — <%= t.nomor || t.bulan %></h1>
+    <p>Invoice <%= h.bulanLabel(t.bulan) %> · <%= t.nama_pelanggan %> (<%= t.kode_pelanggan %>)</p>
+  </div>
+  <div class="aksi-kepala">
+    <a class="btn" href="<%= base %>/tagihan?bulan=<%= t.bulan %>">‹ Daftar Tagihan</a>
+    <a class="btn" href="<%= base %>/tagihan/<%= t.id %>/cetak" target="_blank" rel="noopener">🖨 Cetak Invoice</a>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Rincian Tagihan</h2></div>
+    <div class="isi-kartu">
+      <dl class="rincian">
+        <div class="rincian-baris"><dt>Nomor invoice</dt><dd><%= t.nomor || '-' %></dd></div>
+        <div class="rincian-baris"><dt>Member</dt><dd><%= t.nama_pelanggan %></dd></div>
+        <div class="rincian-baris"><dt>Paket</dt><dd><%= t.nama_paket || '-' %></dd></div>
+        <div class="rincian-baris"><dt>Periode</dt><dd><%= h.bulanLabel(t.bulan) %></dd></div>
+        <div class="rincian-baris"><dt>Nominal</dt><dd><%= h.rupiah(t.nominal) %></dd></div>
+        <div class="rincian-baris"><dt>Potongan</dt><dd><%= h.rupiah(t.potongan) %></dd></div>
+        <div class="rincian-baris"><dt>Total wajib bayar</dt><dd><%= h.rupiah(t.total) %></dd></div>
+        <div class="rincian-baris"><dt>Sudah dibayar</dt><dd><%= h.rupiah(t.dibayar) %></dd></div>
+        <div class="rincian-baris"><dt>Sisa</dt><dd style="color:<%= Number(t.sisa) > 0 ? 'var(--merah)' : 'var(--hijau)' %>"><%= h.rupiah(t.sisa) %></dd></div>
+        <div class="rincian-baris"><dt>Jatuh tempo</dt><dd><%= h.tanggalLabel(t.jatuh_tempo) %></dd></div>
+        <div class="rincian-baris"><dt>Status</dt><dd><span class="badge <%= t.status === 'lunas' ? 'badge-hijau' : (t.status === 'sebagian' ? 'badge-kuning' : 'badge-merah') %>"><%= t.status %></span></dd></div>
+        <div class="rincian-baris"><dt>Saldo lebih bayar member</dt><dd><%= h.rupiah(t.saldo_pelanggan || 0) %></dd></div>
+      </dl>
+      <% if (t.no_wa) { %>
+        <div class="form-aksi antar-blok">
+          <a class="btn btn-kecil" target="_blank" rel="noopener"
+             href="https://wa.me/<%= h.normalWa(t.no_wa) %>?text=<%= encodeURIComponent((set.pesan_tagihan || '').replace(/%nama%/g, t.nama_pelanggan).replace(/%bulan%/g, h.bulanLabel(t.bulan)).replace(/%nominal%/g, h.rupiah(t.sisa)).replace(/%jatuh_tempo%/g, h.tanggalLabel(t.jatuh_tempo)).replace(/%nama_app%/g, set.nama_app)) %>">💬 Kirim pengingat WhatsApp</a>
+        </div>
+      <% } %>
+    </div>
+  </section>
+
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Terima Pembayaran</h2></div>
+    <div class="isi-kartu">
+      <% if (Number(t.sisa) <= 0) { %>
+        <p class="badge badge-hijau">Tagihan ini sudah lunas</p>
+      <% } %>
+      <form class="form" method="post" action="<%= base %>/tagihan/<%= t.id %>/bayar">
+        <div class="form-dua">
+          <div class="form-baris">
+            <label for="nominal">Nominal diterima</label>
+            <input type="text" id="nominal" name="nominal" value="<%= Number(t.sisa) > 0 ? t.sisa : '' %>" required>
+            <small>Sisa tagihan <%= h.rupiah(t.sisa) %>. Nominal lebih besar akan masuk saldo member.</small>
+          </div>
+          <div class="form-baris">
+            <label for="metode">Metode</label>
+            <select id="metode" name="metode">
+              <option value="tunai">Tunai</option>
+              <option value="transfer">Transfer bank</option>
+              <option value="qris">QRIS</option>
+              <option value="e-wallet">E-wallet</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-baris">
+          <label for="keterangan">Keterangan</label>
+          <input type="text" id="keterangan" name="keterangan" placeholder="opsional">
+        </div>
+        <div class="form-aksi"><button class="btn btn-utama" type="submit">💵 Simpan Pembayaran</button></div>
+      </form>
+
+      <% if (Number(t.saldo_pelanggan || 0) > 0 || Number(t.sisa) > 0) { %>
+        <form class="form antar-blok" method="post" action="<%= base %>/tagihan/<%= t.id %>/pakai-saldo">
+          <div class="petunjuk">
+            Pelanggan ini punya <b>saldo lebih bayar <%= h.rupiah(t.saldo_pelanggan || 0) %></b>.
+            Tombol di bawah memakai saldo itu untuk melunasi tagihan (mulai dari yang terlama) tanpa
+            menambah uang masuk baru.
+          </div>
+          <div class="form-aksi">
+            <button class="btn" type="submit" <%= Number(t.saldo_pelanggan || 0) > 0 ? '' : 'disabled' %>>💰 Pakai Saldo Pelanggan</button>
+          </div>
+        </form>
+      <% } %>
+      <% if (user.role === 'admin') { %>
+        <form class="form antar-blok" method="post" action="<%= base %>/tagihan/<%= t.id %>/potongan">
+          <div class="form-baris">
+            <label for="potongan">Potongan / diskon (admin)</label>
+            <input type="text" id="potongan" name="potongan" value="<%= t.potongan %>">
+          </div>
+          <div class="form-aksi"><button class="btn btn-kecil" type="submit">Simpan potongan</button></div>
+        </form>
+      <% } %>
+    </div>
+  </section>
+</div>
+
+<section class="kartu antar-blok">
+  <div class="kepala-kartu"><h2>Riwayat Alokasi Pembayaran</h2></div>
+  <div class="bungkus-tabel">
+    <table class="tabel">
+      <thead><tr><th>Ref</th><th>Waktu</th><th>Metode</th><th>Petugas</th><th class="kanan">Nominal dialokasikan</th></tr></thead>
+      <tbody>
+        <% if (!alokasi.length) { %><tr><td colspan="5" class="kosong">Belum ada pembayaran yang masuk ke tagihan ini.</td></tr><% } %>
+        <% alokasi.forEach(function (a) { %>
+          <tr>
+            <td><%= a.ref %></td>
+            <td><%= a.created_at %></td>
+            <td><%= a.metode %></td>
+            <td><%= a.petugas %></td>
+            <td class="kanan"><%= h.rupiah(a.nominal) %></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<%- include('../partials/kaki') %>

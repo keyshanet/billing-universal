@@ -1,0 +1,20 @@
+[Unit]
+Description=Billing Universal (aplikasi billing ISP)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Sesuaikan user & jalur folder dengan server Anda
+User=billing
+WorkingDirectory=/opt/billing
+Environment=NODE_ENV=production
+Environment=PORT=3005
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

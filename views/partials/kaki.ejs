@@ -1,0 +1,26 @@
+  </main>
+  <footer class="kaki">
+    <span><%= set.footer_app && set.footer_app.trim() ? set.footer_app : (set.nama_app + ' · v' + versi) %></span>
+    <% if (set.nama_perusahaan) { %><span class="kaki-kanan"><%= set.nama_perusahaan %></span><% } %>
+  </footer>
+</div>
+
+<%/* ====== TAMPILAN HP GAYA APLIKASI (hanya dirender di HP) ====================
+   Permintaan user 13 Des 2026: "menu di bawah hapus saja" + "semua sub menu tampilan
+   bergaya modal". Jadi bilah tab bawah DAN lembar "Semua Menu" yang lama DIHAPUS;
+   navigasi sepenuhnya dari BERANDA (kotak menu) dan setiap kotak membuka halamannya
+   sebagai lembar di atas beranda (lihat data-lembar di views/dashboard/index-hp.ejs
+   dan public/js/app.js).
+
+   Karena bilah bawah sudah tidak ada, di halaman SELAIN beranda diberi satu tombol
+   kecil "beranda" mengambang supaya pengguna (mis. setelah menyimpan form) tidak
+   tersangkut tanpa jalan kembali. */%>
+<% if (typeof hpApp !== 'undefined' && hpApp && jalur !== '/dashboard') { %>
+  <a class="hp-rumah" href="<%= base %>/dashboard" title="Kembali ke beranda" aria-label="Kembali ke beranda">🏠</a>
+<% } %>
+
+<script>window.BASE_APP = <%- JSON.stringify(base) %>; window.NAMA_APP = <%- JSON.stringify(set.nama_app) %>;</script>
+<script src="<%= base %>/js/app.js?v=<%= aset %>"></script>
+<% if (typeof bodyExtra !== 'undefined' && bodyExtra) { %><%- bodyExtra %><% } %>
+</body>
+</html>

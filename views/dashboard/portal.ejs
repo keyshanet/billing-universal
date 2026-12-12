@@ -1,0 +1,154 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div>
+    <h1>Beranda</h1>
+    <p>Portal pelanggan <%= set.nama_app %></p>
+  </div>
+  <% if (set.no_whatsapp_admin) { %>
+    <div class="aksi-kepala">
+      <a class="btn" target="_blank" rel="noopener" href="https://wa.me/<%= h.normalWa(set.no_whatsapp_admin) %>">💬 Hubungi Admin</a>
+    </div>
+  <% } %>
+</div>
+
+<%/* Portal pelanggan. Di HP bilah atas & bilah tab bawah SUDAH DIHAPUS (permintaan user
+     13 Des 2026: "menu di bawah hapus saja"), jadi portal memberi jalan sendiri ke
+     Profil/Password, bayar online, dan Keluar — tanpa ini pelanggan tidak punya jalan
+     ke /akun sama sekali. Tampilan web tidak berubah (hpApp hanya true di HP). */%>
+<% if (typeof hpApp !== 'undefined' && hpApp) { %>
+<div class="hp-blok">
+  <div class="hp-tiga">
+    <a class="hp-kotak" href="<%= base %>/akun"><b>👤</b><span>Profil</span></a>
+    <a class="hp-kotak" href="<%= base %>/bayar"><b>💳</b><span>Bayar</span></a>
+    <form method="post" action="<%= base %>/logout">
+      <button class="hp-kotak" type="submit"><b>🚪</b><span>Keluar</span></button>
+    </form>
+  </div>
+</div>
+<% } %>
+
+<% if (!pel) { %>
+  <div class="pesan pesan-galat"><span>⚠️</span>Akun Anda belum ditautkan ke data pelanggan. Hubungi admin agar email/nomor WhatsApp Anda didaftarkan sebagai member.</div>
+<% } else { %>
+  <div class="grid grid-2">
+    <section class="kartu">
+      <div class="kepala-kartu">
+        <h2>Layanan Saya</h2>
+        <span class="badge <%= pel.status === 'aktif' ? 'badge-hijau' : (pel.status === 'isolir' ? 'badge-merah' : 'badge-abu') %>"><%= pel.status === 'isolir' ? 'Isolir' : pel.status %></span>
+      </div>
+      <div class="isi-kartu">
+        <dl class="rincian">
+          <div class="rincian-baris"><dt>Nama</dt><dd><%= pel.nama %></dd></div>
+          <div class="rincian-baris"><dt>Kode member</dt><dd><%= pel.kode %></dd></div>
+          <div class="rincian-baris"><dt>Paket</dt><dd><%= pel.nama_paket || '-' %><%= pel.harga ? ' · ' + h.rupiah(pel.harga) : '' %></dd></div>
+          <div class="rincian-baris"><dt>Kecepatan</dt><dd><%= pel.kecepatan || '-' %></dd></div>
+          <div class="rincian-baris"><dt>Status koneksi</dt><dd><%= online ? 'Online' : 'Offline' %></dd></div>
+          <% akun.forEach(function (a) { %>
+            <div class="rincian-baris"><dt>Akun PPPoE</dt><dd><%= a.username %></dd></div>
+          <% }); %>
+          <div class="rincian-baris"><dt>Jatuh tempo</dt><dd>tanggal <%= pel.jatuh_tempo %> tiap bulan</dd></div>
+          <div class="rincian-baris"><dt>Tunggakan</dt><dd style="color:<%= tunggakan > 0 ? 'var(--merah)' : 'var(--hijau)' %>"><%= h.rupiah(tunggakan) %></dd></div>
+        </dl>
+        <% if (tunggakan > 0) { %>
+          <div class="pesan pesan-galat antar-blok" style="margin:0">
+            <span>⚠️</span>Anda memiliki tagihan belum lunas sebesar <b><%= h.rupiah(tunggakan) %></b>.
+          </div>
+        <% } else { %>
+          <div class="form-aksi antar-blok"><span class="badge badge-hijau">Semua tagihan lunas ✓</span></div>
+        <% } %>
+      </div>
+    </section>
+
+    <section class="kartu">
+      <div class="kepala-kartu"><h2>Pemakaian Bulan Ini</h2><span class="huruf-kecil"><%= h.bulanLabel(bulan) %></span></div>
+      <div class="isi-kartu">
+        <div class="angka-baris" style="border-top:0;margin-top:0;padding-top:0">
+          <div class="hijau"><b><%= h.ukuran(pemakaian.rx) %></b><span>Unduh</span></div>
+          <div class="merah"><b><%= h.ukuran(pemakaian.tx) %></b><span>Unggah</span></div>
+          <div><b><%= h.ukuran(pemakaian.rx + pemakaian.tx) %></b><span>Total</span></div>
+        </div>
+        <ul class="rincian antar-blok">
+          <div class="rincian-baris"><dt>Jumlah sesi</dt><dd><%= pemakaian.sesi %></dd></div>
+          <div class="rincian-baris"><dt>Total durasi</dt><dd><%= h.durasi(pemakaian.detik) %></dd></div>
+        </ul>
+        <% if (!pemakaian.sesi) { %>
+          <p class="huruf-kecil">Pemakaian akan tampil setelah data sesi dari perangkat/router terkirim ke aplikasi.</p>
+        <% } %>
+      </div>
+    </section>
+  </div>
+
+  <section class="kartu antar-blok">
+    <div class="kepala-kartu"><h2>Cara Pembayaran</h2></div>
+    <div class="isi-kartu">
+      <div class="petunjuk">
+        <%= infoPembayaran || 'Hubungi admin untuk cara pembayaran.' %>
+        <% if (rekening) { %><br><b><%= rekening %></b><% } %>
+      </div>
+    </div>
+  </section>
+
+  <div class="grid grid-2 antar-blok">
+    <section class="kartu">
+      <div class="kepala-kartu"><h2>Tagihan Belum Lunas</h2><span class="huruf-kecil"><%= tagihanBelum.length %> tagihan</span></div>
+      <div class="bungkus-tabel">
+        <table class="tabel">
+          <thead><tr><th>Invoice</th><th>Periode</th><th class="kanan">Sisa</th><th class="tengah">Jatuh tempo</th></tr></thead>
+          <tbody>
+            <% if (!tagihanBelum.length) { %><tr><td colspan="4" class="kosong">Tidak ada tagihan belum lunas. Terima kasih! 🎉</td></tr><% } %>
+            <% tagihanBelum.forEach(function (t) { %>
+              <tr>
+                <td><%= t.nomor || '-' %></td>
+                <td><%= h.bulanLabel(t.bulan) %></td>
+                <td class="kanan"><%= h.rupiah(t.sisa) %></td>
+                <td class="tengah"><%= h.tanggalLabel(t.jatuh_tempo) %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="kartu">
+      <div class="kepala-kartu"><h2>Riwayat Pembayaran</h2></div>
+      <div class="bungkus-tabel">
+        <table class="tabel">
+          <thead><tr><th>Tanggal</th><th>Ref</th><th>Metode</th><th class="kanan">Nominal</th></tr></thead>
+          <tbody>
+            <% if (!pembayaran.length) { %><tr><td colspan="4" class="kosong">Belum ada pembayaran tercatat.</td></tr><% } %>
+            <% pembayaran.forEach(function (p) { %>
+              <tr>
+                <td><%= h.tanggalLabel(p.tanggal) %></td>
+                <td class="kecil"><%= p.ref %></td>
+                <td><%= p.metode %></td>
+                <td class="kanan"><%= h.rupiah(p.nominal) %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <% if (tagihanLunas.length) { %>
+    <section class="kartu antar-blok">
+      <div class="kepala-kartu"><h2>Tagihan Sudah Lunas</h2></div>
+      <div class="bungkus-tabel">
+        <table class="tabel">
+          <thead><tr><th>Invoice</th><th>Periode</th><th>Dibayar</th><th class="kanan">Nominal</th></tr></thead>
+          <tbody>
+            <% tagihanLunas.forEach(function (t) { %>
+              <tr>
+                <td><%= t.nomor || '-' %></td>
+                <td><%= h.bulanLabel(t.bulan) %></td>
+                <td><%= h.tanggalLabel(t.dibayar_at) %></td>
+                <td class="kanan"><%= h.rupiah(t.dibayar) %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  <% } %>
+<% } %>
+<%- include('../partials/kaki') %>

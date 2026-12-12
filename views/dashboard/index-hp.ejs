@@ -1,0 +1,77 @@
+<%- include('../partials/kepala') %>
+<%
+  /* ============================================================================
+     BERANDA KHUSUS TAMPILAN HP — HANYA BILAH 1: kotak angka PPPoE + kotak menu.
+     Permintaan user 13 Des 2026:
+       · "tampilan hp beranda yang saya di foto hilangkan saya supaya tampilan cukup
+          menu kotak2"  → tidak ada kartu pendapatan / panel Billing Bulanan / Hotspot /
+          Integrasi / log / trafik di HP. Yang tampil cukup kotak-kotak menu.
+       · "beranda pppoe online ganti dengan tampilan kotak2" → Online/Offline/Suspend
+          menjadi 3 kotak kecil (gaya wifi-billing).
+       · "semua sub menu tampilan bergaya modal" → setiap kotak menu memasang atribut
+          `data-lembar`; public/js/app.js membuka halamannya sebagai LEMBAR di atas
+          beranda (tidak pindah halaman).
+       · "menu di bawah hapus saja" → bilah tab bawah & lembar menu lama dihapus.
+       · "bagian atas yang di foto dihapus" → bilah atas (nama app + ikon) dihapus
+          lewat hp.css (body.hp-app .topbar{display:none}).
+
+     View ini HANYA dipakai bila perangkatnya HP (src/routes/dashboard.js), jadi
+     tampilan WEB (views/dashboard/index.ejs) tidak tersentuh sama sekali.
+     Semua angka berasal dari ctx route (S.ringkasPppoe) — tidak ada angka karangan.
+  */
+  const peran = user.role;
+  const bolehPppoe = peran === 'admin' || peran === 'operator';
+  // Halaman /pppoe hanya untuk admin & operator; reseller diarahkan ke daftar sesi.
+  const urlPppoe = function (status) {
+    return bolehPppoe ? base + '/pppoe?status=' + status : base + '/sesi';
+  };
+%>
+
+<div class="hp-beranda">
+<div class="hp-blok">
+  <div class="hp-blok-kepala">
+    <span>🌐 PPPoE</span>
+    <a href="<%= base %>/sesi" data-lembar>Sesi ›</a>
+  </div>
+  <div class="hp-tiga">
+    <a class="hp-kotak online" href="<%= urlPppoe('online') %>" data-lembar title="Akun PPPoE yang sedang online">
+      <b><%= pppoe.online %></b><span>Online</span>
+    </a>
+    <a class="hp-kotak offline" href="<%= urlPppoe('offline') %>" data-lembar title="Akun PPPoE aktif yang sedang offline">
+      <b><%= pppoe.offline %></b><span>Offline</span>
+    </a>
+    <a class="hp-kotak suspend" href="<%= urlPppoe('isolir') %>" data-lembar title="Akun PPPoE yang diisolir">
+      <b><%= pppoe.suspend %></b><span>Suspend</span>
+    </a>
+  </div>
+</div>
+
+<%/* Semua menu sidebar dirender di sini (dari res.locals.menu — sudah disaring per
+     peran oleh src/lib/menu.js), dikelompokkan seperti grupnya supaya rapi. Beranda
+     sendiri tidak diulang (sudah di halaman ini). */%>
+<% (menu || []).forEach(function (grup) { %>
+  <%
+    const item = (grup.item || []).filter(function (it) { return it.url !== base + '/dashboard'; });
+  %>
+  <% if (item.length) { %>
+    <div class="hp-menu-grup">
+      <div class="hp-menu-judul"><%= grup.grup %></div>
+      <div class="hp-menu-grid">
+        <% item.forEach(function (it) { %>
+          <a class="hp-menu" href="<%= it.url %>" data-lembar>
+            <span class="hp-menu-ikon"><%= it.ikon %>
+              <% if (it.badge) { %><span class="hp-menu-badge"><%= it.badge > 99 ? '99+' : it.badge %></span><% } %>
+            </span>
+            <span class="hp-menu-teks"><%= it.label %></span>
+          </a>
+        <% }); %>
+      </div>
+    </div>
+  <% } %>
+<% }); %>
+
+<form class="hp-keluar" method="post" action="<%= base %>/logout">
+  <button type="submit">🚪 Keluar</button>
+</form>
+</div>
+<%- include('../partials/kaki') %>

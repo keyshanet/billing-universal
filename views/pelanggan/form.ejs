@@ -1,0 +1,169 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div>
+    <h1><%= judul %></h1>
+    <p><%= data ? 'Ubah data member ' + data.kode : 'Daftarkan member baru' %></p>
+  </div>
+  <div class="aksi-kepala"><a class="btn" href="<%= base %>/pelanggan">‹ Kembali</a></div>
+</div>
+<% if (galat) { %><div class="pesan pesan-galat"><span>⚠️</span><%= galat %></div><% } %>
+
+<form method="post" action="<%= data ? base + '/pelanggan/' + data.id + '/edit' : base + '/pelanggan/baru' %>">
+  <div class="grid grid-2">
+    <section class="kartu">
+      <div class="kepala-kartu"><h2>Data Member</h2></div>
+      <div class="isi-kartu form">
+        <div class="form-dua">
+          <div class="form-baris">
+            <label for="nama">Nama lengkap</label>
+            <input type="text" id="nama" name="nama" value="<%= data ? data.nama : '' %>" required>
+          </div>
+          <div class="form-baris">
+            <label for="kode">Kode member</label>
+            <input type="text" id="kode" name="kode" value="<%= data ? data.kode : kodeSaran %>" <%= data ? 'readonly' : '' %>>
+          </div>
+        </div>
+        <div class="form-dua">
+          <div class="form-baris">
+            <label for="no_wa">Nomor WhatsApp</label>
+            <input type="tel" id="no_wa" name="no_wa" value="<%= data ? (data.no_wa || '') : '' %>" placeholder="0812xxxxxxx">
+          </div>
+          <div class="form-baris">
+            <label for="email">Email</label>
+            <input type="email" id="email" name="email" value="<%= data ? (data.email || '') : '' %>">
+          </div>
+        </div>
+        <div class="form-baris">
+          <label for="alamat">Alamat</label>
+          <textarea id="alamat" name="alamat" style="min-height:70px"><%= data ? (data.alamat || '') : '' %></textarea>
+        </div>
+        <div class="form-tiga">
+          <div class="form-baris">
+            <label for="lat">Lintang (lat) — untuk Peta</label>
+            <input type="text" id="lat" name="lat" value="<%= data && data.lat !== null && data.lat !== undefined ? data.lat : '' %>" placeholder="-6.200000">
+          </div>
+          <div class="form-baris">
+            <label for="lng">Bujur (lng)</label>
+            <input type="text" id="lng" name="lng" value="<%= data && data.lng !== null && data.lng !== undefined ? data.lng : '' %>" placeholder="106.816666">
+          </div>
+          <div class="form-baris">
+            <label for="acs_serial">Serial perangkat (ACS)</label>
+            <input type="text" id="acs_serial" name="acs_serial" value="<%= data ? (data.acs_serial || '') : '' %>" placeholder="opsional — untuk menautkan ONT otomatis">
+          </div>
+        </div>
+        <div class="petunjuk huruf-kecil" style="margin-bottom:10px">
+          Titik juga bisa dipasang langsung di <a href="<%= base %>/peta" target="_blank" rel="noopener">menu Peta Pelanggan</a>
+          (pilih pelanggan → klik peta). Serial perangkat berguna agar sinkron ACS menautkan ONT ke member ini.
+        </div>
+        <div class="form-tiga">
+          <div class="form-baris">
+            <label for="area">Area / wilayah</label>
+            <input type="text" id="area" name="area" value="<%= data ? (data.area || '') : '' %>">
+          </div>
+          <div class="form-baris">
+            <label for="tipe">Tipe layanan</label>
+            <select id="tipe" name="tipe">
+              <option value="pppoe" <%= data && data.tipe === 'pppoe' ? 'selected' : '' %>>PPPoE</option>
+              <option value="hotspot" <%= data && data.tipe === 'hotspot' ? 'selected' : '' %>>Hotspot</option>
+            </select>
+          </div>
+          <div class="form-baris">
+            <label for="status">Status</label>
+            <select id="status" name="status">
+              <option value="aktif" <%= data && data.status === 'aktif' ? 'selected' : '' %>>Aktif</option>
+              <option value="isolir" <%= data && data.status === 'isolir' ? 'selected' : '' %>>Isolir</option>
+              <option value="nonaktif" <%= data && data.status === 'nonaktif' ? 'selected' : '' %>>Nonaktif</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-tiga">
+          <div class="form-baris">
+            <label for="paket_id">Paket internet</label>
+            <select id="paket_id" name="paket_id">
+              <option value="">— belum dipilih —</option>
+              <% paketList.forEach(function (p) { %>
+                <option value="<%= p.id %>" <%= data && String(data.paket_id) === String(p.id) ? 'selected' : '' %>><%= p.nama %> · <%= h.rupiah(p.harga) %></option>
+              <% }); %>
+            </select>
+          </div>
+          <div class="form-baris">
+            <label for="jatuh_tempo">Jatuh tempo (tanggal)</label>
+            <input type="number" id="jatuh_tempo" name="jatuh_tempo" min="1" max="28"
+                   value="<%= data ? data.jatuh_tempo : (set.jatuh_tempo_default || 10) %>">
+          </div>
+          <% if (bolehReseller) { %>
+            <div class="form-baris">
+              <label for="reseller_id">Reseller / mitra</label>
+              <select id="reseller_id" name="reseller_id">
+                <option value="">— tanpa reseller —</option>
+                <% resellerList.forEach(function (r) { %>
+                  <option value="<%= r.id %>" <%= data && String(data.reseller_id) === String(r.id) ? 'selected' : '' %>><%= r.nama %></option>
+                <% }); %>
+              </select>
+            </div>
+          <% } else { %>
+            <input type="hidden" name="reseller_id_lama" value="<%= data ? (data.reseller_id || '') : '' %>">
+          <% } %>
+        </div>
+        <div class="form-baris">
+          <label for="keterangan">Keterangan</label>
+          <input type="text" id="keterangan" name="keterangan" value="<%= data ? (data.keterangan || '') : '' %>">
+        </div>
+      </div>
+    </section>
+
+    <section class="kartu">
+      <div class="kepala-kartu"><h2>Akun PPPoE / Internet</h2></div>
+      <div class="isi-kartu form">
+        <% if (data && typeof akun !== 'undefined' && akun) { %>
+          <div class="petunjuk">
+            Akun PPPoE <b><%= akun.username %></b> sudah ada dan TIDAK diubah dari halaman ini
+            (passwordnya harus tetap sama dengan yang di router/CPE). Pengelolaannya di menu
+            <a href="<%= base %>/pppoe?edit=<%= akun.id %>">Akun PPPoE</a>.
+          </div>
+        <% } else { %>
+          <label style="display:flex;gap:9px;align-items:center;font-weight:600">
+            <input type="checkbox" name="pppoe_buat" value="1" checked style="width:auto">
+            Buat akun PPPoE sekaligus untuk member ini
+          </label>
+          <div class="form-dua">
+            <div class="form-baris">
+              <label for="pppoe_username">Username PPPoE</label>
+              <input type="text" id="pppoe_username" name="pppoe_username" placeholder="contoh: pelanggan01">
+            </div>
+            <div class="form-baris">
+              <label for="pppoe_password">Password PPPoE</label>
+              <input type="text" id="pppoe_password" name="pppoe_password" placeholder="harus sama dengan di router">
+            </div>
+          </div>
+          <div class="form-tiga">
+            <div class="form-baris">
+              <label for="nas_id">NAS / router</label>
+              <select id="nas_id" name="nas_id">
+                <option value="">— belum dipilih —</option>
+                <% nasList.forEach(function (n) { %>
+                  <option value="<%= n.id %>"><%= n.nama %><%= n.host ? ' (' + n.host + ')' : '' %></option>
+                <% }); %>
+              </select>
+            </div>
+            <div class="form-baris">
+              <label for="ip_static">IP statis</label>
+              <input type="text" id="ip_static" name="ip_static" placeholder="10.10.0.2">
+            </div>
+            <div class="form-baris">
+              <label for="kecepatan">Kecepatan (rate limit)</label>
+              <input type="text" id="kecepatan" name="kecepatan" placeholder="10M/10M">
+            </div>
+          </div>
+          <p class="huruf-kecil">Biarkan password kosong bila belum tahu — isi nanti di menu Akun PPPoE supaya cocok dengan router.</p>
+        <% } %>
+      </div>
+    </section>
+  </div>
+
+  <div class="form-aksi antar-blok">
+    <button class="btn btn-utama" type="submit">💾 Simpan Member</button>
+    <a class="btn" href="<%= base %>/pelanggan">Batal</a>
+  </div>
+</form>
+<%- include('../partials/kaki') %>

@@ -1,0 +1,129 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div>
+    <h1>Perangkat ACS</h1>
+    <p>Manajemen perangkat pelanggan lewat GenieACS (TR-069): WiFi, refresh, dan reboot.</p>
+  </div>
+  <div class="aksi-kepala">
+    <a class="btn" href="<%= base %>/pengaturan?bagian=acs">⚙️ Pengaturan ACS</a>
+    <form method="post" action="<%= base %>/acs/sinkron" style="display:inline">
+      <button class="btn btn-utama" type="submit" <%= siap ? '' : 'disabled' %>>⬇️ Sinkron ke data</button>
+    </form>
+  </div>
+</div>
+
+<% if (!siap) { %>
+  <div class="pesan pesan-galat"><span>⚠️</span><%= alasan %>
+    Isi di <a href="<%= base %>/pengaturan?bagian=acs">Pengaturan → ACS</a>.
+  </div>
+<% } %>
+<% if (galat) { %><div class="pesan pesan-galat"><span>⚠️</span><%= galat %></div><% } %>
+
+<div class="chip-baris">
+  <span class="chip">Alamat NBI <b><%= k.url || '(belum diisi)' %></b></span>
+  <span class="chip">Login <b><%= k.user ? 'Basic' : 'tanpa auth' %></b></span>
+  <span class="chip">Perangkat tersimpan <b><%= tersimpan.length %></b></span>
+  <% if (terakhir) { %><span class="chip">Terakhir <b><%= terakhir %></b></span><% } %>
+</div>
+
+<div class="form-aksi" style="margin-bottom:16px">
+  <form method="get" action="<%= base %>/acs" style="display:flex;gap:8px;flex-wrap:wrap">
+    <input type="hidden" name="live" value="1">
+    <input type="search" name="q" value="<%= cari %>" placeholder="Cari serial / SSID" style="max-width:240px">
+    <button class="btn" type="submit" <%= siap ? '' : 'disabled' %>>🔄 Ambil dari ACS</button>
+  </form>
+  <form method="post" action="<%= base %>/acs/uji" style="display:inline">
+    <button class="btn" type="submit" <%= siap ? '' : 'disabled' %>>🔌 Uji koneksi</button>
+  </form>
+</div>
+
+<% if (perangkat.length) { %>
+<section class="kartu">
+  <div class="kepala-kartu"><h2>Perangkat dari GenieACS</h2><span class="huruf-kecil"><%= perangkat.length %> perangkat</span></div>
+  <div class="bungkus-tabel">
+    <table class="tabel">
+      <thead><tr><th>Serial / Model</th><th>SSID (2,4G · 5G)</th><th>IP</th><th>Terakhir inform</th><th class="kanan">Tindakan</th></tr></thead>
+      <tbody>
+        <% perangkat.forEach(function (d) { %>
+          <tr>
+            <td><b><%= d.serial %></b><div class="kecil"><%= d.vendor %> <%= d.model %></div></td>
+            <td class="kecil"><%= d.ssid24 || '-' %><br><%= d.ssid5 || '-' %></td>
+            <td class="kecil"><%= d.ip || '-' %></td>
+            <td class="kecil"><%= d.lastInform || '-' %><div class="kecil"><span class="badge <%= d.online ? 'badge-hijau' : 'badge-abu' %>"><%= d.online ? 'online' : 'offline' %></span></div></td>
+            <td class="aksi-baris">
+              <form method="post" action="<%= base %>/acs/<%= encodeURIComponent(d.id) %>/tugas" style="display:inline">
+                <input type="hidden" name="jenis" value="refresh">
+                <button class="btn btn-kecil" type="submit" title="Minta perangkat kirim data terbaru">🔄 Refresh</button>
+              </form>
+              <form method="post" action="<%= base %>/acs/<%= encodeURIComponent(d.id) %>/tugas" style="display:inline"
+                    data-konfirmasi="Reboot perangkat <%= d.serial %>? Internet pelanggan terputus sementara.">
+                <input type="hidden" name="jenis" value="reboot">
+                <button class="btn btn-kecil btn-bahaya" type="submit">⏻ Reboot</button>
+              </form>
+              <details style="margin-top:8px">
+                <summary class="huruf-kecil" style="cursor:pointer">📶 Ubah WiFi</summary>
+                <form method="post" action="<%= base %>/acs/<%= encodeURIComponent(d.id) %>/wifi" class="form" style="margin-top:8px;min-width:220px">
+                  <div class="form-baris">
+                    <label>SSID baru</label>
+                    <input type="text" name="ssid" value="<%= d.ssid24 || '' %>" maxlength="32">
+                  </div>
+                  <div class="form-baris">
+                    <label>Password WiFi (maks 64)</label>
+                    <input type="text" name="sandi" maxlength="64" placeholder="kosongkan bila tidak diubah">
+                  </div>
+                  <div class="form-baris">
+                    <label>Band</label>
+                    <select name="band">
+                      <option value="semua">2,4G (index 1) + 5G (index 5)</option>
+                      <option value="dua">2,4G saja (index 1)</option>
+                      <option value="lima">5G saja (index 5)</option>
+                    </select>
+                  </div>
+                  <button class="btn btn-kecil btn-utama" type="submit">Kirim perubahan</button>
+                  <small class="huruf-kecil">Perubahan BARU berupa permintaan — tekan Refresh setelah perangkat
+                    inform untuk melihat hasil sebenarnya.</small>
+                </form>
+              </details>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<% } %>
+
+<section class="kartu antar-blok">
+  <div class="kepala-kartu"><h2>Perangkat Tersimpan (data aplikasi)</h2><span class="huruf-kecil"><%= tersimpan.length %> baris</span></div>
+  <div class="bungkus-tabel">
+    <table class="tabel">
+      <thead><tr><th>Serial</th><th>Model</th><th>SSID</th><th>Pelanggan</th><th>Status</th><th class="kanan">Tautkan</th></tr></thead>
+      <tbody>
+        <% if (!tersimpan.length) { %><tr><td colspan="6" class="kosong">Belum ada data. Tekan "Sinkron ke data" setelah ACS siap.</td></tr><% } %>
+        <% tersimpan.forEach(function (o) { %>
+          <tr>
+            <td class="kecil"><b><%= o.serial %></b></td>
+            <td class="kecil"><%= o.vendor %> <%= o.model %></td>
+            <td class="kecil"><%= o.ssid || '-' %></td>
+            <td class="kecil"><%= o.nama_pelanggan || '(belum tertaut)' %></td>
+            <td><span class="badge <%= o.status === 'online' ? 'badge-hijau' : 'badge-abu' %>"><%= o.status || '-' %></span>
+              <div class="kecil"><%= o.last_inform || '' %></div></td>
+            <td class="kanan">
+              <form method="post" action="<%= base %>/acs/tautkan" class="form-aksi" style="justify-content:flex-end">
+                <input type="hidden" name="ont_id" value="<%= o.id %>">
+                <select name="pelanggan_id" style="max-width:170px">
+                  <option value="">— lepas tautan —</option>
+                  <% pelanggan.forEach(function (p) { %>
+                    <option value="<%= p.id %>" <%= Number(o.pelanggan_id) === Number(p.id) ? 'selected' : '' %>><%= p.nama %> (<%= p.kode %>)</option>
+                  <% }); %>
+                </select>
+                <button class="btn btn-kecil" type="submit">Simpan</button>
+              </form>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<%- include('../partials/kaki') %>

@@ -1,0 +1,14 @@
+<%/* Tata letak HP dipisah: hp.css HANYA dimuat di perangkat HP (src/lib/tampilan.js →
+     res.locals.perangkatHp). Halaman PUBLIK (login, setup, bayar, akun berakhir) memakai
+     partial ini supaya tampilannya di HP ikut rapi tanpa mengubah tampilan web. */%>
+<% if (typeof perangkatHp !== 'undefined' && perangkatHp) { %>
+<link rel="stylesheet" href="<%= base %>/css/hp.css?v=<%= aset %>" data-hp>
+<% } %>
+<script>
+  window.HP_CSS = '<%= base %>/css/hp.css?v=<%= typeof aset !== "undefined" ? aset : "1" %>';
+  <% if (typeof perangkatHp === 'undefined' || !perangkatHp) { %>
+  if (window.innerWidth <= 1024 && !document.querySelector('link[data-hp]')) {
+    document.write('<link rel="stylesheet" href="' + window.HP_CSS + '" data-hp>');
+  }
+  <% } %>
+</script>

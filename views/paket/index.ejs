@@ -1,0 +1,99 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div><h1>Paket Internet</h1><p>Nama, harga, dan kecepatan paket — bebas diubah sesuai produk Anda.
+    <% if (router) { %>Profil PPP di router: <b><%= router.aktif ? 'sinkron AKTIF' : 'sinkron mati' %></b> · sumber <%= router.sumber %>.<% } %></p></div>
+  <% if (router && user.role === 'admin') { %>
+    <div class="aksi-kepala">
+      <a class="btn" href="<%= base %>/pengaturan?bagian=integrasi">⚙️ Atur sinkron router</a>
+      <form method="post" action="<%= base %>/paket/sinkron-router" style="display:inline"
+            data-konfirmasi="Buat/samakan semua Paket Internet menjadi profil PPP di router?">
+        <button class="btn btn-utama" type="submit">🔄 Sinkronkan Paket ke Router</button>
+      </form>
+    </div>
+  <% } %>
+</div>
+
+<div class="grid grid-2">
+  <section class="kartu">
+    <div class="kepala-kartu"><h2><%= edit ? 'Ubah Paket' : 'Tambah Paket' %></h2></div>
+    <div class="isi-kartu">
+      <% if (bolehUbah) { %>
+        <form class="form" method="post" action="<%= base %>/paket/simpan">
+          <input type="hidden" name="id" value="<%= edit ? edit.id : '' %>">
+          <div class="form-dua">
+            <div class="form-baris">
+              <label for="nama">Nama paket</label>
+              <input type="text" id="nama" name="nama" value="<%= edit ? edit.nama : '' %>" placeholder="Home 10 Mbps" required>
+            </div>
+            <div class="form-baris">
+              <label for="kode">Kode</label>
+              <input type="text" id="kode" name="kode" value="<%= edit ? (edit.kode || '') : '' %>" placeholder="H10">
+            </div>
+          </div>
+          <div class="form-tiga">
+            <div class="form-baris">
+              <label for="harga">Harga per bulan</label>
+              <input type="text" id="harga" name="harga" value="<%= edit ? edit.harga : '' %>" placeholder="150000" required>
+            </div>
+            <div class="form-baris">
+              <label for="kecepatan">Kecepatan</label>
+              <input type="text" id="kecepatan" name="kecepatan" value="<%= edit ? (edit.kecepatan || '') : '' %>" placeholder="10 Mbps">
+            </div>
+            <div class="form-baris">
+              <label for="masa_aktif_hari">Masa aktif (hari)</label>
+              <input type="number" id="masa_aktif_hari" name="masa_aktif_hari" min="1" value="<%= edit ? edit.masa_aktif_hari : 30 %>">
+            </div>
+          </div>
+          <div class="form-baris">
+            <label for="keterangan">Keterangan</label>
+            <input type="text" id="keterangan" name="keterangan" value="<%= edit ? (edit.keterangan || '') : '' %>">
+          </div>
+          <label style="display:flex;gap:9px;align-items:center;font-weight:600">
+            <input type="checkbox" name="aktif" value="1" style="width:auto" <%= !edit || edit.aktif ? 'checked' : '' %>> Paket aktif (muncul di pilihan)
+          </label>
+          <div class="form-aksi">
+            <button class="btn btn-utama" type="submit">💾 Simpan Paket</button>
+            <% if (edit) { %><a class="btn" href="<%= base %>/paket">Batal</a><% } %>
+          </div>
+        </form>
+      <% } else { %>
+        <p class="huruf-kecil">Hanya admin yang bisa mengubah paket.</p>
+      <% } %>
+    </div>
+  </section>
+
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Daftar Paket</h2><span class="huruf-kecil"><%= rows.length %> paket</span></div>
+    <div class="bungkus-tabel">
+      <table class="tabel">
+        <thead><tr><th>Nama</th><th>Kecepatan</th><th class="kanan">Harga</th><th class="tengah">Pelanggan</th><th class="tengah">Status</th><th class="tengah">Profil Router</th><th class="kanan">Aksi</th></tr></thead>
+        <tbody>
+          <% if (!rows.length) { %><tr><td colspan="7" class="kosong">Belum ada paket. Tambahkan paket pertama Anda.</td></tr><% } %>
+          <% rows.forEach(function (p) { %>
+            <tr>
+              <td><b><%= p.nama %></b><div class="kecil"><%= p.kode || '' %><%= p.keterangan ? ' · ' + p.keterangan : '' %></div></td>
+              <td><%= p.kecepatan || '-' %><div class="kecil"><%= p.masa_aktif_hari %> hari</div></td>
+              <td class="kanan"><%= h.rupiah(p.harga) %></td>
+              <td class="tengah"><%= p.jumlah_pelanggan %></td>
+              <td class="tengah"><span class="badge <%= p.aktif ? 'badge-hijau' : 'badge-abu' %>"><%= p.aktif ? 'aktif' : 'nonaktif' %></span></td>
+              <td class="tengah">
+                <% if (p.router_id) { %><span class="badge badge-hijau">ada</span><% } else { %><span class="badge badge-abu">belum</span><% } %>
+                <div class="kecil"><%= p.sinkron_at ? h.waktuLalu(p.sinkron_at) : '' %></div>
+              </td>
+              <td class="aksi-baris">
+                <% if (bolehUbah) { %>
+                  <a class="btn btn-kecil" href="<%= base %>/paket?edit=<%= p.id %>">✏️</a>
+                  <form method="post" action="<%= base %>/paket/<%= p.id %>/hapus" style="display:inline"
+                        data-konfirmasi="Hapus paket <%= p.nama %>?">
+                    <button class="btn btn-kecil btn-bahaya" type="submit">🗑</button>
+                  </form>
+                <% } %>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+<%- include('../partials/kaki') %>

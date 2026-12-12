@@ -1,0 +1,131 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div><h1>Kas &amp; Buku Besar</h1><p>Semua uang masuk dan keluar. Saldo kas saat ini: <b><%= h.rupiah(saldo) %></b></p></div>
+  <div class="aksi-kepala">
+    <a class="btn" href="<%= base %>/laporan">📈 Laporan</a>
+  </div>
+</div>
+
+<div class="chip-baris">
+  <span class="chip">Masuk (periode) <b><%= h.rupiah(laporan.masuk) %></b></span>
+  <span class="chip">Keluar (periode) <b><%= h.rupiah(laporan.keluar) %></b></span>
+  <span class="chip">Selisih <b><%= h.rupiah(laporan.saldo) %></b></span>
+</div>
+
+<div class="grid grid-2">
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Catat Kas Manual</h2></div>
+    <div class="isi-kartu">
+      <form class="form" method="post" action="<%= base %>/kas/simpan">
+        <div class="form-tiga">
+          <div class="form-baris">
+            <label for="jenis">Jenis</label>
+            <select id="jenis" name="jenis">
+              <option value="masuk">Uang masuk</option>
+              <option value="keluar">Uang keluar</option>
+            </select>
+          </div>
+          <div class="form-baris">
+            <label for="tanggal">Tanggal</label>
+            <input type="date" id="tanggal" name="tanggal" value="<%= h.tanggalHariIni() %>">
+          </div>
+          <div class="form-baris">
+            <label for="nominal">Nominal</label>
+            <input type="text" id="nominal" name="nominal" placeholder="100000" required>
+          </div>
+        </div>
+        <div class="form-dua">
+          <div class="form-baris">
+            <label for="kategori">Kategori</label>
+            <select id="kategori" name="kategori">
+              <% kategori.forEach(function (k) { %><option value="<%= k %>"><%= k %></option><% }); %>
+            </select>
+          </div>
+          <div class="form-baris">
+            <label for="keterangan">Keterangan</label>
+            <input type="text" id="keterangan" name="keterangan" placeholder="mis. pembelian kabel UTP">
+          </div>
+        </div>
+        <div class="form-aksi"><button class="btn btn-utama" type="submit">💾 Simpan</button></div>
+      </form>
+      <div class="petunjuk antar-blok">
+        Baris yang berasal dari tagihan/voucher/reseller <b>tidak bisa dihapus di sini</b> — batalkan dari menu asalnya
+        supaya angka tagihan tetap konsisten.
+      </div>
+    </div>
+  </section>
+
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Rekap Kategori</h2></div>
+    <div class="bungkus-tabel">
+      <table class="tabel">
+        <thead><tr><th>Kategori</th><th>Jenis</th><th class="tengah">Transaksi</th><th class="kanan">Total</th></tr></thead>
+        <tbody>
+          <% if (!laporan.perKategori.length) { %><tr><td colspan="4" class="kosong">Belum ada transaksi pada periode ini.</td></tr><% } %>
+          <% laporan.perKategori.forEach(function (k) { %>
+            <tr>
+              <td><%= k.sumber || k.kategori || '-' %></td>
+              <td><span class="badge <%= k.jenis === 'masuk' ? 'badge-hijau' : 'badge-merah' %>"><%= k.jenis %></span></td>
+              <td class="tengah"><%= k.jumlah %></td>
+              <td class="kanan"><%= h.rupiah(k.total) %></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<section class="kartu antar-blok">
+  <form class="isi-kartu saring" method="get" action="<%= base %>/kas" style="border-bottom:1px solid var(--garis)">
+    <div class="form-baris"><label>Dari</label><input type="date" name="dari" value="<%= filter.dari %>"></div>
+    <div class="form-baris"><label>Sampai</label><input type="date" name="sampai" value="<%= filter.sampai %>"></div>
+    <div class="form-baris">
+      <label>Jenis</label>
+      <select name="jenis">
+        <option value="semua" <%= filter.jenis === 'semua' ? 'selected' : '' %>>Semua</option>
+        <option value="masuk" <%= filter.jenis === 'masuk' ? 'selected' : '' %>>Masuk</option>
+        <option value="keluar" <%= filter.jenis === 'keluar' ? 'selected' : '' %>>Keluar</option>
+      </select>
+    </div>
+    <div class="form-baris">
+      <label>Sumber</label>
+      <select name="sumber">
+        <option value="">Semua sumber</option>
+        <% ['tagihan', 'voucher', 'topup', 'manual'].forEach(function (s) { %>
+          <option value="<%= s %>" <%= filter.sumber === s ? 'selected' : '' %>><%= s %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div class="form-baris" style="flex:1;min-width:150px"><label>Cari</label><input type="search" name="q" value="<%= filter.q %>"></div>
+    <button class="btn btn-utama" type="submit">Saring</button>
+  </form>
+
+  <div class="bungkus-tabel">
+    <table class="tabel">
+      <thead><tr><th>Tanggal</th><th>Keterangan</th><th>Sumber</th><th>Ref</th><th class="kanan">Masuk</th><th class="kanan">Keluar</th><th class="kanan">Aksi</th></tr></thead>
+      <tbody>
+        <% if (!rows.length) { %><tr><td colspan="7" class="kosong">Belum ada baris kas pada saringan ini.</td></tr><% } %>
+        <% rows.forEach(function (k) { %>
+          <tr>
+            <td><%= h.tanggalLabel(k.tanggal) %><div class="kecil"><%= String(k.dibuat || '').slice(11, 16) %></div></td>
+            <td><%= k.keterangan || '-' %><div class="kecil"><%= k.kategori || '' %></div></td>
+            <td><span class="badge badge-abu"><%= k.sumber || 'manual' %></span></td>
+            <td class="kecil"><%= k.ref || '-' %></td>
+            <td class="kanan"><%= k.jenis === 'masuk' ? h.rupiah(k.nominal) : '' %></td>
+            <td class="kanan" style="color:var(--merah)"><%= k.jenis === 'keluar' ? h.rupiah(k.nominal) : '' %></td>
+            <td class="aksi-baris">
+              <% if (bolehHapus && (k.sumber || 'manual') === 'manual') { %>
+                <form method="post" action="<%= base %>/kas/<%= k.id %>/hapus" style="display:inline"
+                      data-konfirmasi="Hapus baris kas ini?">
+                  <button class="btn btn-kecil btn-bahaya" type="submit">🗑</button>
+                </form>
+              <% } %>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<%- include('../partials/kaki') %>

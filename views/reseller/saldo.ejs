@@ -1,0 +1,120 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div>
+    <h1>Saldo</h1>
+    <p><%= reseller ? 'Reseller: ' + reseller.nama : (user.role === 'reseller' ? 'Saldo Anda' : 'Semua saldo reseller') %></p>
+  </div>
+  <div class="aksi-kepala">
+    <% if (user.role === 'admin') { %><a class="btn" href="<%= base %>/reseller">🤝 Daftar Reseller</a><% } %>
+    <a class="btn" href="<%= base %>/penjualan">🛒 Jual Voucher</a>
+  </div>
+</div>
+
+<% if (user.role === 'reseller') { %>
+  <div class="stat">
+    <div class="stat-kartu tint-hijau">
+      <span class="stat-ikon">💰</span>
+      <span class="stat-teks"><small>Saldo Anda</small><strong><%= h.rupiah(reseller.saldo) %></strong><em>dipotong otomatis saat menjual voucher</em></span>
+    </div>
+    <div class="stat-kartu tint-biru">
+      <span class="stat-ikon">🎟️</span>
+      <span class="stat-teks"><small>Voucher terjual</small><strong><%= penjualan.length %></strong><em>transaksi terakhir</em></span>
+    </div>
+  </div>
+<% } else { %>
+  <section class="kartu">
+    <div class="kepala-kartu">
+      <h2>Saldo Semua Reseller</h2>
+      <span class="huruf-kecil">Total <%= h.rupiah(totalSaldo) %></span>
+    </div>
+    <div class="bungkus-tabel">
+      <table class="tabel">
+        <thead><tr><th>Reseller</th><th>Kontak</th><th class="kanan">Saldo</th><th class="kanan">Aksi</th></tr></thead>
+        <tbody>
+          <% if (!resellerList.length) { %><tr><td colspan="4" class="kosong">Belum ada reseller.</td></tr><% } %>
+          <% resellerList.forEach(function (r) { %>
+            <tr>
+              <td><b><%= r.nama %></b></td>
+              <td><%= r.no_wa || '-' %><div class="kecil"><%= r.email %></div></td>
+              <td class="kanan"><b><%= h.rupiah(r.saldo) %></b></td>
+              <td class="aksi-baris">
+                <form method="post" action="<%= base %>/saldo/topup" style="display:inline-flex;gap:4px;align-items:center">
+                  <input type="hidden" name="reseller_id" value="<%= r.id %>">
+                  <input type="text" name="nominal" placeholder="tambah" style="width:100px" required>
+                  <button class="btn btn-kecil" type="submit">Topup</button>
+                </form>
+                <a class="btn btn-kecil" href="<%= base %>/saldo?reseller_id=<%= r.id %>">Rincian</a>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+<% } %>
+
+<div class="grid grid-2 antar-blok">
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Mutasi Saldo</h2></div>
+    <div class="bungkus-tabel">
+      <table class="tabel">
+        <thead><tr><th>Waktu</th><th>Metode</th><th class="kanan">Nominal</th><th>Keterangan</th></tr></thead>
+        <tbody>
+          <% if (!mutasi.length) { %><tr><td colspan="4" class="kosong">Belum ada mutasi.</td></tr><% } %>
+          <% mutasi.forEach(function (m) { %>
+            <tr>
+              <td><%= String(m.created_at || '').slice(0, 16) %></td>
+              <td><span class="badge <%= m.metode === 'potong' ? 'badge-kuning' : 'badge-hijau' %>"><%= m.metode %></span></td>
+              <td class="kanan"><%= h.rupiah(m.nominal) %></td>
+              <td class="kecil"><%= m.keterangan || '-' %></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Penjualan Voucher</h2></div>
+    <div class="bungkus-tabel">
+      <table class="tabel">
+        <thead><tr><th>Tanggal</th><th>Ref</th><th>Keterangan</th><th class="kanan">Nominal</th></tr></thead>
+        <tbody>
+          <% if (!penjualan.length) { %><tr><td colspan="4" class="kosong">Belum ada penjualan.</td></tr><% } %>
+          <% penjualan.forEach(function (p) { %>
+            <tr>
+              <td><%= h.tanggalLabel(p.tanggal) %></td>
+              <td class="kecil"><%= p.ref %></td>
+              <td class="kecil"><%= p.keterangan %></td>
+              <td class="kanan"><%= h.rupiah(p.nominal) %></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<% if (user.role === 'admin' && reseller) { %>
+  <section class="kartu antar-blok">
+    <div class="kepala-kartu"><h2>Koreksi Saldo (admin)</h2></div>
+    <div class="isi-kartu">
+      <form class="form" method="post" action="<%= base %>/saldo/koreksi">
+        <input type="hidden" name="reseller_id" value="<%= reseller.id %>">
+        <div class="form-tiga">
+          <div class="form-baris">
+            <label for="arah">Arah koreksi</label>
+            <select id="arah" name="arah">
+              <option value="tambah">Tambah saldo</option>
+              <option value="kurang">Kurangi saldo</option>
+            </select>
+          </div>
+          <div class="form-baris"><label for="nominal">Nominal</label><input type="text" id="nominal" name="nominal" required></div>
+          <div class="form-baris"><label for="keterangan">Alasan</label><input type="text" id="keterangan" name="keterangan" placeholder="mis. setoran tunai"></div>
+        </div>
+        <div class="form-aksi"><button class="btn btn-utama" type="submit">Simpan Koreksi</button></div>
+      </form>
+    </div>
+  </section>
+<% } %>
+<%- include('../partials/kaki') %>

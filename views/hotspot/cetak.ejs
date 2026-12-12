@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cetak Voucher · <%= set.nama_app %></title>
+<link rel="stylesheet" href="<%= base %>/css/style.css?v=<%= aset %>">
+<style>:root{--warna:<%= set.warna_utama %>}</style>
+</head>
+<body style="background:#f4f6fb">
+<div class="bar-cetak" style="padding:12px 18px;background:#fff;border-bottom:1px solid #e6eaf2">
+  <button class="btn btn-utama" type="button" onclick="window.print()">🖨 Cetak</button>
+  <a class="btn" href="<%= base %>/voucher">Kembali</a>
+  <span class="huruf-kecil"><%= rows.length %> voucher siap dicetak</span>
+</div>
+<div class="lembar-cetak" style="max-width:900px;margin:18px auto;box-shadow:0 8px 24px rgba(20,25,50,.06)">
+  <div class="kop">
+    <div>
+      <h1><%= set.nama_app %></h1>
+      <div class="huruf-kecil"><%= set.nama_perusahaan || '' %> <%= set.no_whatsapp_admin ? '· WA ' + set.no_whatsapp_admin : '' %></div>
+      <div class="huruf-kecil">Kartu voucher hotspot internet</div>
+    </div>
+    <div class="huruf-kecil" style="text-align:right">
+      Dicetak: <%= h.tanggalHariIni() %>
+    </div>
+  </div>
+
+  <% if (!rows.length) { %>
+    <p class="huruf-kecil">Tidak ada voucher pada saringan ini.</p>
+  <% } %>
+  <div class="grid-voucher">
+    <% rows.forEach(function (v, i) { %>
+      <div class="kupon-voucher">
+        <small><%= set.nama_app %></small>
+        <div class="kode"><%= v.kode %></div>
+        <small>Profil: <%= v.nama_profil || '-' %> <%= v.kecepatan ? '(' + v.kecepatan + ')' : '' %></small>
+        <small>Harga: <%= h.rupiah(v.harga) %></small>
+        <small>Masa aktif: <%= h.masaAktifLabel(v.masa_aktif_jam) %></small>
+        <small>Login: username &amp; password = kode di atas</small>
+      </div>
+    <% }); %>
+  </div>
+  <p class="huruf-kecil" style="margin-top:14px">Simpan kartu ini. Kode tidak membedakan huruf besar/kecil saat login.</p>
+</div>
+</body>
+</html>

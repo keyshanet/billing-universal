@@ -1,0 +1,143 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div><h1>NAS / Router</h1><p>Daftar perangkat yang melayani pelanggan (MikroTik/OLT/perangkat lain).</p></div>
+</div>
+
+<section class="kartu">
+  <div class="kepala-kartu"><h2>Daftar Perangkat</h2><span class="huruf-kecil"><%= rows.length %> perangkat</span></div>
+  <div class="bungkus-tabel">
+    <table class="tabel">
+      <thead><tr><th>Nama</th><th>Host : Port API</th><th>Tipe</th><th>User API</th><th class="tengah">Akun</th><th class="tengah">Status</th><th class="kanan">Aksi</th></tr></thead>
+      <tbody>
+        <% if (!rows.length) { %><tr><td colspan="7" class="kosong">Belum ada NAS terdaftar.</td></tr><% } %>
+        <% rows.forEach(function (n) { %>
+          <tr>
+            <td><b><%= n.nama %></b><div class="kecil"><%= n.keterangan || '' %></div></td>
+            <td><%= n.host || '-' %>:<%= n.port || 8728 %><% if (String(set.mikrotik_nas_id) === String(n.id)) { %> <span class="badge badge-biru">untuk sinkron</span><% } %></td>
+            <td><%= n.tipe %></td>
+            <td><%= n.username || '-' %><div class="kecil">password: <%= n.password ? '••••' : '(kosong)' %></div></td>
+            <td class="tengah"><%= n.jumlah_akun %></td>
+            <td class="tengah"><span class="badge <%= n.aktif ? 'badge-hijau' : 'badge-abu' %>"><%= n.aktif ? 'aktif' : 'nonaktif' %></span></td>
+            <td class="aksi-baris">
+              <form method="post" action="<%= base %>/nas/<%= n.id %>/uji" style="display:inline">
+                <input type="hidden" name="port" value="<%= set.mikrotik_port || 8728 %>">
+                <button class="btn btn-kecil" type="submit">Uji port</button>
+              </form>
+              <a class="btn btn-kecil" href="<%= base %>/nas?edit=<%= n.id %>#form-nas">✏️</a>
+              <form method="post" action="<%= base %>/nas/<%= n.id %>/hapus" style="display:inline"
+                    data-konfirmasi="Hapus NAS <%= n.nama %>? <%= n.jumlah_akun %> akun PPPoE akan kehilangan tautan perangkat (akunnya tidak terhapus).">
+                <button class="btn btn-kecil btn-bahaya" type="submit">🗑</button>
+              </form>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="grid grid-2 antar-blok">
+  <section class="kartu" style="grid-column:1/-1">
+    <div class="kepala-kartu">
+      <h2>Sinkron API MikroTik</h2>
+      <span class="badge <%= router.keadaan === 'aktif' ? 'badge-hijau' : (router.keadaan === 'bermasalah' ? 'badge-merah' : 'badge-abu') %>"><%= router.keadaan %></span>
+    </div>
+    <div class="isi-kartu">
+      <div class="chip-baris" style="margin-bottom:0">
+        <span class="chip">Cara koneksi <b>API MikroTik</b></span>
+        <span class="chip">Sumber kredensial <b><%= router.sumber %></b></span>
+        <span class="chip">Alamat API <b><%= router.host ? router.host + ':' + router.port : 'belum diisi' %></b></span>
+        <span class="chip">Tulis secret &amp; profil <b><%= router.aktif ? 'AKTIF' : 'mati' %></b></span>
+        <span class="chip">Tarik sesi otomatis <b><%= router.tarikSesi ? router.jeda + ' menit' : 'mati' %></b></span>
+        <span class="chip">Sesi dari router <b><%= router.sesiRouter %></b></span>
+      </div>
+      <form class="form-aksi antar-blok" method="post" action="<%= base %>/pppoe/uji-router">
+        <button class="btn btn-utama" type="submit">🔌 Uji koneksi &amp; login API</button>
+        <a class="btn" href="<%= base %>/pengaturan?bagian=integrasi">Atur sinkron &amp; jeda</a>
+        <a class="btn" href="<%= base %>/pppoe/bandingkan">🔍 Bandingkan akun dengan router</a>
+      </form>
+      <% if (router.gagal) { %><div class="pesan pesan-galat" style="margin-bottom:0"><span>⚠️</span><%= router.gagal %></div><% } %>
+      <% if (router.hasil) { %><p class="huruf-kecil" style="margin:10px 0 0">Hasil terakhir: <%= router.hasil %></p><% } %>
+    </div>
+  </section>
+
+  <section class="kartu" id="form-nas">
+    <div class="kepala-kartu"><h2><%= edit ? 'Ubah ' + edit.nama : 'Tambah NAS / Router' %></h2></div>
+    <div class="isi-kartu">
+      <form class="form" method="post" action="<%= base %>/nas/simpan">
+        <input type="hidden" name="id" value="<%= edit ? edit.id : '' %>">
+        <div class="form-dua">
+          <div class="form-baris">
+            <label for="nama">Nama perangkat</label>
+            <input type="text" id="nama" name="nama" value="<%= edit ? edit.nama : '' %>" placeholder="Router Pusat" required>
+          </div>
+          <div class="form-baris">
+            <label for="host">Host / IP</label>
+            <input type="text" id="host" name="host" value="<%= edit ? (edit.host || '') : '' %>" placeholder="192.168.88.1">
+          </div>
+        </div>
+        <div class="form-tiga">
+          <div class="form-baris">
+            <label for="port">Port API</label>
+            <input type="number" id="port" name="port" min="1" max="65535" value="<%= edit ? (edit.port || 8728) : 8728 %>">
+            <small>Bawaan RouterOS 8728.</small>
+          </div>
+        </div>
+        <div class="form-tiga">
+          <div class="form-baris">
+            <label for="username">User API</label>
+            <input type="text" id="username" name="username" value="<%= edit ? (edit.username || '') : '' %>">
+          </div>
+          <div class="form-baris">
+            <label for="password">Password API</label>
+            <input type="text" id="password" name="password" value="<%= edit ? (edit.password || '') : '' %>">
+          </div>
+          <div class="form-baris">
+            <label for="tipe">Tipe</label>
+            <select id="tipe" name="tipe">
+              <% ['mikrotik', 'olt', 'lain'].forEach(function (t) { %>
+                <option value="<%= t %>" <%= edit && edit.tipe === t ? 'selected' : '' %>><%= t %></option>
+              <% }); %>
+            </select>
+          </div>
+        </div>
+        <div class="form-baris">
+          <label for="keterangan">Keterangan</label>
+          <input type="text" id="keterangan" name="keterangan" value="<%= edit ? (edit.keterangan || '') : '' %>">
+        </div>
+        <label style="display:flex;gap:9px;align-items:center;font-weight:600">
+          <input type="checkbox" name="aktif" value="1" style="width:auto" <%= !edit || edit.aktif ? 'checked' : '' %>> Perangkat aktif
+        </label>
+        <div class="form-aksi">
+          <button class="btn btn-utama" type="submit">💾 Simpan NAS</button>
+          <% if (edit) { %><a class="btn" href="<%= base %>/nas">Batal</a><% } %>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Lapor Sesi dari Router (API)</h2></div>
+    <div class="isi-kartu">
+      <p class="huruf-kecil">Aplikasi menerima laporan sesi aktif dari skrip router, supaya daftar online/offline otomatis terisi.</p>
+      <dl class="rincian">
+        <div class="rincian-baris"><dt>Alamat</dt><dd>POST <%= base %>/api/sesi/lapor</dd></div>
+        <div class="rincian-baris"><dt>Header</dt><dd>X-Api-Token: &lt;token&gt;</dd></div>
+      </dl>
+      <div class="petunjuk antar-blok">
+        <b>Token API:</b> <code><%= set.api_token ? set.api_token : '(belum dibuat)' %></code>
+        <form method="post" action="<%= base %>/pengaturan/token-baru" style="display:inline">
+          <button class="btn btn-kecil" type="submit" data-konfirmasi="Buat token API baru? Skrip router lama harus diperbarui.">Buat token baru</button>
+        </form>
+      </div>
+      <div class="petunjuk antar-blok">
+        <b>Contoh body JSON:</b>
+        <pre style="white-space:pre-wrap;margin:6px 0 0">
+{ "nas": "Router Pusat",
+  "sesi": [ { "username": "budi01", "ip": "10.10.0.2", "rx": 12345, "tx": 6789, "uptime": 3600 } ] }</pre>
+        Sesi aktif yang tidak ada di daftar akan otomatis ditutup (dianggap sudah putus).
+      </div>
+    </div>
+  </section>
+</div>
+<%- include('../partials/kaki') %>

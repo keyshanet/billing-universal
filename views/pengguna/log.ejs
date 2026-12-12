@@ -1,0 +1,44 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div><h1>Log Aktivitas</h1><p>Catatan semua tindakan penting di aplikasi (login, perubahan data, pembayaran).</p></div>
+  <div class="aksi-kepala">
+    <form method="post" action="<%= base %>/log/bersihkan" data-konfirmasi="Bersihkan log lama? 1000 catatan terbaru tetap disimpan.">
+      <input type="hidden" name="simpan" value="1000">
+      <button class="btn" type="submit">🧹 Bersihkan Log Lama</button>
+    </form>
+  </div>
+</div>
+
+<div class="chip-baris">
+  <% daftarAksi.slice(0, 12).forEach(function (a) { %>
+    <a class="chip <%= aksi === a.aksi ? 'aktif' : '' %>" href="<%= base %>/log?aksi=<%= encodeURIComponent(a.aksi) %>"><%= a.aksi %> <b><%= a.n %></b></a>
+  <% }); %>
+</div>
+
+<section class="kartu">
+  <form class="isi-kartu saring" method="get" action="<%= base %>/log" style="border-bottom:1px solid var(--garis)">
+    <div class="form-baris" style="flex:1;min-width:170px"><label>Cari</label><input type="search" name="q" value="<%= q %>" placeholder="nama / keterangan"></div>
+    <div class="form-baris"><label>Aksi</label><input type="text" name="aksi" value="<%= aksi %>" placeholder="mis. PEMBAYARAN"></div>
+    <div class="form-baris"><label>Tanggal</label><input type="date" name="tanggal" value="<%= tanggal %>"></div>
+    <button class="btn btn-utama" type="submit">Saring</button>
+    <a class="btn" href="<%= base %>/log">Reset</a>
+  </form>
+  <div class="bungkus-tabel">
+    <table class="tabel">
+      <thead><tr><th>Waktu</th><th>Pengguna</th><th>Aksi</th><th>Keterangan</th><th>IP</th></tr></thead>
+      <tbody>
+        <% if (!rows.length) { %><tr><td colspan="5" class="kosong">Tidak ada catatan pada saringan ini.</td></tr><% } %>
+        <% rows.forEach(function (l) { %>
+          <tr>
+            <td><%= l.dibuat %></td>
+            <td><%= l.nama || 'Sistem' %></td>
+            <td><span class="badge badge-abu"><%= l.aksi %></span></td>
+            <td><%= l.keterangan || '-' %></td>
+            <td class="kecil"><%= l.ip || '-' %></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<%- include('../partials/kaki') %>

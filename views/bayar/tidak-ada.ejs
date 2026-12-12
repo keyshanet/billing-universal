@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tagihan tidak ditemukan · <%= set.nama_app %></title>
+<link rel="icon" href="<%= ikon.besar %>">
+<link rel="stylesheet" href="<%= base %>/css/style.css?v=<%= aset %>">
+<style>:root{--warna:<%= warna %>}</style>
+<%- include('../partials/hp-css') %>
+</head>
+<body class="publik">
+<div class="kotak-publik" style="max-width:480px">
+  <div class="merek-publik">
+    <span class="merek-logo"><img src="<%= ikon.besar %>" alt="Logo"></span>
+    <span class="merek-teks"><strong><%= set.nama_app %></strong><small><%= set.slogan_app %></small></span>
+  </div>
+  <div style="text-align:center"><div style="font-size:2.4rem">🔎</div>
+    <h1>Tagihan tidak ditemukan</h1>
+    <p class="huruf-kecil">Tautan pembayaran tidak sah atau tagihannya sudah dihapus.
+      Silakan cari ulang tagihan Anda.</p>
+  </div>
+  <div class="form-aksi" style="justify-content:center">
+    <a class="btn btn-utama" href="<%= base %>/bayar">Cari tagihan</a>
+  </div>
+</div>
+</body>
+</html>

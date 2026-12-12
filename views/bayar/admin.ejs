@@ -1,0 +1,62 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div>
+    <h1>Pembayaran Online</h1>
+    <p>Transaksi pembayaran tagihan dari pelanggan (transfer/manual maupun gateway).</p>
+  </div>
+  <div class="aksi-kepala">
+    <a class="btn" href="<%= base %>/pengaturan?bagian=bayar">⚙️ Pengaturan</a>
+  </div>
+</div>
+
+<% if (!aktif) { %>
+  <div class="pesan pesan-galat"><span>⚠️</span>
+    Pembayaran online belum aktif/siap. Buka <a href="<%= base %>/pengaturan?bagian=bayar">Pengaturan → Pembayaran Online</a>
+    untuk mengaktifkan dan mengisi kredensial.
+  </div>
+<% } %>
+
+<div class="chip-baris">
+  <a class="chip <%= status === 'menunggu' ? 'aktif' : '' %>" href="<%= base %>/pembayaran-online?status=menunggu">Menunggu <b><%= ringkas.menunggu %></b></a>
+  <a class="chip <%= status === 'lunas' ? 'aktif' : '' %>" href="<%= base %>/pembayaran-online?status=lunas">Lunas <b><%= ringkas.lunas %></b></a>
+  <a class="chip <%= status === 'batal' ? 'aktif' : '' %>" href="<%= base %>/pembayaran-online?status=batal">Batal <b><%= ringkas.batal %></b></a>
+  <span class="chip">Penyedia <b><%= konfig.penyedia %></b></span>
+</div>
+
+<section class="kartu">
+  <div class="kepala-kartu"><h2>Transaksi <%= status %></h2><span class="huruf-kecil"><%= rows.length %> baris</span></div>
+  <div class="bungkus-tabel">
+    <table class="tabel">
+      <thead><tr><th>Kode</th><th>Pelanggan</th><th>Tagihan</th><th class="kanan">Nominal</th><th>Metode</th><th>Bukti</th><th class="kanan">Aksi</th></tr></thead>
+      <tbody>
+        <% if (!rows.length) { %><tr><td colspan="7" class="kosong">Tidak ada transaksi berstatus ini.</td></tr><% } %>
+        <% rows.forEach(function (b) { %>
+          <tr>
+            <td class="kecil"><%= b.kode %><div class="kecil"><%= String(b.dibuat || '').slice(0, 16) %></div></td>
+            <td><b><%= b.nama_pelanggan || '-' %></b><div class="kecil"><%= b.kode_pelanggan || '' %></div></td>
+            <td class="kecil"><%= b.nomor || '-' %><div class="kecil"><%= b.bulan ? h.bulanLabel(b.bulan) : '' %></div></td>
+            <td class="kanan"><b><%= h.rupiah(b.nominal) %></b></td>
+            <td><%= b.penyedia || '-' %><% if (b.ref) { %><div class="kecil"><%= b.ref %></div><% } %></td>
+            <td class="kecil">
+              <% if (b.bukti_url) { %><a href="<%= b.bukti_url %>" target="_blank" rel="noopener">Lihat bukti</a><% } else { %>—<% } %>
+              <% if (b.keterangan) { %><div class="kecil"><%= b.keterangan %></div><% } %>
+            </td>
+            <td class="aksi-baris">
+              <% if (b.status === 'menunggu') { %>
+                <form method="post" action="<%= base %>/pembayaran-online/<%= b.id %>/lunas" style="display:inline"
+                      data-konfirmasi="Tandai pembayaran <%= b.kode %> LUNAS? Tagihan akan dicatat lunas dan kas masuk.">
+                  <button class="btn btn-kecil btn-utama" type="submit">✅ Lunas</button>
+                </form>
+                <form method="post" action="<%= base %>/pembayaran-online/<%= b.id %>/batal" style="display:inline"
+                      data-konfirmasi="Batalkan transaksi <%= b.kode %>?">
+                  <button class="btn btn-kecil btn-bahaya" type="submit">✕</button>
+                </form>
+              <% } else { %>—<% } %>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<%- include('../partials/kaki') %>

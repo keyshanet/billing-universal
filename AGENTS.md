@@ -1,0 +1,545 @@
+# AGENTS.md — Billing Universal
+
+## Ringkasan
+Aplikasi billing ISP/internet **white-label** yang dibuat untuk DIJUAL ke pembeli (satu instalasi per
+pembeli, data terpisah). Nama/logo/warna/harga/template pesan/kredensial integrasi diubah pemilik
+lewat halaman **Pengaturan**.
+
+- Folder: `billing-universal/`, entry `server.js`, port bawaan **3005** (`PORT`).
+- Stack: Node 20/22 + Express 4 + EJS + SQLite (`better-sqlite3@12.9.0`) + multer. Tanpa build step.
+- Publish platform: type **node**, `preserve_path_prefix: false` (hand-rolled). Semua link/aset di view
+  memakai `<%= base %>` dari header `X-Public-Base-Path` (`req.BASE`, `res.locals.base`).
+  `test/subpath.js` menjaga perilaku ini (14 cek).
+- Pemasangan pertama lewat `/setup` (membuat admin pertama); halaman itu menutup sendiri bila sudah
+  ada pengguna. Tidak ada akun bawaan.
+- URL publik: https://amir88.vibecoder.co.id/billing-universal
+
+## Aturan wajib
+- Jangan menulis path absolut `/...` di view; selalu `<%= base %>/...`.
+- **Setiap query yang memakai `BELUM_SQL`/`TOTAL_SQL`/`SISA_SQL` WAJIB memberi alias `t` pada tabel
+  tagihan** (`FROM tagihan t`). Ever kejadian: `SELECT * FROM tagihan WHERE ... ${BELUM_SQL}` pernah
+  gagal dengan `no such column: t.status` sehingga SEMUA pembayaran lewat /pembayaran/catat diam-diam
+  gagal (uji lama lolos palsu karena hanya memeriksa status 302). `test/smoke.js` sekarang memeriksa
+  langsung isi database (baris pembayaran, status tagihan, jumlah baris kas, alokasi).
+- Uang & status tagihan HANYA diubah lewat `src/lib/tagihan.js` (jangan update `dibayar`/`status`
+  langsung dari route). Fragmen SQL `BELUM_SQL`/`TOTAL_SQL`/`SISA_SQL` (alias tabel `t`) dipakai
+  bersama supaya angka tunggakan konsisten.
+- Angka dashboard/laporan HANYA dari `src/lib/statistik.js` (view tidak menghitung sendiri), kecuali
+  chips halaman Tagihan yang dihitung dari SELURUH hasil filter (`ringkasTagihan` di route tagihan).
+- Kelebihan bayar → `pelanggan.saldo`. `T.pakaiSaldo(pelangganId, user)` (tombol "Pakai Saldo
+  Pelanggan" di halaman kasir) memakai saldo untuk tagihan terlama TANPA menambah baris kas/pembayaran
+  baru (uangnya sudah tercatat saat pembayaran pertama) — ada uji khususnya di smoke bagian 3b.
+- Satu transaksi uang = satu baris `kas` (sumber: `tagihan` | `voucher` | `topup` | `manual`).
+  Baris kas non-manual tidak boleh dihapus dari halaman Kas — batalkan dari menu asalnya.
+- Semua penulisan penting dicatat lewat `src/lib/audit.js` (`catat` / `sistem`).
+- Bootstrap DB: schema.sql dijalankan `db.init()` saat modul `db` dimuat (penting: `audit.js`
+  menyiapkan statement di tingkat atas, jadi skema harus sudah ada sebelum modul lain di-require).
+  Tambah kolom baru → `db.tambahKolom(tabel, kolom, definisi)`.
+- Password: scrypt (`src/lib/password.js`). Login boleh email ATAU nomor WhatsApp
+  (`cariAkun()` di `src/routes/auth.js`, pencocokan nomor lewat `h.nomorSama`/`h.varianWa`).
+  Pencarian nomor WA WAJIB `trim(no_wa) <> ''` (jangan pakai tanda kutip ganda di SQL — itu identifier).
+- Unggahan berkas lewat `src/lib/media.js`: ada token platform → media proxy; tanpa token
+  (atau `MEDIA_LOKAL=1`) → `public/unggahan/` lokal. Pemanggil mengirim `{ base: req.BASE }`.
+- Portal pelanggan: `users` (role `pelanggan`) ditautkan ke `pelanggan` lewat email/nomor WA yang sama.
+
+## MIGRASI DATABASE — aturan yang wajib dipatuhi (kejadian nyata 30 Sep 2026)
+Aplikasi versi baru pernah **gagal menyala sama sekali (502) di server pengguna** dengan
+`SqliteError: no such column: sumber` dari `db.exec(schema.sql)`. Sebabnya: `schema.sql` membuat
+`CREATE INDEX idx_sesi_sumber_status ON sesi(sumber, status)`, sedangkan instalasi LAMA sudah punya
+tabel `sesi` tanpa kolom `sumber` — `CREATE TABLE IF NOT EXISTS` tidak mengubah tabel lama, dan
+definisi index dijalankan SEBELUM `migrasi()` menambahkan kolomnya.
+
+Aturan (jangan dilanggar):
+1. **Kolom baru**: tulis di `CREATE TABLE` (untuk instalasi baru) **DAN** tambahkan lewat
+   `tambahKolom()` di `migrasi()` (untuk instalasi lama).
+2. **Index/trigger/view yang memakai kolom baru WAJIB dibuat di `migrasi()` SETELAH `tambahKolom`**,
+   tidak di `schema.sql`. Di `schema.sql` hanya index untuk kolom yang sudah ada sejak versi 1.
+3. `migrasi()` harus idempoten (aman dijalankan tiap boot) dan **tidak boleh** menghapus/menimpa data.
+4. Uji: **`npm run test:migrasi`** (`test/migrasi.js`) — membangun database dari
+   `test/skema-v1.sql` (SKEMA VERSI 1 YANG DIBEKUKAN; jangan diubah, jangan dipakai aplikasi),
+   mengisi data contoh, menjalankan `db.init()` seperti saat boot, lalu memeriksa kolom/index
+   terbentuk, **data lama utuh**, modul (settings/router-sync/tagihan) tetap jalan, dan `init()`
+   berulang tidak menduplikasi apa pun. Tambahkan kolom baru → uji ini otomatis ikut menguji
+   jalur upgrade dari v1.
+- Karena kegagalan seperti itu terjadi SEBELUM server mendengarkan port, tidak ada apa pun di console
+  platform yang bisa dibaca: `server.js` menulis jejak boot + kesalahan ke **`data/aplikasi.log`**
+  (`catatLog()`, dipanggil SEBELUM require modul aplikasi lain, plus `uncaughtException`/
+  `unhandledRejection`). Kalau aplikasi published 502/404 tanpa penjelasan: periksa berkas itu
+  lebih dulu. Jangan hapus mekanisme ini.
+- Pelajaran proses: setelah mengubah skema, JANGAN hanya menguji dari database baru (/tmp kosong
+  selalu lolos). Uji juga di atas SALINAN database lama/pengguna (`cp data/billing.db{,-wal,-shm}`)
+  karena di platform folder aplikasi = folder produksi.
+
+## Gotcha yang sudah kena (jangan diulang)
+- **Bootstrap DB sebelum modul lain**: `audit.js` `db.prepare(...)` di tingkat atas pernah gagal
+  (`no such table: log_aktivitas`) karena `db.init()` baru dipanggil di `server.js`. Sekarang
+  `db.js` memanggil `init()` saat dimuat.
+- **Overflow di HP**: `repeat(auto-fit, minmax(210px,1fr))` pada `.form-dua`/`.form-tiga` + lebar
+  bawaan elemen `<input>` membuat kolom grid melebar (pernah 461px di layar 390px). Perbaikannya:
+  `min-width: 0` untuk anak grid & elemen form (`input,select,textarea,button{min-width:0}`),
+  plus `.grid-2/.grid-3/.grid-4/.stat { grid-template-columns: 1fr }` di `@media (max-width:640px)`.
+- **Tabel lebar**: bungkus dengan `.bungkus-tabel` (`overflow-x:auto`); jangan biarkan tabel melebarkan
+  halaman, dan jangan memberi `display:block/flex` pada `<td>` (kolom jadi tidak sejajar judulnya).
+- **Rincian label-nilai** memakai `.rincian` + `.rincian-baris` dengan **flex** (BUKAN grid) —
+  `display:grid` diabaikan browser/WebView lama sehingga label-nilai turun baris.
+- **API laporan sesi**: urutan parameter SQL saat menutup sesi pernah tertukar (param dimasukkan
+  sebelum klausa `nas_id`) — susun `where`/`param` berpasangan. Sesi ditutup bila username tidak ada
+  di laporan (`req.body.sesi` array = laporan penuh; opsional dibatasi ke satu NAS).
+- **Playwright**: dibatasi 1 tab per browser instance. Di `test/visual.js` jangan buka halaman baru —
+  pakai `context().clearCookies()` + navigasi ulang ke `/login`. Menutup sidebar di HP: klik pada
+  koordinat (mis. `mouse.click(360,500)`), bukan `click('.lapis-menu')` (tertutup sidebar).
+- **Menutup sesi/NAS tidak memutus pelanggan** di router — pesan sukses harus menyebut hal ini.
+
+## Tampilan (jangan diubah tanpa permintaan)
+Dashboard dibuat menyerupai contoh layar yang dikirim user: sidebar terang, topbar (jam server +
+pencarian invoice), 4 kartu tint (Pendapatan Hari Ini / Voucher / Billing / Reseller), panel
+Billing Bulanan – PPPoE – Hotspot – Integrasi, lalu Kesehatan NAS – Log Audit – Transaksi Terbaru,
+dan Monitor Trafik (canvas, digambar `public/js/app.js` dari `data-nilai`).
+`test/visual.js` mengunci: 4 kartu dengan warna tint berbeda, urutan panel, jarak antar kartu ≥16px,
+sidebar putih, tidak ada geser samping di 320/390/768px, sel tabel sejajar judul, rincian sebaris.
+
+## Integrasi MikroTik API (permintaan user 30 Sep 2026)
+Permintaan user: (1) akun PPPoE yang dibuat/diubah di aplikasi otomatis jadi PPP secret di router
+(username, password, profil, komentar), (2) Paket Internet sekaligus jadi profil PPP + rate limit,
+(3) status online/offline ditarik LANGSUNG dari router lewat API (tanpa skrip/token).
+
+- `src/lib/mikrotik.js` = klien protokol API RouterOS (biner, 8728). Baca **dan tulis**:
+  `print/add/set/remove` generic (`klien.add(jalur, properti)`, `klien.set(jalur, id, properti)`,
+  `klien.hapus(jalur, id)`), plus `daftarSecret/daftarProfil/sesiPppAktif/kesehatan`,
+  `kredensial()`, `bukaKlien()`, `denganKlien()`, `rateLimit()`, `uptimeKeDetik()`.
+- `src/lib/router-sync.js` = SATU-SATUNYA tempat yang boleh menulis ke router:
+  `tulisProfil(paket)` · `tulisSecret(akun)` · `hapusSecret(akun)` · `tarikSesi()` ·
+  `tutupSesiRouterBasi()` · `sinkronSemua()` · `setelahSimpan(jenis, data)` · `setelahHapus(akun)` ·
+  `bandingkan()` · `status()`. Jangan menulis SQL `sesi` dari route untuk data router.
+- `src/lib/router-jadwal.js` = penjadwal penarikan sesi (`aturUlang()` dipanggil `server.js` saat start
+  DAN `routes/pengaturan.js` setiap kali bagian `router` disimpan → jeda langsung berlaku tanpa restart).
+  Timer `unref()`, dijaga `sedangJalan`.
+- **Arah sinkron SATU ARAH (aplikasi → router)** — keputusan user. Router adalah tempat CPE mengambil
+  kredensial; menarik password dari router bisa memutus pelanggan. Jangan menambahkan penarikan secret.
+- Hook: `routes/jaringan.js` (simpan akun → `setelahSimpan('secret')`, hapus akun → `setelahHapus`
+  hanya bila checkbox `hapus_di_router`) dan `routes/paket.js` (simpan paket → `setelahSimpan('paket')`).
+  **Kegagalan router TIDAK boleh menggagalkan penyimpanan** — selalu flash pesan "tersimpan, tetapi
+  router belum tersinkron: …" dan catat ke log.
+- Kolom baru: `nas.port` (8728) · `pppoe_akun.router_id/sinkron_at/sinkron_pesan` · `paket.router_id/sinkron_at`
+  · `sesi.sumber` (`router` | `lapor` | `manual`). Kunci pengaturan: `mikrotik_nas_id`,
+  `router_sinkron_aktif`, `router_sesi_otomatis`, `router_sesi_interval`, `router_sesi_basi_menit`,
+  `router_hasil`, `router_gagal`, `router_gagal_beruntun`, `router_terakhir_sukses`, `router_terakhir_coba`.
+- **Kredensial diambil dari tabel `nas`** (NAS terpilih → host yang cocok → NAS mikrotik aktif pertama),
+  baru jatuh ke isian Pengaturan `mikrotik_host/user/password`. Jangan menduplikasi sandi router.
+- **`sesi.sumber` mencegah dua jalur saling menutup**: penarikan router hanya membuka/menutup baris
+  ber-`sumber='router'`; API `/api/sesi/lapor` hanya menyentuh `sumber='lapor'`; input manual `manual`.
+- **Pengaman anti "pelanggan mendadak offline"**: kegagalan penarikan TIDAK menutup sesi. Sesi hanya
+  ditutup oleh penarikan yang BERHASIL, atau oleh `tutupSesiRouterBasi()` setelah ≥3 kegagalan
+  beruntun DAN lewat tenggang (bawaan 15 menit). Penarikan gagal juga hanya menutup bila tenggang
+  benar-benar terlampaui (dicek dengan SELECT dulu supaya tidak ada penulisan sia-sia).
+- Rate limit: `mk.rateLimit()` menerima `10 Mbps`/`10M`/`10M/5M`/`512 kbps`; teks ngawur → `null`
+  dan properti `rate-limit` TIDAK dikirim (jangan kirim nilai kosong — bisa mengunci pelanggan).
+- Gotcha protokol yang sudah kena (jangan diulang): (1) handler socket `data` TIDAK boleh dijaga flag
+  "koneksi settle"; (2) `keObjek()` harus mempertahankan titik (`.tag`); (3) `.proplist` yang ditolak
+  router diulang tanpa proplist; (4) router tiruan WAJIB mengirim `!trap` **lalu** `!done` pada galat —
+  tanpa `!done` klien menunggu sampai timeout (uji pernah macet 5 detik karena ini).
+- `audit.catat()` harus tahan dipanggil dengan req palsu (`{ user }`) — pernah melempar
+  `Cannot read properties of undefined (reading 'x-forwarded-for')` dari modul latar.
+- Halaman baru: `views/jaringan/pppoe-bandingkan.ejs` (`GET /pppoe/bandingkan`), panel "Sinkron API
+  MikroTik" di `/nas`, kolom **Router** di `/pppoe`, kolom **Profil Router** di `/paket`, kolom
+  **Sumber** + tombol "Tarik dari Router" di `/sesi`, kartu "Sinkron ke Router MikroTik" di
+  Pengaturan → Integrasi. Rute: `/pppoe/sinkron-router`, `/pppoe/uji-router`, `/sesi/tarik-router`,
+  `/sesi/tutup-basi`, `/pengaturan/router-uji|router-sinkron|router-tarik-sesi`.
+  `tulisProfil`/`tulisSecret` menerima `{ daftar }` (daftar profil/secret yang sudah dibaca) supaya
+  sinkron massal tidak membaca seluruh daftar berulang kali (O(n²) → O(n)).
+  **Judul kolom tabel dirender HURUF BESAR lewat CSS** → uji tampilan harus membandingkan
+  tanpa membedakan besar/kecil (pernah gagal palsu karena `innerText` mengembalikan 'ROUTER').
+- `mikrotik_nas_id` ikut di `BAGIAN.router` di `routes/pengaturan.js` (select NAS ada di form bagian
+  router) — pernah tidak tersimpan karena hanya terdaftar di bagian `integrasi`.
+- **Hook di jalur lain (jangan dilewatkan):** akun PPPoE juga dibuat/diubah dari
+  `routes/pelanggan.js` — form Tambah Member (`pppoe_buat`), import CSV (`pppoe_username`),
+  ubah member, dan tombol Isolir. Semua jalur itu memanggil
+  `RouterSync.sinkronAkunPelanggan(pelangganId)` (atau `sinkronSemua({paket:false})` sekali untuk
+  import). Tanpa hook ini, akun yang dibuat lewat form Member TIDAK pernah muncul di router —
+  ini benar-benar terjadi saat pertama kali fitur dibuat (8 pelanggan dibuat, 0 secret).
+- Status pelanggan → status akun PPPoE memakai TIGA nilai (aktif/isolir/nonaktif) di satu blok:
+  `nonaktif` menonaktifkan akun (→ `disabled=yes` di router), `isolir` TIDAK menonaktifkan
+  (isolir di aplikasi ini bukan memutus koneksi), `aktif` mengembalikan dari keduanya.
+  Tombol saklar Isolir: `status === 'aktif' ? 'isolir' : 'aktif'` (label view harus sama aturannya).
+- **BUG NYATA yang ditemukan uji router (sudah diperbaiki): `h.bacaCsv()` dulu mengembalikan baris
+  sebagai ARRAY, padahal rute import membacanya sebagai objek (`h.pilih(b,'nama')`)** → seluruh
+  import pelanggan CSV diam-diam menolak semua baris ("Nama kosong") sejak awal. Sekarang
+  `bacaCsv()` mengembalikan `baris` = array OBJEK berjudul kolom (plus `barisArray` bila urutan
+  kolom asli dibutuhkan). Jangan dikembalikan ke array.
+- Uji: **`npm run test:router`** (`test/router.js`, 73 cek) memakai router TIRUAN
+  `test/mock-routeros.js` yang melayani protokol API asli (termasuk menolak `.proplist` untuk
+  menguji jalur cadangan). Ditambah `test/smoke.js` bagian **8b** (lewat HTTP: NAS, pengaturan,
+  uji koneksi, akun→secret, paket→profil, tarik sesi, bandingkan, router mati) dan `test/visual.js`
+  bagian 3b (kartu & tombol di 3 halaman). Panduan pembeli: `docs/INTEGRASI-MIKROTIK.md`.
+
+## LISENSI APLIKASI (jual tahunan ke pembeli) — 30 Sep 2026
+Permintaan user: pembeli membayar **Rp 200.000/tahun**, pemilik membuatkan akun untuk tiap pembeli
+(datanya tidak boleh tercampur), bila masa berlaku habis pembeli bisa memperpanjang, **login
+diblokir** saat habis (hanya halaman "akun berakhir"), perpanjangan lewat **payment gateway →
+aktif otomatis**, dan model **dua-duanya** (terpusat + pasang-sendiri).
+
+Yang sudah jadi (Tahap 1 — fondasi kedua model):
+- `src/lib/lisensi.js` — dua sisi dalam satu modul:
+  * **pemilik** (server lisensi): `terbitkan` (kode `LIS-XXXX-XXXX-XXXX`), `perpanjang`, `setStatus`,
+    `lepasSidik`, `daftarTerbit`, `ringkasPemilik`, `periksaUntukAktivasi` (mengikat `sidik` instalasi),
+    `balasanApi` (+ `tanda` HMAC-SHA256 sebagai nota).
+  * **pembeli** (instalasi berlisensi): `status()` (dipakai penjaga), `aktifkan`, `hubungiServer`,
+    `sidikApp()` (sha256 hostname+path DB+sidik_instalasi → satu kode satu instalasi), `simpanHasil`.
+- `src/middleware/lisensi.js` → `penjagaLisensi` dipasang di `server.js` SETELAH static & SEBELUM rute.
+  Saat `perluKunci`: semua permintaan dijawab **HTTP 402** + view `lisensi/berakhir` (mandiri).
+  **`/login` SENGAJA tidak masuk daftar bebas** (permintaan user: "login diblokir") — yang bebas hanya
+  yang perlu untuk memperpanjang (statis, `/lisensi`, `/lisensi-bayar`, `/api/lisensi`, `/api/sesi`,
+  `/callback`, `/logout`, `/setup`).
+- **Aturan masa tenggang (pernah salah, jangan diulang):** tenggang HANYA berlaku bila server lisensi
+  BELUM berhasil dihubungi **hari ini** (`lisensi_cek_terakhir` ≠ hari ini). Kalau server menjawab
+  "sudah habis", aplikasi harus **langsung terkunci** — sebelumnya tenggang menunda penguncian
+  sehingga lisensi kedaluwarsa masih bisa dipakai (ketahuan oleh `test/lisensi.js` bagian 6).
+- `src/lib/gateway.js` — transaksi + verifikasi callback Tripay/Duitku + mode `uji`
+  (tanpa gateway sungguhan, ada tombol "Tandai lunas" untuk catatan manual). Rumus tanda tangan:
+  Tripay buat transaksi `HMAC_SHA256(privateKey, merchantCode+merchantRef+amount)`, callback =
+  HMAC badan **mentah** (header `X-Callback-Signature`); Duitku inquiry
+  `HMAC_SHA256(merchantCode+merchantOrderId+paymentAmount)`, callback
+  `MD5(merchantCode+amount+merchantOrderId+apiKey)`.
+- **GOTCHA: badan mentah untuk callback WAJIB diambil lewat opsi `verify` parser**
+  (`express.urlencoded/json({ verify: simpanMentah })`), bukan middleware `req.on('data')` terpisah —
+  parser sudah menghabiskan stream sehingga middleware itu tidak pernah menerima data dan
+  **permintaan callback menggantung selamanya** (test/lisensi.js sempat macet 5 menit karena ini).
+- Rute (`src/routes/lisensi.js`): `/lisensi` (status+aktivasi+pengaturan mode), `/lisensi-berakhir`,
+  `/lisensi-bayar` (+`/buat`, `/lunas`, `/selesai`), `/pemilik` (+`terbit`, `:id/perpanjang|status|lepas`),
+  API `/api/lisensi/daftar|cek`, callback `/callback/tripay|duitku` (idempoten lewat `selesaikan()`).
+  Rute `/lisensi` LAMA di `routes/pengguna.js` sudah DIHAPUS (digantikan) — jangan dihidupkan lagi.
+- Peran baru **`pemilik`**: hanya melihat Panel Pemilik (menu khusus, `src/lib/menu.js` keluar lebih awal)
+  dan tidak melihat data ISP. `requireRole` memperlakukan `admin` ↔ `pemilik` setara untuk halaman lisensi.
+- Kunci pengaturan: `lisensi_mode` (**mati** bawaan → tidak mengunci apa pun), `lisensi_kode`,
+  `lisensi_url`, `lisensi_berlaku_sampai`, `lisensi_cek_terakhir`, `lisensi_nama_pembeli`, `lisensi_pesan`,
+  `lisensi_secret`, `sidik_instalasi`, `lisensi_harga`, `lisensi_masa_bulan`, `lisensi_tenggang_hari`.
+- Tabel: `lisensi_terbit` (1 baris per pembeli, `sidik` mengikat instalasi) & `lisensi_bayar`
+  (tagihan perpanjangan). Keduanya TABEL BARU → aman ditulis di `schema.sql` (tidak melanggar aturan
+  migrasi: index-nya memakai kolom tabel yang baru dibuat, bukan kolom baru di tabel lama).
+- Uji: **`npm run test:lisensi`** (`test/lisensi.js`, 45 cek) menjalankan **DUA aplikasi sekaligus**
+  (server lisensi + instalasi pembeli, DB berbeda di /tmp) plus **gateway tiruan**:
+  terbit → aktivasi API → terikat sidik → halaman terkunci saat habis (termasuk `/login`) → tagihan
+  gateway (tanda tangan dihitung ulang di luar aplikasi) → callback (tanda tangan salah ditolak,
+  callback berulang idempoten) → pembeli terbuka lagi → nonaktif/lepas sidik → masa tenggang saat
+  server mati → mode `mati`/`pemilik` tidak terkunci.
+- **GOTCHA yang ketahuan dari aplikasi LIVE (bukan dari uji):** `/lisensi` dan `/lisensi-bayar`
+  dijawab 500 untuk pengunjung **tanpa login** karena `views/partials/kepala.ejs` (layout) memakai
+  `user.nama`/`user.role` tanpa penjagaan. Padahal justru halaman itulah yang dibutuhkan saat login
+  diblokir. Kepala layout sekarang tahan pengunjung anonim (menampilkan tombol "Masuk", menyembunyikan
+  kolom cari) dan semua `user.*` di halaman lisensi dijaga `user &&`. **Aturan umum: halaman yang
+  masuk daftar BEBAS penjaga lisensi WAJIB bisa dirender tanpa sesi login.** `test/lisensi.js`
+  bagian 4b mengujinya dengan klien tanpa cookie (selalu tambahkan uji seperti ini bila menambah
+  halaman publik baru).
+- Panduan penjual: `docs/JUAL-LISENSI.md`. **Catatan jujur yang harus tetap disampaikan:** lisensi
+  berjalan di server pembeli sehingga bisa dilewati pembeli teknis (keadilan pemakaian, bukan DRM);
+  model terpusat lebih kuat karena pembeli tidak memegang salinan aplikasinya.
+
+## MODE UJI COBA + PEMBARUAN DARI GIT (10 Des 2026)
+Permintaan user: pembeli memasang lewat **`git clone` dari repo publik**, aplikasi harus
+**meminta kode lisensi** yang diterbitkan di aplikasi ini, dan pembaruan cukup **satu tombol
+di aplikasi** (tarik dari GitHub). Semua sudah jadi — rincian di bawah.
+
+### Mode uji coba (`lisensi_mode = 'uji'`, BAWAAN untuk instalasi baru)
+- `DEFAULT.lisensi_mode` di `src/lib/settings.js` = **`uji`** (dulu `mati`). Ini **aman** untuk
+  instalasi lama: nilai `pengaturan` tersimpan per database, jadi instalasi yang sudah ada
+  (penjual/pembeli lama) tetap memakai nilaianya sendiri (`mati`/`pemilik`/`pembeli`).
+  **Jangan** mengembalikan bawaan ke `mati` — dengan begitu clone baru bebas tanpa lisensi.
+- `lisensi_uji_hari` (bawaan 14, bisa diubah di `/lisensi`) & `lisensi_uji_mulai`.
+  Mulai dicatat **sekali** oleh `Lisensi.pastikanUjiCoba()` saat boot (`server.js`, setelah `set.seed()`).
+- `status()`: mode `uji` tanpa kode → `uji_coba` (perluKunci **false**, sisa hari) lalu
+  `uji_berakhir` (perluKunci **true**). Kunci = HTTP 402 halaman `lisensi/berakhir`,
+  `/login` ikut terkunci, yang bebas hanya `/lisensi*`, `/lisensi-bayar`, statis, `/setup`, `/logout`.
+- **Aktivasi TIDAK boleh memindahkan mode sebelum berhasil** (`aktifkan()`). Dulu mode diset
+  `pembeli` lebih dulu; akibatnya salah ketik kode/alamat server langsung mengunci instalasi
+  yang sedang uji coba. Sekarang `lisensi_mode` baru diubah setelah server lisensi menjawab OK.
+- Alamat server lisensi bawaan = `https://amir88.vibecoder.co.id/billing-universal`
+  (`lisensi_url`), bisa diubah pembeli di halaman lisensi (`POST /lisensi/aktifkan` menerima `server`).
+- Database pembeli terpusat (`/t/<kode>`) **tidak** ikut aturan ini: `status()` mengembalikan
+  `mati`/`terpusat` bila `db.kodeAktif() !== 'utama'` — masa berlakunya tetap dijaga `tenant.penjaga`.
+- Halaman terkunci (`views/lisensi/berakhir.ejs`) punya **form aktivasi sendiri** (kode + alamat
+  server) karena login ikut terkunci. Jangan hapus; `test/uji-coba.js` menjaganya.
+- Bilah status lisensi ringkas ada di `views/partials/kepala.ejs` (`.bilah-lisensi`, satu baris,
+  bukan kartu). Tampil saat `uji_coba`/`segera_berakhir`/`tenggang` saja.
+
+### Pembaruan satu klik dari Git (`src/lib/pembaruan.js`)
+- Tombol ada di **Pengaturan → bagian Sistem** (rute `POST /pengaturan/pembaruan/{cek,tarik,mulai-ulang}`,
+  admin saja). Perintah **tetap**: `git -c safe.directory=<folder> fetch/pull --ff-only`,
+  lalu `npm install --omit=dev` HANYA bila `package.json`/`package-lock.json` berubah.
+  Tidak ada masukan pengguna yang masuk ke baris perintah — jangan pernah menambahkannya.
+- Aturan yang dijaga: folder wajib punya `.git` **sendiri** (jangan menarik repo induk),
+  `git status --porcelain --untracked-files=no` harus bersih (menolak menimpa berkas pembeli),
+  `--ff-only` (riwayat bercabang = berhenti, bukan merge otomatis), `data/` diabaikan Git
+  sehingga database/unggahan tidak tersentuh.
+- **Mulai ulang sendiri hanya di bawah systemd** (`INVOCATION_ID` ada, `deploy/billing.service`
+  memakai `Restart=always`). Tanpa itu rute menolak dan menyuruh `systemctl restart`.
+- Folder publikasi di platform BUKAN repo Git → kartu menampilkan panduan `git clone`, tidak error.
+
+### Uji & catatan
+- `npm run test:uji` (`test/uji-coba.js`, 33 cek): uji coba tampil → terkunci setelah habis →
+  aktivasi gagal tidak memindahkan mode → aktif (mode pembeli) terbuka lagi → mode `mati`/`pemilik`
+  tidak pernah terkunci → pembeli terpusat `/t/<kode>` tidak ikut terkunci.
+- `npm run test:pembaruan` (`test/pembaruan.js`, 32 cek): memakai repo Git SUNGGUHAN
+  (bare + kerja + clone) untuk cek, tarik, `npm install` saat manifest berubah, penolakan
+  folder kotor, dan folder bukan repo.
+- **GOTCHA uji `smoke.js`:** pemeriksaan tagihan memakai bulan tetap `2026-08/09/10`. Setelah
+  kalender bergeser, tagihan bulan berjalan (dibuat otomatis saat member ditambahkan) menyerap
+  pembayaran sehingga uji "kelebihan bayar jadi saldo" gagal padahal aplikasi benar. Sekarang
+  memakai `BULAN_INI`/`BULAN_LALU`/`BULAN_DEPAN` (`bulanGeser()`). Jangan kembali ke bulan tetap.
+
+## PAKET FITUR "SETARA WIFI-BILLING" (10 Des 2026)
+Permintaan user (produk yang dijual): **WhatsApp otomatis + notifikasi**, **bayar online**, voucher,
+**menu Peta** dan **menu ACS**, dan setiap menu harus berfungsi otomatis. Semua sudah jadi.
+
+### KONEKSI PELANGGAN HANYA LEWAT API MIKROTIK (12 Des 2026 — RADIUS DIHAPUS)
+Permintaan pemilik aplikasi: *"kayanya klo pake radius repot juga kita fokus ke api mikrotik saja
+radius kita hapus semua ganti dengan api mikrotik saja"*. **Jangan menghidupkan RADIUS lagi** tanpa
+bertanya lebih dulu.
+- Dihapus seluruhnya: `src/lib/radius.js`, `mschap.js`, `radius-server.js`, `radius-tenant.js`,
+  `src/routes/radius.js`, `views/jaringan/radius.ejs`, `test/radius.js`, `test/radius-tenant.js`;
+  tabel `radius_log`, kolom `nas.radius_secret`/`nas.radius_aktif`, semua kunci pengaturan
+  `radius_*`/`koneksi_mode`, menu RADIUS, kartu RADIUS di beranda & Pengaturan → Integrasi.
+- **Database lama TIDAK diubah** (tabel `radius_log` + kolom lama dibiarkan): menghapus tabel/kolom
+  di SQLite berisiko. Data itu tidak pernah dibaca lagi — jangan "membersihkannya" tanpa izin.
+  Karena itu `schema.sql` (instalasi baru) tidak lagi punya `radius_log`/`radius_secret`: jangan
+  menulis kode yang SELECT/INSERT ke kolom itu, akan gagal di instalasi baru.
+- Yang tersisa & wajib dipakai: `src/lib/mikrotik.js` (klien protokol RouterOS biner 8728) +
+  `src/lib/router-sync.js` (satu-satunya penulis ke router: `tulisProfil`, `tulisSecret`,
+  `hapusSecret`, `tarikSesi`, `sinkronSemua`, `setelahSimpan`, `bandingkan`, `status`) +
+  `src/lib/router-jadwal.js` (penjadwal tarik sesi). Arah secret tetap SATU ARAH (app → router).
+- `router-sync.sinkronTulisAktif()` sekarang hanya melihat `router_sinkron_aktif` (tidak ada lagi
+  `koneksi_mode`); `status().mode` selalu `'mikrotik'`.
+- Uji yang menjaga: `npm run test:router` (73 cek, router tiruan protokol asli) + bagian 8b
+  `test/smoke.js` + `test/visual.js` bagian 3b.
+
+### WhatsApp otomatis + notifikasi
+- `src/lib/wa.js` (pengiriman: log/fonnte/wablas/custom) + `src/lib/wa-otomatis.js`
+  (template `%nama%`/`%bulan%`/`%nominal%`/…, antrean tabel `wa_pesan`, pengingat tunggakan harian).
+- **Kejujuran wajib**: penyedia `log`/tanpa token TIDAK mengirim apa pun; status tetap `antri` dan
+  UI menyediakan tautan wa.me. Jangan pernah menulis "terkirim" untuk kasus itu.
+- Dedupe lewat `ref` unik (`tgh:<id>`, `byr:<ref>`, `ing:<id>:<tanggal>`), bukan cek teks.
+- Hook: generate tagihan (`antreTagihanBulan`), pembayaran (`pembayaranDiterima`), bayar online.
+- **JEBAKAN:** kolom tabel `wa_pesan` bernama `dikirim_at` (bukan `kirim_at`).
+- `src/lib/notifikasi.js` + `/notifikasi` + lonceng di `views/partials/kepala.ejs`
+  (`res.locals.notifJumlah` dipasang di `auth.globals`, bukan di setiap route).
+
+### Bayar online pelanggan (terpisah dari gateway lisensi)
+- `src/lib/gateway-bayar.js` (manual/tripay/midtrans) — **jangan dicampur** dengan `src/lib/gateway.js`
+  yang khusus perpanjangan LISENSI. Kunci disimpan di `bayar_*`, bukan `gateway_*`.
+- Halaman publik `/bayar` + `/bayar/t/:token`; **token = id + HMAC** (`sidik_instalasi`), bukan id
+  berurutan — jangan diganti menjadi id polos.
+- Callback `POST /callback/bayar/{tripay,midtrans}` di-mount **sebelum `auth.sesi` &
+  penjaga lisensi** di `server.js`; `/bayar` juga masuk daftar BEBAS lisensi.
+- Uang hanya masuk lewat `GB.selesaikan()` → `tagihan.bayar()` (idempoten, `status` dicek dulu).
+  Jangan menambah jalur update `tagihan.dibayar` langsung.
+- Verifikasi admin: `/pembayaran-online` (admin/operator; tombol lunas khusus admin).
+
+### Peta & ACS
+- `src/routes/peta.js` + `views/peta/index.ejs`: Leaflet/OSM, warna per status, klik peta untuk
+  memindahkan titik. Kolom `pelanggan.lat/lng` juga bisa diisi dari form Member.
+  **Layout wajib memakai `.grid-peta`** (bukan inline `grid-template-columns`) — inline style tidak
+  ikut media query sehingga halaman melebar 16 px di 390 px (ketahuan `test/visual.js`).
+- `src/lib/acs.js` + `src/routes/acs.js`: GenieACS NBI (`/devices`, `/devices/:id/tasks`).
+  **Index SSID 1 = 2,4G, index 5 = 5G** (fakta dari user; nomor index selalu ditampilkan).
+  Jangan memasang batas MINIMUM password WiFi (perangkat yang menentukan); hanya maks 64.
+  "Perintah diterima" ≠ "nilai berubah" — UI meminta Refresh & memeriksa hasil.
+  Tanpa `acs_url`, halaman tetap terbuka dan menjelaskan yang harus diisi (jangan 500).
+- Tabel `ont` menyimpan cache perangkat + tautan pelanggan (`pelanggan.acs_serial`).
+
+### Uji
+- `npm run test:fitur` (49 cek): WA (server tiruan menerima pesan & token), peta (simpan/tolak
+  koordinat), bayar online manual (token, verifikasi → tagihan lunas + kas + WA + notifikasi),
+  callback Tripay (tanda tangan sah/palsu), ACS (setParameterValues index 1 & 5, reboot, sinkron, tautkan).
+- `npm run test:tenant` (34 cek): multi-tenant + perpanjangan per tahun (lihat bagian di bawah).
+- `npm run test:hp` (82 cek): tampilan HP gaya aplikasi (beranda kotak menu + lembar/modal);
+  tampilan web dijaga tidak berubah.
+
+### TAMPILAN HP GAYA APLIKASI (12 Des 2026, dirombak 13 Des 2026)
+Permintaan awal: "buatkan juga tampilan HP kaya wifi billing". Lalu 13 Des 2026 user minta
+beranda HP disederhanakan: **hanya kotak menu**, angka PPPoE jadi 3 kotak kecil, bilah atas
+DIHAPUS, bilah tab bawah DIHAPUS ("menu di bawah hapus saja"), warna diganti **abu gelap + abu
+terang**, dan **setiap kotak menu membuka halamannya sebagai LEMBAR (modal)** — bukan pindah
+halaman. Daftar Member & Tagihan di HP memakai **kartu** seperti wifi-billing.
+
+- `public/css/hp.css` = tampilan HP; `public/css/style.css` = web. hp.css **hanya dimuat di HP**
+  (`tampilan.perangkatHp(req)` dari User-Agent) + jaring pengaman untuk jendela web ≤1024px
+  (`views/partials/kepala.ejs`, pola `data-hp` + `window.HP_CSS`).
+- Kelas `hp-app` di `<body>` hanya dipasang bila HP **dan** sudah login
+  (`res.locals.hpApp` di `middleware/auth.js`). Palet abu dipasang lewat variabel di
+  `body.hp-app` (`--hp-gelap:#2f3439`, `--hp-terang:#e8eaec`, `--warna:#343a40`) sehingga
+  tombol/tautan di halaman ikut abu — **tanpa menyentuh web**.
+- **Bilah atas (`.topbar`) DIHAPUS di HP** (`body.hp-app .topbar{display:none}`): nama aplikasi,
+  lonceng, muat-ulang, chat, unduh, avatar tidak tampil. Karena itu beranda HP punya tombol
+  **Keluar** sendiri, dan portal pelanggan punya 3 kotak cepat (Profil/Bayar/Keluar).
+- **Beranda HP = `views/dashboard/index-hp.ejs`** (dipilih di `routes/dashboard.js` bila
+  `perangkatHp`; data ctx SAMA, hanya `pppoe` + `menu` yang dipakai):
+  3 kotak angka PPPoE (Online/Offline/Suspend → `/pppoe?status=…`, reseller → `/sesi`) +
+  kotak menu SEMUA menu sidebar (`res.locals.menu`, dikelompokkan per grup) + tombol Keluar.
+  Kartu pendapatan hero, panel Billing Bulanan/Hotspot/Integrasi/NAS/Log/Trafik **tidak dirender
+  di HP**. Blok HP lama di `views/dashboard/index.ejs` sudah dihapus — jangan dihidupkan lagi.
+- **Navigasi = LEMBAR (modal), bukan pindah halaman.** Setiap kotak menu ber-atribut
+  `data-lembar`; `public/js/app.js` membuat `.hp-sheet` (bilah abu + `<iframe>` penuh layar),
+  memilih judul dari `.kepala-halaman h1` halaman di dalamnya, `history.pushState` supaya tombol
+  back menutup lembar, dan `history.back()` saat ✕ ditekan. **Kenapa iframe**: tabel/form/peta/
+  grafik/skrip halaman tetap bekerja apa adanya; tautan & form di dalamnya otomatis tetap di dalam
+  lembar. Halaman di dalam lembar menandai dirinya `html.hp-lembar-anak` lewat skrip di `<head>`
+  (`views/partials/kepala.ejs`) — dipakai hp.css untuk menyembunyikan `h1/p` pita kepala halaman
+  (judul sudah ada di bilah lembar) **tetapi tombol aksi (Generate Tagihan, Tambah Member) tetap
+  tampil**, dan menyembunyikan tombol beranda mengambang. Jangan menambahkan parameter URL
+  "lembar" di server: deteksi iframe di `<head>` sudah cukup dan tidak mengotori URL/redirect.
+- **Bilah tab bawah & lembar "Semua Menu" lama DIHAPUS** (`navBawahHp` di `menu.js` dan
+  `res.locals.navHp` juga dihapus). Gantinya: tombol bulat "🏠" (`.hp-rumah`) di halaman selain
+  beranda (`views/partials/kaki.ejs`) supaya pengguna tidak tersangkut setelah menyimpan form.
+- **Daftar kartu HP**: `views/pelanggan/index-hp.ejs` & `views/tagihan/index-hp.ejs` (dipilih di
+  route bila `perangkatHp`; data sama persis, tidak ada query baru). Satu member/tagihan = satu
+  kartu; garis kiri kartu mengikuti status (hijau aktif / merah isolir / abu nonaktif).
+  Tabel 9 kolom tetap dipakai di WEB.
+- Halaman PUBLIK (login, setup, bayar, akun berakhir) memuat `views/partials/hp-css.ejs`.
+  **JEBAKAN**: path include berbeda — `views/*.ejs` memakai `partials/hp-css`, sedangkan
+  `views/bayar/*.ejs` & `views/lisensi/*.ejs` memakai `../partials/hp-css`. Salah satu → 500
+  "Could not find the include file". Halaman publik tetap memakai warna merek (bukan abu),
+  karena `hp-app` hanya dipasang saat sudah login.
+- Uji: `npm run test:hp` (82 cek) memakai User-Agent HP & web: hp.css hanya di HP, bilah atas
+  hilang, tidak ada tab bawah/lembar lama, 3 kotak PPPoE, kotak menu `data-lembar`, lembar
+  terbuka tanpa pindah halaman + judul & isi benar + tertutup oleh ✕, daftar Member/Tagihan
+  memakai kartu, palet abu, tidak melebar di 320/390px, dan tampilan web (sidebar, ☰, 4 kartu
+  statistik, jarak ≥16px, hp.css tidak dimuat) tetap seperti sebelumnya.
+
+### PERPANJANGAN AKUN TENANT (10 Des 2026)
+Pertanyaan user: "satu server, multi tenant, akun tenant perpanjang per tahun — bisa?" Bisa, dan
+INI yang semula rusak lalu diperbaiki (jangan diulang):
+- `/lisensi-bayar` & `/lisensi-bayar/buat` dulu membaca kredensial payment gateway dari database
+  PEMBELI (kosong) saat dibuka di `/t/<kode>/…`, sehingga tagihan tidak pernah dibuat. Sekarang
+  rute `/lisensi-bayar*` dan `/callback*` dipaksa berjalan di konteks DATABASE UTAMA
+  (`router.use(JALUR_UTAMA, konteksUtama)` di `routes/lisensi.js`). Jangan hapus middleware itu.
+- Kode akun di halaman perpanjangan otomatis diambil dari `req.tenant.kode` (dulu kosong → form mati).
+- Alamat callback gateway LISENSI di `server.js` membuang awalan pembeli (`req.baseTambahan`) supaya
+  webhook masuk konteks utama dan tanda tangannya diverifikasi dengan kunci penyedia.
+- Harga/masa perpanjangan memakai baris `pembeli` (bukan bawaan settings database tenant).
+- Halaman terkunci akun terpusat menampilkan tombol **Perpanjang sekarang** (tanpa form aktivasi
+  kode — akun terpusat tidak memakai kode lisensi); `/lisensi` akun tenant menampilkan sisa hari +
+  tombol perpanjang.
+- `test/visual.js` sekarang memuat semua halaman baru (390 px) + halaman publik `/bayar`.
+
+## MODEL TERPUSAT — banyak pembeli, data terpisah (SELESAI 30 Sep 2026)
+Permintaan user: pembeli yang tidak mau pasang sendiri memakai aplikasi terpusat milik penjual, dan
+**datanya tidak boleh tercampur**; login tetap diblokir saat masa berlaku habis.
+
+Bentuk yang dipilih: **satu file database per pembeli** (`data/pembeli/<kode>.db`) + jalur
+**`/t/<kode>`** untuk mengaksesnya. Alasannya: pemisahan paling nyata (bukan sekadar kolom tenant),
+backup/pindah per pembeli mudah, dan **pemakaian lama tidak berubah** (jalur tanpa `/t/...` tetap
+memakai database utama).
+
+### Cara kerjanya (jangan diubah tanpa membaca ini)
+- `src/db.js` sekarang **proxy**, bukan `better-sqlite3.Database` langsung:
+  `db.prepare/exec/pragma/transaction/siapkan` diarahkan ke database yang AKTIF. Database aktif
+  ditentukan `AsyncLocalStorage` (`db.kodeAktif()`, default `'utama'`). Karena seluruh aplikasi sudah
+  memakai `db.prepare(...)`, tidak ada satu pun rute/view yang perlu diubah untuk jadi multi-pembeli.
+  API tambahan: `db.utama` (handle database utama — untuk tabel master `pembeli`/lisensi),
+  `db.jalankanDalam(kode, fn)`, `db.buatPembeli(kode)`, `db.berkasPembeli(kode)`, `db.tutupSemua()`,
+  `db.init()` (menyiapkan utama + SEMUA database pembeli, dipanggil saat modul dimuat & oleh server.js).
+- `src/middleware/tenant.js` → `deteksi` (SEBELUM `auth.sesi`: membaca `/t/<kode>` dari `req.url`,
+  memastikan pembeli terdaftar, **membuang awalan dari `req.url`** supaya router lama tetap cocok,
+  mengisi `req.baseTambahan`), dan `penjaga` (SETELAH globals: mengunci pembeli yang habis masa
+  berlakunya, memblokir `/pemilik` di dalam pembeli, menurunkan peran `pemilik`→`admin`).
+- **Awalan pembeli masuk lewat `req.BASE`**: `tampilan.hitungBase(req)` = `X-Public-Base-Path` +
+  `req.baseTambahan`. Jadi SEMUA link/redirect/aset di view otomatis berawalan `/t/<kode>` —
+  **jangan** menambahkan logika awalan di view mana pun.
+- **Sesi login DIPUSATKAN di database utama** (tabel `sessions`, kolom baru `pembeli`; NULL =
+  penyedia). Ini memperbaiki bug nyata: dulu sesi disimpan per database pembeli sehingga membuka
+  halaman pembeli lain membuat server "tidak menemukan sesi" lalu menghapus cookie → pengguna
+  ter-logout dari sesinya sendiri. Sekarang `auth.sesi` membaca dari `db.utama`, memuat pengguna dari
+  database pembeli yang tercatat, dan bila sesi itu milik pembeli lain **cookie TIDAK dihapus**
+  (hanya tidak dipakai di jalur ini). Setiap tempat yang menghapus sesi (reset sandi, hapus pengguna,
+  logout, `/akun`) memakai `db.utama` + filter `COALESCE(pembeli,'utama')`.
+- **Cache WAJIB per database**: `settings.js` (`cache` Map per kode) dan badge menu di `auth.js`
+  (`cacheBadge` Map per kode). Kalau global, branding/angka pembeli A muncul di pembeli B.
+- **Tidak boleh `db.prepare()` di tingkat modul** (statement terikat ke database saat itu juga):
+  `audit.js` sudah memakai `db.siapkan(sql)` yang meng-cache per database. Ikuti pola itu.
+- Halaman galat yang dirender SEBELUM middleware globals (mis. "pembeli tidak ditemukan", kunci
+  pembeli, galat 500 di jalur pembeli) WAJIB memakai `tampilan.lokalCadangan(req, judul)` — tanpa itu
+  view 404/500/403 gagal karena `set`/`ikon`/`base`/`aset` belum ada, dan kegagalan itu menutupi
+  galat aslinya.
+- **Menu & halaman penyedia TIDAK boleh tampil di akun pembeli** (permintaan pemilik aplikasi):
+  `tenant.netralkan` dipasang SEGERA setelah `auth.sesi` (sebelum menu dibangun) untuk menurunkan
+  peran `pemilik`→`admin` + menolak `/pemilik` di jalur pembeli; `menu.js` juga memeriksa
+  `req.tenant` (`diPembeli`) dan tidak pernah menambahkan entri "Panel Pemilik". Halaman `/lisensi`
+  di jalur pembeli menyembunyikan chip milik penyedia (server lisensi & payment gateway).
+  Urutan middleware ini penting — kalau penetralan dipindah setelah `auth.globals`, menu penyedia
+  akan tetap muncul (dulu begitu). Uji: `test/terpusat.js` bagian 6.
+- **Kompatibel domain sendiri (Cloudflare)**: tidak ada alamat platform yang di-hardcode (hanya nama
+  berkas token media). Semua link memakai `req.BASE` = `X-Public-Base-Path` + awalan pembeli, jadi
+  saat pembeli memasang domainnya sendiri (header itu menjadi kosong) link tetap benar dan jalur
+  `/t/<kode>` tetap jalan. Jangan menambahkan alamat absolut apa pun ke view/route.
+- Panel pemilik (`/pemilik`, rute di `src/routes/lisensi.js`) menangani pembeli terpusat:
+  `POST /pemilik/pembeli` (buat DB + admin pertama + baris master + `set.seed()` di DB pembeli),
+  `/pemilik/pembeli/:id/perpanjang|status|sandi`. Perpanjangan otomatis lewat gateway memakai jalur
+  yang SAMA dengan lisensi: `lisensi_bayar.lisensi_id` dibiarkan NULL dan `kode` = kode pembeli →
+  `selesaikan()` memperpanjang `pembeli.sampai` (bukan `lisensi_terbit`).
+- Locking pembeli memakai `tenant.statusPembeli()` (status + `sampai`, tanpa masa tenggang —
+  tenggang hanya untuk lisensi pasang-sendiri yang butuh menghubungi server lisensi).
+- `/api/sesi` dan `/callback` tetap boleh saat pembeli terkunci (router pelanggan pembeli tidak
+  diputus, gateway tetap bisa mengabari pembayaran).
+
+### Uji
+`npm run test:terpusat` (`test/terpusat.js`, 66 cek) menjalankan satu aplikasi + gateway tiruan:
+buat 2 pembeli (2 file database) → login lewat `/t/<kode>` → isolasi data (daftar, paket, export CSV)
+→ isolasi branding → sesi tidak terhapus saat mengunjungi jalur pembeli lain → pembeli tidak bisa
+membuka `/pemilik` → reset sandi dari panel → pembeli A terkunci & B normal → perpanjangan otomatis
+lewat callback gateway → nonaktif/aktifkan → restart aplikasi (semua database pembeli ikut dimigrasi)
+→ tampilan HP 390px (tidak melebar, semua tautan berawalan `/t/<kode>`).
+
+### Gotcha lingkungan (penting)
+`/tmp` **tidak bertahan antar perintah Bash** di sandbox ini: jangan menulis log uji ke `/tmp` lalu
+membacanya di perintah berikutnya (file hilang dan menyesatkan). Tulis di folder kerja lalu hapus,
+atau baca keluaran langsung di perintah yang sama.
+
+## Peran & hak akses
+- `admin`: semua. `operator`: member, tagihan/kasir, PPPoE, sesi, voucher, profil hotspot, kas — TIDAK
+  boleh pengaturan/pengguna/NAS/log. `reseller`: member & tagihan MILIKNYA, voucher, saldo, penjualan.
+- `pelanggan`: hanya portal (`/dashboard` = portal) + `/akun`; menu lain tidak ditampilkan
+  (`menu.js` keluar lebih awal untuk peran pelanggan).
+
+## Testing
+- `npm test` → `test/smoke.js` (132 cek, alur 4 peran, API sesi, unggah logo, CSV). DB sementara di
+  `/tmp` (`DB_PATH`), JANGAN diarahkan ke `data/billing.db`.
+- `npm run test:visual` → `test/visual.js` (69 cek). Bila EADDRINUSE: `PORT=3993 node test/visual.js`.
+- `npm run test:subpath` → `test/subpath.js` (14 cek): meniru header `X-Public-Base-Path=/billing-universal`
+  dan memastikan redirect, link sidebar, aset, form, dan manifest ikut berprefix.
+- `npm run test:router` → `test/router.js` (73 cek) dengan router MikroTik tiruan (protokol asli).
+- `npm run test:migrasi` → `test/migrasi.js` (21 cek): upgrade dari skema v1 + data lama tetap utuh.
+- `npm run test:lisensi` → `test/lisensi.js` (50 cek): dua aplikasi + gateway tiruan (lihat bagian lisensi).
+- `npm run test:terpusat` → `test/terpusat.js` (71 cek): banyak pembeli dalam satu aplikasi, isolasi
+  data, sesi terpusat, penguncian per pembeli, perpanjangan otomatis, migrasi semua DB pembeli.
+- `npm run test:uji` → `test/uji-coba.js` (33 cek): masa uji coba, terkunci otomatis, aktivasi
+  yang gagal tidak memindahkan mode, mode `mati`/`pemilik` tidak terkunci, `/t/<kode>` tidak ikut terkunci.
+- `npm run test:pembaruan` → `test/pembaruan.js` (32 cek): `git pull` sungguhan di repo sementara
+  (remote bare + kerja + clone), termasuk penolakan folder kotor dan pemanggilan `npm install`.
+- `npm run test:fitur` → `test/fitur-baru.js` (48 cek): WhatsApp, bayar online + callback,
+  peta, ACS memakai server tiruan.
+- `npm run test:semua` → semuanya (urutan: migrasi, smoke, router, lisensi, terpusat, uji,
+  pembaruan, fitur, hp, visual, subpath).
+- Saat menambah halaman baru, tambahkan ke daftar halaman di kedua uji (200 + tidak melebar 390px).
+
+## Berkas penting
+- `src/lib/tagihan.js` (mesin tagihan/pembayaran + alokasi & pembatalan), `src/lib/statistik.js`
+  (semua angka dashboard/laporan), `src/lib/settings.js` (pengaturan + nilai bawaan `DEFAULT`),
+  `src/middleware/auth.js` (sesi, globals, `requireRole`, `flashSimpan`, badge menu),
+  `src/lib/menu.js` (sidebar), `src/lib/media.js`, `src/lib/tampilan.js` (manifest + versi aset).
+- `deploy/` (systemd, Caddyfile, nginx, `pasang-layanan.sh`, `backup-harian.sh`), `docs/PASANG-SERVER.md`,
+  `public/pratinjau/dashboard.png` (+ versi HP) untuk pratinjau tampilan.
+
+## Batasan versi ini (jujur)
+- Model terpusat **sudah ada** (lihat bagian "MODEL TERPUSAT" di atas). Keterbatasan yang harus
+  tetap disampaikan ke pembeli: seluruh data pembeli terpusat berada di server penyedia (perlu
+  cadangan & kepercayaan), dan lisensi pasang-sendiri tetap bisa dilewati pembeli teknis karena
+  aplikasinya ada di server pembeli.
+- **Sudah ada**: login MikroTik API (tulis PPP secret & profil, tarik sesi), uji port/koneksi NAS,
+  jalur cadangan `POST /api/sesi/lapor` (token `X-Api-Token`), pencatatan sesi manual.
+- **Lisensi (10 Des 2026)**: instalasi baru berjalan di mode **uji coba** lalu terkunci sampai kode
+  lisensi dimasukkan, dan pembaruan satu klik tersedia untuk pemasangan lewat **`git clone`** dari
+  repo publik. Yang harus tetap dikatakan jujur: kode lisensi berjalan di server pembeli sehingga
+  pembeli teknis bisa melewatinya, dan pemasangan dari zip tidak punya tombol pembaruan otomatis.
+- **Belum termasuk**: pemasangan voucher ke hotspot router,
+  api-ssl 8729, pengujian di RouterOS v6, dan pemanggilan payment gateway (kredensialnya disimpan,
+  pembayaran masih manual + invoice). Jangan mengklaim fitur ini ada.
+- WhatsApp: hanya tautan `wa.me` dari template pesan (tidak ada pengiriman otomatis).

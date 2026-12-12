@@ -1,0 +1,724 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div><h1>Pengaturan</h1><p>Semua isian di halaman ini bisa Anda ubah sendiri — tanpa mengubah kode program.</p></div>
+  <div class="aksi-kepala"><a class="btn" href="<%= base %>/lisensi">📄 Lisensi</a></div>
+</div>
+
+<div class="tab-baris">
+  <a href="<%= base %>/pengaturan?bagian=identitas" class="<%= bagian === 'identitas' ? 'aktif' : '' %>">🎨 Identitas &amp; Tampilan</a>
+  <a href="<%= base %>/pengaturan?bagian=billing" class="<%= bagian === 'billing' ? 'aktif' : '' %>">🧾 Billing</a>
+  <a href="<%= base %>/pengaturan?bagian=pembayaran" class="<%= bagian === 'pembayaran' ? 'aktif' : '' %>">💵 Pembayaran</a>
+  <a href="<%= base %>/pengaturan?bagian=integrasi" class="<%= bagian === 'integrasi' ? 'aktif' : '' %>">🔌 Integrasi</a>
+  <a href="<%= base %>/pengaturan?bagian=wa" class="<%= bagian === 'wa' ? 'aktif' : '' %>">💬 WhatsApp</a>
+  <a href="<%= base %>/pengaturan?bagian=bayar" class="<%= bagian === 'bayar' ? 'aktif' : '' %>">💳 Pembayaran Online</a>
+  <a href="<%= base %>/pengaturan?bagian=acs" class="<%= bagian === 'acs' ? 'aktif' : '' %>">📶 ACS</a>
+  <a href="<%= base %>/pengaturan?bagian=template" class="<%= bagian === 'template' ? 'aktif' : '' %>">✉️ Template Pesan</a>
+  <a href="<%= base %>/pengaturan?bagian=sistem" class="<%= bagian === 'sistem' ? 'aktif' : '' %>">🖥️ Sistem</a>
+</div>
+
+<% if (bagian === 'identitas') { %>
+  <div class="grid grid-2">
+    <section class="kartu">
+      <div class="kepala-kartu"><h2>Identitas Aplikasi</h2></div>
+      <div class="isi-kartu">
+        <form class="form" method="post" action="<%= base %>/pengaturan/simpan">
+          <input type="hidden" name="bagian" value="identitas">
+          <div class="form-dua">
+            <div class="form-baris">
+              <label for="nama_app">Nama aplikasi</label>
+              <input type="text" id="nama_app" name="nama_app" value="<%= s.nama_app %>" required>
+              <small>Muncul di sidebar, judul halaman, dan halaman login.</small>
+            </div>
+            <div class="form-baris">
+              <label for="slogan_app">Slogan / subjudul</label>
+              <input type="text" id="slogan_app" name="slogan_app" value="<%= s.slogan_app %>">
+            </div>
+          </div>
+          <div class="form-tiga">
+            <div class="form-baris">
+              <label for="nama_perusahaan">Nama perusahaan</label>
+              <input type="text" id="nama_perusahaan" name="nama_perusahaan" value="<%= s.nama_perusahaan %>">
+            </div>
+            <div class="form-baris">
+              <label for="no_whatsapp_admin">WhatsApp admin</label>
+              <input type="tel" id="no_whatsapp_admin" name="no_whatsapp_admin" value="<%= s.no_whatsapp_admin %>" placeholder="0812xxxxxxx">
+            </div>
+            <div class="form-baris">
+              <label for="email_admin">Email admin</label>
+              <input type="email" id="email_admin" name="email_admin" value="<%= s.email_admin %>">
+            </div>
+          </div>
+          <div class="form-dua">
+            <div class="form-baris">
+              <label for="website">Website</label>
+              <input type="text" id="website" name="website" value="<%= s.website %>">
+            </div>
+            <div class="form-baris">
+              <label for="warna_utama">Warna utama</label>
+              <input type="text" id="warna_utama" name="warna_utama" value="<%= s.warna_utama %>" placeholder="#4f46e5">
+            </div>
+          </div>
+          <div class="form-baris">
+            <label for="alamat_perusahaan">Alamat perusahaan</label>
+            <input type="text" id="alamat_perusahaan" name="alamat_perusahaan" value="<%= s.alamat_perusahaan %>">
+          </div>
+          <div class="form-baris">
+            <label for="footer_app">Teks footer</label>
+            <input type="text" id="footer_app" name="footer_app" value="<%= s.footer_app %>" placeholder="kosong = nama aplikasi + versi">
+          </div>
+          <div class="form-aksi"><button class="btn btn-utama" type="submit">💾 Simpan Identitas</button></div>
+        </form>
+      </div>
+    </section>
+
+    <section class="kartu">
+      <div class="kepala-kartu"><h2>Logo Aplikasi</h2></div>
+      <div class="isi-kartu">
+        <div style="display:flex;gap:14px;align-items:center;margin-bottom:12px">
+          <span class="merek-logo" style="width:64px;height:64px">
+            <img src="<%= s.logo_url ? (s.logo_url.startsWith('http') ? s.logo_url : base + s.logo_url) : base + '/ikon/ikon-192.png' %>" alt="Logo" style="width:48px;height:48px">
+          </span>
+          <div class="huruf-kecil">
+            Logo dipakai di sidebar, halaman login, favicon, dan ikon pemasangan aplikasi (PWA).<br>
+            Gunakan gambar <b>persegi</b> (PNG/JPG/WEBP/SVG), maksimal 2 MB.
+          </div>
+        </div>
+        <form class="form" method="post" action="<%= base %>/pengaturan/logo" enctype="multipart/form-data">
+          <div class="form-baris">
+            <label for="logo">Unggah logo baru</label>
+            <input type="file" id="logo" name="logo" accept="image/*" required>
+          </div>
+          <div class="form-aksi"><button class="btn btn-utama" type="submit">⬆️ Unggah Logo</button></div>
+        </form>
+        <% if (s.logo_url) { %>
+          <form class="form-aksi antar-blok" method="post" action="<%= base %>/pengaturan/logo/hapus"
+                data-konfirmasi="Kembalikan ke logo bawaan?">
+            <button class="btn" type="submit">↩️ Kembalikan ke Logo Bawaan</button>
+          </form>
+        <% } %>
+      </div>
+    </section>
+  </div>
+<% } %>
+
+<% if (bagian === 'billing') { %>
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Aturan Penagihan</h2></div>
+    <div class="isi-kartu">
+      <form class="form" method="post" action="<%= base %>/pengaturan/simpan">
+        <input type="hidden" name="bagian" value="billing">
+        <div class="form-tiga">
+          <div class="form-baris">
+            <label for="prefix_invoice">Awalan nomor invoice</label>
+            <input type="text" id="prefix_invoice" name="prefix_invoice" value="<%= s.prefix_invoice %>" placeholder="INV">
+          </div>
+          <div class="form-baris">
+            <label for="prefix_pelanggan">Awalan kode member</label>
+            <input type="text" id="prefix_pelanggan" name="prefix_pelanggan" value="<%= s.prefix_pelanggan %>" placeholder="PLG">
+          </div>
+          <div class="form-baris">
+            <label for="mata_uang">Mata uang</label>
+            <input type="text" id="mata_uang" name="mata_uang" value="<%= s.mata_uang %>" placeholder="Rp">
+          </div>
+        </div>
+        <div class="form-tiga">
+          <div class="form-baris">
+            <label for="jatuh_tempo_default">Jatuh tempo bawaan (tanggal)</label>
+            <input type="number" id="jatuh_tempo_default" name="jatuh_tempo_default" min="1" max="28" value="<%= s.jatuh_tempo_default %>">
+          </div>
+          <div class="form-baris">
+            <label for="denda_persen">Denda keterlambatan (%)</label>
+            <input type="text" id="denda_persen" name="denda_persen" value="<%= s.denda_persen %>">
+            <small>Catatan: hanya acuan admin, tidak dihitung otomatis.</small>
+          </div>
+          <div class="form-baris">
+            <label for="ppn_persen">PPN (%)</label>
+            <input type="text" id="ppn_persen" name="ppn_persen" value="<%= s.ppn_persen %>">
+          </div>
+        </div>
+        <div class="form-baris">
+          <label for="tagihan_otomatis_hari">Pengingat tagihan otomatis (tanggal)</label>
+          <input type="number" id="tagihan_otomatis_hari" name="tagihan_otomatis_hari" min="1" max="28" value="<%= s.tagihan_otomatis_hari %>">
+          <small>Tanggal untuk menjalankan generate tagihan bulanan (dijalankan manual dari menu Tagihan).</small>
+        </div>
+        <div class="form-aksi"><button class="btn btn-utama" type="submit">💾 Simpan Pengaturan Billing</button></div>
+      </form>
+    </div>
+  </section>
+<% } %>
+
+<% if (bagian === 'pembayaran') { %>
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Informasi Pembayaran untuk Pelanggan</h2></div>
+    <div class="isi-kartu">
+      <form class="form" method="post" action="<%= base %>/pengaturan/simpan">
+        <input type="hidden" name="bagian" value="pembayaran">
+        <div class="form-baris">
+          <label for="rekening">Rekening / QRIS</label>
+          <input type="text" id="rekening" name="rekening" value="<%= s.rekening %>" placeholder="BCA 1234567890 a/n Nama Pemilik">
+        </div>
+        <div class="form-baris">
+          <label for="info_pembayaran">Petunjuk pembayaran</label>
+          <textarea id="info_pembayaran" name="info_pembayaran"><%= s.info_pembayaran %></textarea>
+          <small>Tampil di invoice cetak dan portal pelanggan.</small>
+        </div>
+        <div class="form-aksi"><button class="btn btn-utama" type="submit">💾 Simpan</button></div>
+      </form>
+    </div>
+  </section>
+<% } %>
+
+<% if (bagian === 'integrasi') { %>
+  <div class="grid grid-2">
+    <section class="kartu">
+      <div class="kepala-kartu"><h2>Kredensial API MikroTik</h2></div>
+      <div class="isi-kartu">
+        <form class="form" method="post" action="<%= base %>/pengaturan/simpan">
+          <input type="hidden" name="bagian" value="integrasi">
+          <div class="form-tiga">
+            <div class="form-baris"><label for="mikrotik_host">Host MikroTik</label><input type="text" id="mikrotik_host" name="mikrotik_host" value="<%= s.mikrotik_host %>"></div>
+            <div class="form-baris"><label for="mikrotik_port">Port API</label><input type="text" id="mikrotik_port" name="mikrotik_port" value="<%= s.mikrotik_port %>"></div>
+            <div class="form-baris"><label for="mikrotik_user">User API</label><input type="text" id="mikrotik_user" name="mikrotik_user" value="<%= s.mikrotik_user %>"></div>
+          </div>
+          <div class="form-baris">
+            <label for="mikrotik_password">Password API</label>
+            <input type="text" id="mikrotik_password" name="mikrotik_password" value="<%= s.mikrotik_password %>">
+          </div>
+          <div class="form-aksi"><button class="btn btn-utama" type="submit">💾 Simpan Integrasi</button></div>
+        </form>
+        <div class="petunjuk antar-blok">
+          <b>Menghubungkan pelanggan memakai API MikroTik (RouterOS, port 8728).</b>
+          Isian di sini adalah kredensial <b>cadangan</b>; yang dipakai lebih dulu adalah data
+          perangkat di menu <a href="<%= base %>/nas">NAS / Router</a>.
+          Sinkronisasi menulis PPP secret &amp; profil PPP ke router dan menarik status online/offline
+          dari <code>/ppp/active</code>. Skrip lapor manual
+          (<code>POST <%= base %>/api/sesi/lapor</code>) tetap didukung sebagai jalur cadangan.
+        </div>
+      </div>
+    </section>
+
+    <section class="kartu">
+      <div class="kepala-kartu">
+        <h2>Sinkron ke Router MikroTik</h2>
+        <span class="badge <%= router.keadaan === 'aktif' ? 'badge-hijau' : (router.keadaan === 'bermasalah' ? 'badge-merah' : (router.keadaan === 'peringatan' || router.keadaan === 'belum_pernah' ? 'badge-kuning' : 'badge-abu')) %>">
+          <%= router.keadaan === 'aktif' ? 'terhubung' : (router.keadaan === 'bermasalah' ? 'bermasalah' : (router.keadaan === 'peringatan' ? 'periksa' : (router.keadaan === 'belum_pernah' ? 'belum pernah' : 'mati'))) %>
+        </span>
+      </div>
+      <div class="isi-kartu">
+        <dl class="rincian">
+          <div class="rincian-baris"><dt>Sumber kredensial</dt><dd><%= router.sumber %></dd></div>
+          <div class="rincian-baris"><dt>Alamat API</dt><dd><%= router.host ? router.host + ':' + router.port : '(belum diisi)' %></dd></div>
+          <div class="rincian-baris"><dt>Sinkron tulis (aplikasi → router)</dt><dd><%= router.aktif ? 'AKTIF' : 'mati' %></dd></div>
+          <div class="rincian-baris"><dt>Tarik sesi online dari router</dt><dd><%= router.tarikSesi ? 'AKTIF tiap ' + router.jeda + ' menit' : 'mati' %></dd></div>
+          <div class="rincian-baris"><dt>Sesi aktif dari router</dt><dd><%= router.sesiRouter %></dd></div>
+          <div class="rincian-baris"><dt>Sinkron terakhir berhasil</dt><dd><%= router.terakhirSukses || '(belum pernah)' %></dd></div>
+        </dl>
+        <% if (router.gagal) { %>
+          <div class="pesan pesan-galat" style="margin:12px 0 0"><span>⚠️</span>
+            Galat terakhir (<%= router.gagalBeruntun %>× beruntun): <%= router.gagal %>
+          </div>
+        <% } else if (router.hasil) { %>
+          <div class="pesan pesan-sukses" style="margin:12px 0 0"><span>✅</span><%= router.hasil %></div>
+        <% } %>
+
+        <form class="form antar-blok" method="post" action="<%= base %>/pengaturan/simpan">
+          <input type="hidden" name="bagian" value="router">
+          <label style="display:flex;gap:9px;align-items:flex-start;font-weight:600">
+            <input type="checkbox" name="router_sinkron_aktif" value="1" style="width:auto;margin-top:3px"
+                   <%= String(s.router_sinkron_aktif) === '1' ? 'checked' : '' %>>
+            <span>Buat/samakan akun PPPoE &amp; Paket Internet ke <b>PPP secret</b> dan <b>profil PPP</b> di router
+              <span class="huruf-kecil">(satu arah: aplikasi → router. Mengubah akun di aplikasi langsung ikut mengubah secret di router.)</span></span>
+          </label>
+          <label style="display:flex;gap:9px;align-items:flex-start;font-weight:600">
+            <input type="checkbox" name="router_sesi_otomatis" value="1" style="width:auto;margin-top:3px"
+                   <%= String(s.router_sesi_otomatis) === '1' ? 'checked' : '' %>>
+            <span>Ambil status <b>online/offline pelanggan</b> langsung dari router (tanpa skrip lapor)
+              <span class="huruf-kecil">Membaca /ppp/active secara berkala, lalu membuka/menutup data sesi otomatis.)</span></span>
+          </label>
+          <div class="form-tiga">
+            <div class="form-baris">
+              <label for="router_sesi_interval">Jeda penarikan (menit)</label>
+              <input type="number" id="router_sesi_interval" name="router_sesi_interval" min="1" max="60"
+                     value="<%= s.router_sesi_interval %>">
+              <small>Bawaan 2 menit. Jangan terlalu rapat agar router ringan.</small>
+            </div>
+            <div class="form-baris">
+              <label for="router_sesi_basi_menit">Tenggang sesi beku (menit)</label>
+              <input type="number" id="router_sesi_basi_menit" name="router_sesi_basi_menit" min="0" max="1440"
+                     value="<%= s.router_sesi_basi_menit %>">
+              <small>0 = penjaga dimatikan. Sesi yang datanya beku lebih lama dari ini akan ditutup.</small>
+            </div>
+            <div class="form-baris">
+              <label for="mikrotik_nas_id">NAS / Router untuk sinkron</label>
+              <select id="mikrotik_nas_id" name="mikrotik_nas_id">
+                <option value="">— cocokkan otomatis —</option>
+                <% nasList.forEach(function (n) { %>
+                  <option value="<%= n.id %>" <%= String(s.mikrotik_nas_id) === String(n.id) ? 'selected' : '' %>><%= n.nama %><%= n.host ? ' (' + n.host + ')' : '' %></option>
+                <% }); %>
+              </select>
+              <small>Kredensial (user/password API) diambil dari data NAS ini.</small>
+            </div>
+          </div>
+          <div class="form-aksi">
+            <button class="btn btn-utama" type="submit">💾 Simpan Pengaturan Router</button>
+          </div>
+        </form>
+
+        <div class="form-aksi antar-blok">
+          <form method="post" action="<%= base %>/pengaturan/router-uji" style="display:inline">
+            <button class="btn" type="submit">🔌 Uji koneksi API router</button>
+          </form>
+          <form method="post" action="<%= base %>/pengaturan/router-sinkron" style="display:inline"
+                data-konfirmasi="Buat/samakan SEMUA paket (profil PPP) dan SEMUA akun PPPoE (secret) ke router?">
+            <button class="btn" type="submit">🔄 Sinkronkan Semua ke Router</button>
+          </form>
+          <form method="post" action="<%= base %>/pengaturan/router-sinkron" style="display:inline"
+                data-konfirmasi="Sinkron PAKSA: menimpa nilai di router (password &amp; profil) dengan data aplikasi?">
+            <input type="hidden" name="paksa" value="1">
+            <button class="btn" type="submit">⤵️ Sinkron paksa (timpa router)</button>
+          </form>
+          <form method="post" action="<%= base %>/pengaturan/router-tarik-sesi" style="display:inline">
+            <button class="btn" type="submit">📡 Tarik sesi sekarang</button>
+          </form>
+        </div>
+
+        <div class="petunjuk antar-blok">
+          <b>Cara kerjanya:</b> kredensial API diambil dari data NAS/Router (menu NAS / Router), bukan disimpan
+          dua kali di sini. Akun PPPoE yang dibuat atau diubah di aplikasi otomatis ditulis ke
+          <code>/ppp/secret</code> (username, password, profil, komentar) dan Paket Internet menjadi
+          <code>/ppp/profile</code> (nama profil = nama paket, rate limit dari kolom kecepatan).
+          Menghapus akun di aplikasi menawarkan pula penghapusan secret-nya di router.
+        </div>
+      </div>
+    </section>
+
+    <section class="kartu">
+      <div class="kepala-kartu"><h2>Payment Gateway</h2></div>
+      <div class="isi-kartu">
+        <form class="form" method="post" action="<%= base %>/pengaturan/simpan">
+          <input type="hidden" name="bagian" value="integrasi">
+          <div class="form-tiga">
+            <div class="form-baris">
+              <label for="gateway_aktif">Status</label>
+              <select id="gateway_aktif" name="gateway_aktif">
+                <option value="0" <%= String(s.gateway_aktif) === '0' ? 'selected' : '' %>>Nonaktif (pembayaran manual)</option>
+                <option value="1" <%= String(s.gateway_aktif) === '1' ? 'selected' : '' %>>Aktif</option>
+              </select>
+            </div>
+            <div class="form-baris">
+              <label for="gateway_jenis">Penyedia</label>
+              <select id="gateway_jenis" name="gateway_jenis">
+                <% ['tripay', 'duitku', 'manual'].forEach(function (g) { %>
+                  <option value="<%= g %>" <%= s.gateway_jenis === g ? 'selected' : '' %>><%= g %></option>
+                <% }); %>
+              </select>
+            </div>
+            <div class="form-baris">
+              <label for="gateway_mode">Mode</label>
+              <select id="gateway_mode" name="gateway_mode">
+                <option value="sandbox" <%= s.gateway_mode === 'sandbox' ? 'selected' : '' %>>Sandbox</option>
+                <option value="production" <%= s.gateway_mode === 'production' ? 'selected' : '' %>>Production</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-baris"><label for="gateway_merchant">Merchant code</label><input type="text" id="gateway_merchant" name="gateway_merchant" value="<%= s.gateway_merchant %>"></div>
+          <div class="form-baris"><label for="gateway_api_key">API key</label><input type="text" id="gateway_api_key" name="gateway_api_key" value="<%= s.gateway_api_key %>"></div>
+          <div class="form-baris"><label for="gateway_private_key">Private key</label><input type="text" id="gateway_private_key" name="gateway_private_key" value="<%= s.gateway_private_key %>"></div>
+          <div class="form-baris"><label for="gateway_url">URL endpoint (opsional)</label><input type="text" id="gateway_url" name="gateway_url" value="<%= s.gateway_url %>"></div>
+          <div class="form-aksi"><button class="btn btn-utama" type="submit">💾 Simpan Gateway</button></div>
+        </form>
+        <div class="petunjuk antar-blok">
+          Kunci gateway disimpan untuk dipakai integrasi lanjutan. Saat gateway nonaktif, tagihan
+          dibayar lewat penerimaan manual (menu Pembayaran) dan petunjuk transfer di invoice.
+        </div>
+        <div class="petunjuk antar-blok">
+          <b>Token API laporan sesi:</b> <code><%= s.api_token || '(belum dibuat)' %></code>
+          <form method="post" action="<%= base %>/pengaturan/token-baru" style="display:inline">
+            <button class="btn btn-kecil" type="submit">Buat token baru</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </div>
+<% } %>
+
+<% if (bagian === 'wa') { %>
+  <div class="grid grid-2">
+    <section class="kartu">
+      <div class="kepala-kartu"><h2>Pengiriman WhatsApp</h2>
+        <span class="badge <%= waRingkas.siap ? 'badge-hijau' : 'badge-abu' %>"><%= waRingkas.siap ? 'siap kirim' : 'belum siap' %></span>
+      </div>
+      <div class="isi-kartu">
+        <form class="form" method="post" action="<%= base %>/pengaturan/simpan">
+          <input type="hidden" name="bagian" value="wa">
+          <label style="display:flex;gap:9px;align-items:center;font-weight:600">
+            <input type="checkbox" name="wa_otomatis_aktif" value="1" style="width:auto" <%= s.wa_otomatis_aktif === '1' ? 'checked' : '' %>>
+            Nyalakan WhatsApp otomatis
+          </label>
+          <div class="form-baris">
+            <label for="wa_penyedia">Penyedia</label>
+            <select id="wa_penyedia" name="wa_penyedia">
+              <% [['log','Catat saja (tidak mengirim — untuk uji coba)'],['fonnte','Fonnte'],['wablas','Wablas'],['custom','Custom (API sendiri)']].forEach(function (p) { %>
+                <option value="<%= p[0] %>" <%= s.wa_penyedia === p[0] ? 'selected' : '' %>><%= p[1] %></option>
+              <% }); %>
+            </select>
+            <small>Penyedia "catat saja" TIDAK mengirim pesan; pesan tersimpan di antrean beserta tautan wa.me untuk dikirim manual.</small>
+          </div>
+          <div class="form-baris">
+            <label for="wa_token">Token API</label>
+            <input type="text" id="wa_token" name="wa_token" placeholder="<%= s.wa_token ? 'sudah diisi — kosongkan bila tidak diubah' : 'token dari penyedia' %>">
+            <label style="display:flex;gap:8px;align-items:center;font-weight:400;margin-top:6px">
+              <input type="checkbox" name="wa_token_kosong" value="1" style="width:auto"> Hapus token
+            </label>
+          </div>
+          <div class="form-dua">
+            <div class="form-baris">
+              <label for="wa_api_url">URL API (kosongkan = bawaan penyedia)</label>
+              <input type="text" id="wa_api_url" name="wa_api_url" value="<%= s.wa_api_url || '' %>" placeholder="https://...">
+            </div>
+            <div class="form-baris">
+              <label for="wa_pengirim">Nomor pengirim (opsional)</label>
+              <input type="text" id="wa_pengirim" name="wa_pengirim" value="<%= s.wa_pengirim || '' %>">
+            </div>
+          </div>
+          <div class="form-dua">
+            <label style="display:flex;gap:9px;align-items:center;font-weight:400">
+              <input type="checkbox" name="wa_otomatis_tagihan" value="1" style="width:auto" <%= s.wa_otomatis_tagihan === '1' ? 'checked' : '' %>> Kirim saat tagihan dibuat
+            </label>
+            <label style="display:flex;gap:9px;align-items:center;font-weight:400">
+              <input type="checkbox" name="wa_otomatis_bayar" value="1" style="width:auto" <%= s.wa_otomatis_bayar === '1' ? 'checked' : '' %>> Kirim saat pembayaran diterima
+            </label>
+          </div>
+          <label style="display:flex;gap:9px;align-items:center;font-weight:400">
+            <input type="checkbox" name="wa_otomatis_pengingat" value="1" style="width:auto" <%= s.wa_otomatis_pengingat === '1' ? 'checked' : '' %>>
+            Kirim pengingat tunggakan otomatis (sekali sehari)
+          </label>
+          <div class="form-dua">
+            <div class="form-baris">
+              <label for="wa_pengingat_hari">Pengingat H- (hari sebelum jatuh tempo)</label>
+              <input type="number" id="wa_pengingat_hari" name="wa_pengingat_hari" min="0" max="30" value="<%= s.wa_pengingat_hari || 3 %>">
+            </div>
+            <div class="form-baris">
+              <label for="wa_jam_kirim">Jam kirim</label>
+              <input type="time" id="wa_jam_kirim" name="wa_jam_kirim" value="<%= s.wa_jam_kirim || '09:00' %>">
+            </div>
+          </div>
+          <div class="form-aksi"><button class="btn btn-utama" type="submit">💾 Simpan</button></div>
+        </form>
+      </div>
+    </section>
+    <section class="kartu">
+      <div class="kepala-kartu"><h2>Antrean Pesan</h2>
+        <span class="huruf-kecil">
+          <%= waRingkas.antri %> antri · <%= waRingkas.terkirim %> terkirim · <%= waRingkas.gagal %> gagal (7 hari)
+          <form method="post" action="<%= base %>/pengaturan/wa-kirim" style="display:inline">
+            <button class="btn btn-kecil" type="submit">📤 Kirim antrean</button>
+          </form>
+        </span>
+      </div>
+      <div class="bungkus-tabel">
+        <table class="tabel">
+          <thead><tr><th>Tujuan</th><th>Jenis</th><th>Status</th><th>Isi</th></tr></thead>
+          <tbody>
+            <% if (!waAntrean.length) { %><tr><td colspan="4" class="kosong">Belum ada pesan.</td></tr><% } %>
+            <% waAntrean.forEach(function (w) { %>
+              <tr>
+                <td class="kecil"><%= w.tujuan %></td>
+                <td class="kecil"><%= w.jenis || '-' %></td>
+                <td><span class="badge <%= w.status === 'terkirim' ? 'badge-hijau' : (w.status === 'gagal' ? 'badge-merah' : 'badge-abu') %>"><%= w.status %></span>
+                  <% if (w.galat) { %><div class="kecil"><%= w.galat %></div><% } %></td>
+                <td class="kecil"><%= (w.isi || '').slice(0, 90) %>…
+                  <div class="kecil"><a href="https://wa.me/<%= h.normalWa(w.tujuan) %>?text=<%= encodeURIComponent(w.isi || '') %>" target="_blank" rel="noopener">kirim manual wa.me</a></div>
+                </td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+      <% if (waRingkas.terakhir) { %><p class="huruf-kecil" style="padding:10px 16px">Terakhir: <%= waRingkas.terakhir %></p><% } %>
+    </section>
+  </div>
+<% } %>
+
+<% if (bagian === 'bayar') { %>
+  <div class="grid grid-2">
+    <section class="kartu">
+      <div class="kepala-kartu"><h2>Pembayaran Online Pelanggan</h2>
+        <span class="badge <%= bayarSiap ? 'badge-hijau' : 'badge-abu' %>"><%= bayarSiap ? 'siap' : 'belum siap' %></span>
+      </div>
+      <div class="isi-kartu">
+        <form class="form" method="post" action="<%= base %>/pengaturan/simpan">
+          <input type="hidden" name="bagian" value="bayar">
+          <label style="display:flex;gap:9px;align-items:center;font-weight:600">
+            <input type="checkbox" name="bayar_aktif" value="1" style="width:auto" <%= s.bayar_aktif === '1' ? 'checked' : '' %>>
+            Aktifkan halaman bayar online (dapat dibuka pelanggan tanpa login)
+          </label>
+          <div class="form-baris">
+            <label for="bayar_penyedia">Penyedia</label>
+            <select id="bayar_penyedia" name="bayar_penyedia">
+              <option value="manual" <%= s.bayar_penyedia === 'manual' ? 'selected' : '' %>>Manual — transfer + unggah bukti, admin memverifikasi</option>
+              <option value="tripay" <%= s.bayar_penyedia === 'tripay' ? 'selected' : '' %>>Tripay</option>
+              <option value="midtrans" <%= s.bayar_penyedia === 'midtrans' ? 'selected' : '' %>>Midtrans (Snap)</option>
+            </select>
+          </div>
+          <div class="form-baris">
+            <label for="bayar_mode">Mode</label>
+            <select id="bayar_mode" name="bayar_mode">
+              <option value="sandbox" <%= s.bayar_mode !== 'production' ? 'selected' : '' %>>Sandbox (uji)</option>
+              <option value="production" <%= s.bayar_mode === 'production' ? 'selected' : '' %>>Production</option>
+            </select>
+          </div>
+          <div class="form-dua">
+            <div class="form-baris">
+              <label for="bayar_merchant">Merchant code (Tripay)</label>
+              <input type="text" id="bayar_merchant" name="bayar_merchant" value="<%= s.bayar_merchant || '' %>">
+            </div>
+            <div class="form-baris">
+              <label for="bayar_api_key">API key / Server key</label>
+              <input type="text" id="bayar_api_key" name="bayar_api_key" placeholder="<%= s.bayar_api_key ? 'sudah diisi' : '' %>">
+            </div>
+          </div>
+          <div class="form-baris">
+            <label for="bayar_private_key">Private key (Tripay)</label>
+            <input type="text" id="bayar_private_key" name="bayar_private_key" placeholder="<%= s.bayar_private_key ? 'sudah diisi' : '' %>">
+            <label style="display:flex;gap:8px;align-items:center;font-weight:400;margin-top:6px">
+              <input type="checkbox" name="bayar_kunci_kosong" value="1" style="width:auto"> Hapus semua kunci di atas
+            </label>
+          </div>
+          <div class="form-baris">
+            <label for="bayar_instruksi">Instruksi pembayaran manual</label>
+            <textarea id="bayar_instruksi" name="bayar_instruksi" style="min-height:70px"><%= s.bayar_instruksi || '' %></textarea>
+          </div>
+          <div class="form-aksi"><button class="btn btn-utama" type="submit">💾 Simpan</button></div>
+        </form>
+      </div>
+    </section>
+    <section class="kartu">
+      <div class="kepala-kartu"><h2>URL Callback</h2></div>
+      <div class="isi-kartu">
+        <p class="huruf-kecil">Masukkan URL ini di dashboard gateway. Callback diverifikasi memakai tanda tangan;
+          callback tanpa tanda tangan sah ditolak.</p>
+        <dl class="rincian">
+          <div class="rincian-baris"><dt>Tripay</dt><dd><code>POST /callback/bayar/tripay</code></dd></div>
+          <div class="rincian-baris"><dt>Midtrans</dt><dd><code>POST /callback/bayar/midtrans</code></dd></div>
+        </dl>
+        <div class="petunjuk antar-blok">
+          Halaman publik: <a href="<%= base %>/bayar" target="_blank" rel="noopener"><%= base %>/bayar</a><br>
+          Verifikasi bukti oleh admin: <a href="<%= base %>/pembayaran-online">Pembayaran Online</a>
+        </div>
+        <div class="petunjuk antar-blok huruf-kecil">
+          <b>Jujur:</b> Tripay &amp; Midtrans baru diuji dengan server tiruan (tanda tangan dihitung ulang),
+          belum dengan kredensial asli. Gunakan mode sandbox lebih dulu.
+        </div>
+      </div>
+    </section>
+  </div>
+<% } %>
+
+<% if (bagian === 'acs') { %>
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>ACS / GenieACS</h2>
+      <span class="badge <%= acsSiap ? 'badge-hijau' : 'badge-abu' %>"><%= acsSiap ? 'terhubung' : 'belum siap' %></span>
+    </div>
+    <div class="isi-kartu">
+      <% if (acsAlasan) { %><div class="pesan pesan-galat"><span>ℹ️</span><%= acsAlasan %></div><% } %>
+      <form class="form" method="post" action="<%= base %>/pengaturan/simpan">
+        <input type="hidden" name="bagian" value="acs">
+        <label style="display:flex;gap:9px;align-items:center;font-weight:600">
+          <input type="checkbox" name="acs_aktif" value="1" style="width:auto" <%= s.acs_aktif === '1' ? 'checked' : '' %>> Aktifkan ACS
+        </label>
+        <div class="form-baris">
+          <label for="acs_url">Alamat NBI GenieACS</label>
+          <input type="text" id="acs_url" name="acs_url" value="<%= s.acs_url || '' %>" placeholder="http://127.0.0.1:7557">
+        </div>
+        <div class="form-tiga">
+          <div class="form-baris">
+            <label for="acs_user">User (opsional)</label>
+            <input type="text" id="acs_user" name="acs_user" value="<%= s.acs_user || '' %>">
+          </div>
+          <div class="form-baris">
+            <label for="acs_password">Password</label>
+            <input type="text" id="acs_password" name="acs_password" placeholder="<%= s.acs_password ? 'sudah diisi' : '' %>">
+          </div>
+          <div class="form-baris">
+            <label for="acs_timeout">Timeout (ms)</label>
+            <input type="number" id="acs_timeout" name="acs_timeout" min="1000" max="60000" value="<%= s.acs_timeout || 8000 %>">
+          </div>
+        </div>
+        <label style="display:flex;gap:8px;align-items:center;font-weight:400">
+          <input type="checkbox" name="acs_sandi_kosong" value="1" style="width:auto"> Hapus password ACS
+        </label>
+        <div class="form-aksi">
+          <button class="btn btn-utama" type="submit">💾 Simpan</button>
+          <a class="btn" href="<%= base %>/acs">Buka menu ACS</a>
+        </div>
+      </form>
+      <div class="petunjuk antar-blok huruf-kecil">
+        Menu ACS dipakai untuk melihat perangkat, mengubah SSID/password WiFi
+        (<b>index SSID 1 = 2,4G, index 5 = 5G</b>), meminta refresh, dan reboot.
+        Perintah ke GenieACS hanya berupa permintaan — hasil sebenarnya terlihat setelah
+        perangkat melakukan inform.
+      </div>
+    </div>
+  </section>
+<% } %>
+
+<% if (bagian === 'template') { %>
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Template Pesan</h2></div>
+    <div class="isi-kartu">
+      <form class="form" method="post" action="<%= base %>/pengaturan/simpan">
+        <input type="hidden" name="bagian" value="template">
+        <div class="petunjuk">
+          Placeholder yang dikenali: <code>%nama%</code>, <code>%bulan%</code>, <code>%nominal%</code>,
+          <code>%jatuh_tempo%</code>, <code>%kode%</code>, <code>%profil%</code>, <code>%harga%</code>,
+          <code>%masa_aktif%</code>, <code>%nama_app%</code>. Pesan dipakai saat admin menekan tombol
+          "Kirim pengingat WhatsApp" (membuka WhatsApp/web dengan pesan siap kirim).
+        </div>
+        <div class="form-baris">
+          <label for="pesan_tagihan">Pesan tagihan</label>
+          <textarea id="pesan_tagihan" name="pesan_tagihan"><%= s.pesan_tagihan %></textarea>
+        </div>
+        <div class="form-baris">
+          <label for="pesan_pembayaran">Pesan pembayaran diterima</label>
+          <textarea id="pesan_pembayaran" name="pesan_pembayaran"><%= s.pesan_pembayaran %></textarea>
+        </div>
+        <div class="form-baris">
+          <label for="pesan_voucher">Pesan voucher</label>
+          <textarea id="pesan_voucher" name="pesan_voucher"><%= s.pesan_voucher %></textarea>
+        </div>
+        <div class="form-dua">
+          <div class="form-baris">
+            <label for="login_catatan">Catatan di halaman login</label>
+            <input type="text" id="login_catatan" name="login_catatan" value="<%= s.login_catatan %>">
+          </div>
+          <div class="form-baris">
+            <label for="payung_hukum">Payung hukum / catatan layanan</label>
+            <input type="text" id="payung_hukum" name="payung_hukum" value="<%= s.payung_hukum %>">
+          </div>
+        </div>
+        <div class="form-aksi"><button class="btn btn-utama" type="submit">💾 Simpan Template</button></div>
+      </form>
+    </div>
+  </section>
+<% } %>
+
+<% if (bagian === 'sistem') { %>
+  <div class="grid grid-2">
+    <section class="kartu">
+      <div class="kepala-kartu"><h2>Informasi Sistem</h2></div>
+      <div class="isi-kartu">
+        <dl class="rincian">
+          <div class="rincian-baris"><dt>Versi aplikasi</dt><dd>v<%= versi %></dd></div>
+          <div class="rincian-baris"><dt>Nama aplikasi</dt><dd><%= s.nama_app %></dd></div>
+          <div class="rincian-baris"><dt>Penyimpanan berkas</dt><dd><%= proxyMedia ? 'Media platform (cloud)' : 'Folder lokal public/unggahan' %></dd></div>
+          <div class="rincian-baris"><dt>Ukuran database</dt><dd><%= h.ukuran(ukuranDb) %></dd></div>
+          <div class="rincian-baris"><dt>Jumlah pengguna</dt><dd><%= jumlah.pengguna %></dd></div>
+          <div class="rincian-baris"><dt>Jumlah member</dt><dd><%= jumlah.pelanggan %></dd></div>
+          <div class="rincian-baris"><dt>Jumlah tagihan</dt><dd><%= jumlah.tagihan %></dd></div>
+          <div class="rincian-baris"><dt>Jumlah voucher</dt><dd><%= jumlah.voucher %></dd></div>
+          <div class="rincian-baris"><dt>Baris log aktivitas</dt><dd><%= jumlah.log %></dd></div>
+        </dl>
+      </div>
+    </section>
+    <section class="kartu">
+      <div class="kepala-kartu"><h2>Cadangan &amp; Pemeliharaan</h2></div>
+      <div class="isi-kartu">
+        <div class="petunjuk">
+          <b>Cadangan database</b> (jalankan di server tempat aplikasi dipasang):<br>
+          <pre style="white-space:pre-wrap;margin:6px 0 0">sqlite3 data/billing.db ".backup 'backup-$(date +%F).db'"</pre>
+          Salin juga folder <code>public/unggahan/</code> bila ada berkas unggahan lokal.
+        </div>
+        <div class="petunjuk antar-blok">
+          <b>Pemasangan ulang / pindah server:</b> salin seluruh folder aplikasi (termasuk <code>data/</code>),
+          lalu jalankan <code>npm install --omit=dev</code> dan <code>npm start</code>.
+        </div>
+        <div class="petunjuk antar-blok">
+          Aplikasi berjalan dengan Node.js 20 atau 22 (LTS). Lihat <code>docs/PASANG-SERVER.md</code> untuk
+          langkah lengkap termasuk layanan systemd dan proksi web.
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <% if (pembaruan) { %>
+    <section class="kartu antar-blok">
+      <div class="kepala-kartu">
+        <h2>Pembaruan Aplikasi (GitHub)</h2>
+        <span class="huruf-kecil">terpasang v<%= versi %></span>
+      </div>
+      <div class="isi-kartu">
+        <% if (!pembaruan.repo) { %>
+          <div class="petunjuk">
+            <b>Pembaruan otomatis belum tersedia.</b><br>
+            <%= pembaruan.pesan %>
+          </div>
+          <div class="petunjuk antar-blok">
+            <b>Pasang dari GitHub (sekali saja):</b>
+            <pre style="white-space:pre-wrap;margin:6px 0 0">git clone &lt;alamat repo&gt; /opt/billing
+cd /opt/billing &amp;&amp; npm install --omit=dev
+PORT=3005 npm start</pre>
+            Setelah dipasang dengan cara itu, tombol <b>Perbarui</b> di halaman ini muncul dan
+            pembaruan berikutnya cukup satu klik. Database di folder <code>data/</code> tidak
+            pernah ikut berubah.
+          </div>
+        <% } else { %>
+          <dl class="rincian">
+            <div class="rincian-baris"><dt>Folder aplikasi</dt><dd><code><%= pembaruan.folder %></code></dd></div>
+            <div class="rincian-baris"><dt>Repositori</dt><dd><%= pembaruan.remote %></dd></div>
+            <div class="rincian-baris"><dt>Cabang</dt><dd><%= pembaruan.cabang || '-' %></dd></div>
+            <div class="rincian-baris"><dt>Versi terpasang</dt><dd>v<%= versi %> · <code><%= pembaruan.komit %></code> <%= pembaruan.tanggal ? '(' + h.tanggalLabel(String(pembaruan.tanggal).slice(0, 10)) + ')' : '' %></dd></div>
+            <% if (pembaruan.pesanKomit) { %>
+              <div class="rincian-baris"><dt>Komit terakhir</dt><dd><%= pembaruan.pesanKomit %></dd></div>
+            <% } %>
+          </dl>
+
+          <% if (pembaruan.kotor.length) { %>
+            <div class="pesan pesan-galat antar-blok"><span>⚠️</span>
+              Ada berkas yang diubah lokal (<%= pembaruan.kotor.length %>): <%= pembaruan.kotor.join('; ') %>.
+              Pembaruan otomatis ditolak supaya perubahan Anda tidak tertimpa.
+            </div>
+          <% } %>
+
+          <div class="form-aksi antar-blok">
+            <form method="post" action="<%= base %>/pengaturan/pembaruan/cek">
+              <button class="btn" type="submit">🔍 Cek pembaruan</button>
+            </form>
+            <% if (pembaruan.bisaTarik) { %>
+              <form method="post" action="<%= base %>/pengaturan/pembaruan/tarik"
+                    onsubmit="return confirm('Tarik pembaruan dari GitHub sekarang? Data pelanggan (folder data/) tidak disentuh, tetapi aplikasi perlu dijalankan ulang setelahnya.')">
+                <button class="btn btn-utama" type="submit">⬇️ Perbarui sekarang</button>
+              </form>
+            <% } %>
+            <% if (pembaruan.bisaMulaiUlang) { %>
+              <form method="post" action="<%= base %>/pengaturan/pembaruan/mulai-ulang"
+                    onsubmit="return confirm('Mulai ulang aplikasi sekarang? Pengguna akan terputus beberapa detik.')">
+                <button class="btn" type="submit">🔄 Mulai ulang aplikasi</button>
+              </form>
+            <% } %>
+          </div>
+
+          <% if (s.pembaruan_cek) { %>
+            <div class="petunjuk antar-blok"><b>Cek terakhir:</b> <%= s.pembaruan_cek %>
+              <% if (s.pembaruan_cek_kapan) { %><span class="huruf-kecil">(<%= String(s.pembaruan_cek_kapan).slice(0, 16).replace('T', ' ') %> UTC)</span><% } %>
+            </div>
+          <% } %>
+          <% if (s.pembaruan_hasil) { %>
+            <div class="petunjuk antar-blok"><b>Pembaruan terakhir:</b> <%= s.pembaruan_hasil %>
+              <% if (s.pembaruan_kapan) { %><span class="huruf-kecil">(<%= String(s.pembaruan_kapan).slice(0, 16).replace('T', ' ') %> UTC)</span><% } %>
+              <% if (s.pembaruan_berkas) { %><br><span class="huruf-kecil">Berkas berubah: <%= s.pembaruan_berkas %></span><% } %>
+            </div>
+          <% } %>
+
+          <div class="petunjuk antar-blok huruf-kecil">
+            Pembaruan memakai <code>git pull --ff-only</code> lalu <code>npm install --omit=dev</code> bila
+            dependensi berubah. Folder <code>data/</code> (database &amp; unggahan) diabaikan Git sehingga
+            data pelanggan tidak pernah tertimpa. Bila muncul perubahan skema, migrasi berjalan otomatis
+            saat aplikasi dijalankan ulang.
+          </div>
+        <% } %>
+      </div>
+    </section>
+  <% } %>
+<% } %>
+<%- include('../partials/kaki') %>

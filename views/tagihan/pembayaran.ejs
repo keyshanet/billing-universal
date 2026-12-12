@@ -1,0 +1,112 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div>
+    <h1>Pembayaran</h1>
+    <p>Penerimaan uang dari member. Hari ini: <b><%= h.rupiah(hariIni.total) %></b> dari <%= hariIni.jumlah %> transaksi · saldo kas <b><%= h.rupiah(saldoKas) %></b></p>
+  </div>
+  <div class="aksi-kepala">
+    <a class="btn" href="<%= base %>/pembayaran/export?pemisah=,">⬇️ Export CSV</a>
+    <a class="btn" href="<%= base %>/laporan">📈 Laporan</a>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Catat Pembayaran</h2></div>
+    <div class="isi-kartu">
+      <form class="form" method="post" action="<%= base %>/pembayaran/catat">
+        <div class="form-baris">
+          <label for="pelanggan_id">Member</label>
+          <select id="pelanggan_id" name="pelanggan_id" required>
+            <option value="">— pilih member —</option>
+            <% pelangganList.forEach(function (p) { %>
+              <option value="<%= p.id %>"><%= p.kode %> · <%= p.nama %></option>
+            <% }); %>
+          </select>
+        </div>
+        <div class="form-dua">
+          <div class="form-baris">
+            <label for="nominal">Nominal</label>
+            <input type="text" id="nominal" name="nominal" placeholder="150000" required>
+          </div>
+          <div class="form-baris">
+            <label for="bulan">Khusus bulan (opsional)</label>
+            <input type="month" id="bulan" name="bulan">
+            <small>Kosong = otomatis ke tagihan terlama.</small>
+          </div>
+        </div>
+        <div class="form-dua">
+          <div class="form-baris">
+            <label for="metode">Metode</label>
+            <select id="metode" name="metode">
+              <option value="tunai">Tunai</option>
+              <option value="transfer">Transfer bank</option>
+              <option value="qris">QRIS</option>
+              <option value="e-wallet">E-wallet</option>
+            </select>
+          </div>
+          <div class="form-baris">
+            <label for="keterangan">Keterangan</label>
+            <input type="text" id="keterangan" name="keterangan" placeholder="opsional">
+          </div>
+        </div>
+        <div class="form-aksi"><button class="btn btn-utama" type="submit">💵 Simpan Pembayaran</button></div>
+      </form>
+
+      <div class="antar-blok">
+        <div class="huruf-kecil" style="font-weight:700;margin-bottom:6px">Tagihan belum lunas (terlama dulu)</div>
+        <% belumBayar.slice(0, 8).forEach(function (t) { %>
+          <div class="baris-lencana">
+            <div class="kiri"><b><%= t.nama_pelanggan %></b><span><%= t.nomor || '' %> · <%= h.bulanLabel(t.bulan) %> · jatuh tempo <%= h.tanggalLabel(t.jatuh_tempo) %></span></div>
+            <a class="btn btn-kecil" href="<%= base %>/tagihan/<%= t.id %>">Kasir</a>
+          </div>
+        <% }); %>
+        <% if (!belumBayar.length) { %><p class="huruf-kecil">Semua tagihan sudah lunas. 🎉</p><% } %>
+      </div>
+    </div>
+  </section>
+
+  <section class="kartu">
+    <div class="kepala-kartu">
+      <h2>Riwayat Pembayaran</h2>
+      <span class="huruf-kecil"><%= rows.length %> baris · total <%= h.rupiah(total) %></span>
+    </div>
+    <form class="isi-kartu saring" method="get" action="<%= base %>/pembayaran" style="border-bottom:1px solid var(--garis)">
+      <div class="form-baris" style="flex:1;min-width:150px">
+        <label>Cari</label>
+        <input type="search" name="q" value="<%= q %>" placeholder="Nama / ref">
+      </div>
+      <div class="form-baris"><label>Dari</label><input type="date" name="dari" value="<%= dari %>"></div>
+      <div class="form-baris"><label>Sampai</label><input type="date" name="sampai" value="<%= sampai %>"></div>
+      <button class="btn btn-utama" type="submit">Saring</button>
+    </form>
+    <div class="bungkus-tabel">
+      <table class="tabel">
+        <thead><tr><th>Tanggal</th><th>Ref</th><th>Member</th><th>Invoice</th><th>Metode</th><th>Petugas</th><th class="kanan">Nominal</th><th class="kanan">Aksi</th></tr></thead>
+        <tbody>
+          <% if (!rows.length) { %><tr><td colspan="8" class="kosong">Belum ada pembayaran pada saringan ini.</td></tr><% } %>
+          <% rows.forEach(function (p) { %>
+            <tr>
+              <td><%= h.tanggalLabel(p.tanggal) %><div class="kecil"><%= String(p.created_at || '').slice(11, 16) %></div></td>
+              <td><%= p.ref %></td>
+              <td><%= p.nama_pelanggan || '-' %><div class="kecil"><%= p.kode_pelanggan || '' %></div></td>
+              <td><%= p.nomor_tagihan || '-' %><div class="kecil"><%= p.bulan ? h.bulanSingkat(p.bulan) : '' %></div></td>
+              <td><%= p.metode %></td>
+              <td><%= p.petugas || '-' %></td>
+              <td class="kanan"><b><%= h.rupiah(p.nominal) %></b></td>
+              <td class="aksi-baris">
+                <% if (user.role === 'admin') { %>
+                  <form method="post" action="<%= base %>/pembayaran/<%= p.id %>/batal" style="display:inline"
+                        data-konfirmasi="Batalkan pembayaran <%= p.ref %>? Tagihan akan dihitung ulang dan baris kasnya dihapus.">
+                    <button class="btn btn-kecil btn-bahaya" type="submit">Batalkan</button>
+                  </form>
+                <% } %>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+<%- include('../partials/kaki') %>

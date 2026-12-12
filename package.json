@@ -1,0 +1,33 @@
+{
+  "name": "billing-universal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Billing Universal - aplikasi billing ISP/internet white-label",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/smoke.js",
+    "test:visual": "node test/visual.js",
+    "test:subpath": "node test/subpath.js",
+    "test:router": "node test/router.js",
+    "test:migrasi": "node test/migrasi.js",
+    "test:lisensi": "node test/lisensi.js",
+    "test:terpusat": "node test/terpusat.js",
+    "test:uji": "node test/uji-coba.js",
+    "test:pembaruan": "node test/pembaruan.js",
+    "test:semua": "node test/migrasi.js && node test/smoke.js && node test/router.js && node test/lisensi.js && node test/terpusat.js && node test/tenant-perpanjang.js && node test/uji-coba.js && node test/pembaruan.js && node test/fitur-baru.js && node test/hp.js && node test/visual.js && node test/subpath.js",
+    "ikon": "node tools/buat-ikon.js",
+    "test:fitur": "node test/fitur-baru.js",
+    "test:tenant": "node test/tenant-perpanjang.js",
+    "test:hp": "node test/hp.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "better-sqlite3": "12.9.0",
+    "ejs": "^3.1.10",
+    "express": "^4.21.2",
+    "multer": "^1.4.5-lts.1"
+  }
+}

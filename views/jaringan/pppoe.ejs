@@ -1,0 +1,184 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div><h1>Akun PPPoE</h1><p><%= ringkas.total %> akun · <%= ringkas.online %> online · <%= ringkas.offline %> offline · <%= ringkas.suspend %> isolir</p></div>
+  <div class="aksi-kepala">
+    <a class="btn" href="<%= base %>/pppoe/export?pemisah=,">⬇️ Export CSV</a>
+    <% if (user.role === 'admin') { %>
+      <a class="btn" href="<%= base %>/pppoe/bandingkan">🔍 Bandingkan dengan Router</a>
+      <form method="post" action="<%= base %>/pppoe/sinkron-router" style="display:inline"
+            data-konfirmasi="Buat/samakan SEMUA akun PPPoE &amp; Paket Internet ke router sekarang?">
+        <button class="btn" type="submit">🔄 Sinkronkan ke Router</button>
+      </form>
+    <% } %>
+    <a class="btn btn-utama" href="<%= base %>/pppoe#form-akun">+ Tambah Akun</a>
+  </div>
+</div>
+
+<% if (user.role === 'admin') { %>
+  <div class="chip-baris">
+    <span class="chip">Sinkron ke router <b><%= router.aktif ? 'AKTIF' : 'mati' %></b></span>
+    <span class="chip">Sumber kredensial <b><%= router.sumber %></b></span>
+    <span class="chip">Sesi dari router <b><%= router.sesiRouter %></b></span>
+    <span class="chip">Sinkron terakhir <b><%= router.terakhirSukses || 'belum pernah' %></b></span>
+    <% if (router.gagal) { %><span class="chip" style="border-color:#f6c6c1;color:var(--merah)">Galat: <b><%= router.gagal %></b></span><% } %>
+    <a class="chip" href="<%= base %>/pengaturan?bagian=integrasi">Atur ›</a>
+  </div>
+<% } %>
+
+<section class="kartu">
+  <form class="isi-kartu saring" method="get" action="<%= base %>/pppoe" style="border-bottom:1px solid var(--garis)">
+    <div class="form-baris" style="flex:1;min-width:180px">
+      <label>Cari</label>
+      <input type="search" name="q" value="<%= q %>" placeholder="Username / nama pelanggan / IP">
+    </div>
+    <div class="form-baris">
+      <label>Status</label>
+      <select name="status">
+        <option value="semua" <%= status === 'semua' ? 'selected' : '' %>>Semua</option>
+        <option value="online" <%= status === 'online' ? 'selected' : '' %>>Online</option>
+        <option value="offline" <%= status === 'offline' ? 'selected' : '' %>>Offline</option>
+        <option value="isolir" <%= status === 'isolir' ? 'selected' : '' %>>Isolir</option>
+        <option value="nonaktif" <%= status === 'nonaktif' ? 'selected' : '' %>>Nonaktif</option>
+      </select>
+    </div>
+    <div class="form-baris">
+      <label>NAS</label>
+      <select name="nas">
+        <option value="">Semua NAS</option>
+        <% nasList.forEach(function (n) { %>
+          <option value="<%= n.id %>" <%= String(nasId) === String(n.id) ? 'selected' : '' %>><%= n.nama %></option>
+        <% }); %>
+      </select>
+    </div>
+    <button class="btn btn-utama" type="submit">Saring</button>
+    <a class="btn" href="<%= base %>/pppoe">Reset</a>
+  </form>
+
+  <div class="bungkus-tabel">
+    <table class="tabel">
+      <thead><tr><th>Username</th><th>Password</th><th>Member</th><th>Paket</th><th>NAS</th><th>IP</th>
+        <th class="tengah">Koneksi</th><th class="tengah">Status</th><th class="tengah">Router</th><th class="kanan">Aksi</th></tr></thead>
+      <tbody>
+        <% if (!rows.length) { %><tr><td colspan="10" class="kosong">Belum ada akun PPPoE.</td></tr><% } %>
+        <% rows.forEach(function (a) { %>
+          <tr>
+            <td><b><%= a.username %></b><div class="kecil"><%= a.kecepatan || '' %><%= a.expired_at ? ' · s/d ' + h.tanggalLabel(a.expired_at) : '' %></div></td>
+            <td><%= a.password || '(kosong)' %></td>
+            <td><%= a.nama_pelanggan || '-' %><div class="kecil"><%= a.kode_pelanggan || '' %></div></td>
+            <td><%= a.nama_paket || '-' %></td>
+            <td><%= a.nama_nas || '-' %></td>
+            <td><%= a.framed_ip || a.ip_static || '-' %></td>
+            <td class="tengah">
+              <% if (a.online) { %><span class="badge badge-hijau">online</span><div class="kecil"><%= h.durasi(Math.floor((Date.now() - new Date(String(a.mulai || '').replace(' ', 'T')).getTime()) / 1000)) %></div>
+              <% } else { %><span class="badge badge-abu">offline</span><% } %>
+            </td>
+            <td class="tengah">
+              <span class="badge <%= a.status === 'aktif' ? 'badge-hijau' : (a.status === 'isolir' ? 'badge-merah' : 'badge-abu') %>"><%= a.status %></span>
+            </td>
+            <td class="tengah">
+              <% if (a.router_id) { %><span class="badge badge-hijau" title="Secret sudah ada di router (id <%= a.router_id %>)">tersinkron</span>
+              <% } else { %><span class="badge badge-abu">belum</span><% } %>
+              <div class="kecil"><%= a.sinkron_at ? h.waktuLalu(a.sinkron_at) : '' %></div>
+            </td>
+            <td class="aksi-baris">
+              <% if (bolehUbah) { %>
+                <a class="btn btn-kecil" href="<%= base %>/pppoe?edit=<%= a.id %>#form-akun">✏️</a>
+                <% if (user.role === 'admin') { %>
+                  <form method="post" action="<%= base %>/pppoe/<%= a.id %>/hapus" style="display:inline"
+                        data-konfirmasi="Hapus akun PPPoE <%= a.username %> di aplikasi? (secret di router hanya ikut terhapus bila kotaknya dicentang)">
+                    <label class="huruf-kecil" style="display:block;margin:2px 0">
+                      <input type="checkbox" name="hapus_di_router" value="1" style="width:auto"> hapus di router
+                    </label>
+                    <button class="btn btn-kecil btn-bahaya" type="submit">🗑</button>
+                  </form>
+                <% } %>
+              <% } %>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="kartu antar-blok" id="form-akun">
+  <div class="kepala-kartu"><h2><%= edit ? 'Ubah Akun ' + edit.username : 'Tambah Akun PPPoE' %></h2></div>
+  <div class="isi-kartu">
+    <% if (!bolehUbah) { %><p class="huruf-kecil">Hanya admin/operator yang bisa mengubah akun PPPoE.</p><% } else { %>
+    <form class="form" method="post" action="<%= base %>/pppoe/simpan">
+      <input type="hidden" name="id" value="<%= edit ? edit.id : '' %>">
+      <div class="form-tiga">
+        <div class="form-baris">
+          <label for="username">Username PPPoE</label>
+          <input type="text" id="username" name="username" value="<%= edit ? edit.username : '' %>" required>
+        </div>
+        <div class="form-baris">
+          <label for="password">Password PPPoE</label>
+          <input type="text" id="password" name="password" value="<%= edit ? (edit.password || '') : '' %>">
+          <small>Harus sama dengan password di router/CPE.</small>
+        </div>
+        <div class="form-baris">
+          <label for="status">Status</label>
+          <select id="status" name="status">
+            <option value="aktif" <%= edit && edit.status === 'aktif' ? 'selected' : '' %>>Aktif</option>
+            <option value="isolir" <%= edit && edit.status === 'isolir' ? 'selected' : '' %>>Isolir</option>
+            <option value="nonaktif" <%= edit && edit.status === 'nonaktif' ? 'selected' : '' %>>Nonaktif</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-tiga">
+        <div class="form-baris">
+          <label for="pelanggan_id">Member</label>
+          <select id="pelanggan_id" name="pelanggan_id">
+            <option value="">— tanpa member —</option>
+            <% pelangganList.forEach(function (p) { %>
+              <option value="<%= p.id %>" <%= edit && String(edit.pelanggan_id) === String(p.id) ? 'selected' : '' %>><%= p.kode %> · <%= p.nama %></option>
+            <% }); %>
+          </select>
+        </div>
+        <div class="form-baris">
+          <label for="paket_id">Paket</label>
+          <select id="paket_id" name="paket_id">
+            <option value="">— tanpa paket —</option>
+            <% paketList.forEach(function (p) { %>
+              <option value="<%= p.id %>" <%= edit && String(edit.paket_id) === String(p.id) ? 'selected' : '' %>><%= p.nama %></option>
+            <% }); %>
+          </select>
+        </div>
+        <div class="form-baris">
+          <label for="nas_id">NAS / router</label>
+          <select id="nas_id" name="nas_id">
+            <option value="">— belum dipilih —</option>
+            <% nasList.forEach(function (n) { %>
+              <option value="<%= n.id %>" <%= edit && String(edit.nas_id) === String(n.id) ? 'selected' : '' %>><%= n.nama %></option>
+            <% }); %>
+          </select>
+        </div>
+      </div>
+      <div class="form-tiga">
+        <div class="form-baris">
+          <label for="ip_static">IP statis</label>
+          <input type="text" id="ip_static" name="ip_static" value="<%= edit ? (edit.ip_static || '') : '' %>" placeholder="10.10.0.5">
+        </div>
+        <div class="form-baris">
+          <label for="kecepatan">Kecepatan (rate limit)</label>
+          <input type="text" id="kecepatan" name="kecepatan" value="<%= edit ? (edit.kecepatan || '') : '' %>" placeholder="10M/10M">
+        </div>
+        <div class="form-baris">
+          <label for="expired_at">Masa aktif sampai</label>
+          <input type="date" id="expired_at" name="expired_at" value="<%= edit ? (edit.expired_at || '') : '' %>">
+        </div>
+      </div>
+      <div class="form-baris">
+        <label for="keterangan">Keterangan</label>
+        <input type="text" id="keterangan" name="keterangan" value="<%= edit ? (edit.keterangan || '') : '' %>">
+      </div>
+      <div class="form-aksi">
+        <button class="btn btn-utama" type="submit">💾 Simpan Akun</button>
+        <% if (edit) { %><a class="btn" href="<%= base %>/pppoe">Batal</a><% } %>
+      </div>
+    </form>
+    <% } %>
+  </div>
+</section>
+<%- include('../partials/kaki') %>

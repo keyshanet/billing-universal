@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pemasangan Awal · <%= set.nama_app %></title>
+<link rel="icon" href="<%= ikon.besar %>">
+<meta name="theme-color" content="<%= warna %>">
+<link rel="stylesheet" href="<%= base %>/css/style.css?v=<%= aset %>">
+<style>:root{--warna:<%= warna %>}</style>
+<%- include('partials/hp-css') %>
+</head>
+<body class="publik">
+<div class="kotak-publik">
+  <div class="merek-publik">
+    <span class="merek-logo"><img src="<%= ikon.besar %>" alt="Logo"></span>
+    <span class="merek-teks">
+      <strong>Pemasangan Awal</strong>
+      <small>Billing Universal</small>
+    </span>
+  </div>
+  <h1>Buat akun admin pertama</h1>
+  <p class="huruf-kecil">Halaman ini hanya muncul saat aplikasi belum punya pengguna. Setelah akun dibuat, halaman ini menutup sendiri.</p>
+  <% if (set.lisensi_mode === 'uji') { %>
+    <div class="pesan pesan-galat"><span>🧪</span>
+      Instalasi ini berjalan dalam <b>masa uji coba <%= set.lisensi_uji_hari || 14 %> hari</b>.
+      Setelah itu aplikasi terkunci sampai Anda memasukkan kode lisensi dari penjual
+      (halaman <b>Lisensi</b>, bisa dibuka tanpa login).
+    </div>
+  <% } %>
+  <% if (galat) { %><div class="pesan pesan-galat"><span>⚠️</span><%= galat %></div><% } %>
+  <form class="form" method="post" action="<%= base %>/setup">
+    <div class="form-baris">
+      <label for="nama_app">Nama aplikasi (bisa diganti nanti)</label>
+      <input type="text" id="nama_app" name="nama_app" value="<%= isian.nama_app || '' %>" placeholder="Contoh: Jaringan Cepat Net">
+    </div>
+    <div class="form-baris">
+      <label for="nama">Nama admin</label>
+      <input type="text" id="nama" name="nama" value="<%= isian.nama || '' %>" required>
+    </div>
+    <div class="form-dua">
+      <div class="form-baris">
+        <label for="email">Email (untuk masuk)</label>
+        <input type="email" id="email" name="email" value="<%= isian.email || '' %>" required>
+      </div>
+      <div class="form-baris">
+        <label for="no_wa">Nomor WhatsApp</label>
+        <input type="tel" id="no_wa" name="no_wa" value="<%= isian.no_wa || '' %>" placeholder="0812xxxxxxx">
+      </div>
+    </div>
+    <div class="form-baris">
+      <label for="sandi">Password (minimal 6 karakter)</label>
+      <div class="sandi-bungkus">
+        <input type="password" id="sandi" name="sandi" minlength="6" required>
+        <button type="button" class="sandi-lihat" data-lihat-sandi="sandi" title="Lihat password">👁</button>
+      </div>
+    </div>
+    <div class="form-aksi">
+      <button type="submit" class="btn btn-utama" style="width:100%;justify-content:center">Pasang &amp; Masuk</button>
+    </div>
+  </form>
+</div>
+<script src="<%= base %>/js/app.js?v=<%= aset %>"></script>
+</body>
+</html>

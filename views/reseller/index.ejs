@@ -1,0 +1,121 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div><h1>Reseller</h1><p><%= rows.length %> reseller · total saldo titipan <b><%= h.rupiah(totalSaldo) %></b></p></div>
+  <div class="aksi-kepala">
+    <a class="btn" href="<%= base %>/saldo">💰 Semua Saldo</a>
+    <a class="btn btn-utama" href="<%= base %>/reseller#form-reseller">+ Tambah Reseller</a>
+  </div>
+</div>
+
+<section class="kartu">
+  <div class="kepala-kartu"><h2>Daftar Reseller</h2></div>
+  <div class="bungkus-tabel">
+    <table class="tabel">
+      <thead><tr><th>Nama</th><th>Kontak</th><th class="tengah">Pelanggan</th><th class="tengah">Voucher</th>
+        <th class="kanan">Penjualan bulan ini</th><th class="kanan">Saldo</th><th class="tengah">Status</th><th class="kanan">Aksi</th></tr></thead>
+      <tbody>
+        <% if (!rows.length) { %><tr><td colspan="8" class="kosong">Belum ada reseller. Tambahkan mitra penjual voucher Anda.</td></tr><% } %>
+        <% rows.forEach(function (r) { %>
+          <tr>
+            <td><b><%= r.nama %></b><div class="kecil"><%= r.catatan || '' %></div></td>
+            <td><%= r.no_wa || '-' %><div class="kecil"><%= r.email %></div></td>
+            <td class="tengah"><%= r.jumlah_pelanggan %></td>
+            <td class="tengah"><%= r.jumlah_voucher %></td>
+            <td class="kanan"><%= h.rupiah(r.penjualan_bulan_ini) %></td>
+            <td class="kanan"><b><%= h.rupiah(r.saldo) %></b></td>
+            <td class="tengah"><span class="badge <%= r.status === 'aktif' ? 'badge-hijau' : 'badge-abu' %>"><%= r.status %></span></td>
+            <td class="aksi-baris">
+              <form method="post" action="<%= base %>/saldo/topup" style="display:inline-flex;gap:4px;align-items:center"
+                    data-konfirmasi="Tambah saldo untuk <%= r.nama %>?">
+                <input type="hidden" name="reseller_id" value="<%= r.id %>">
+                <input type="text" name="nominal" placeholder="nominal" style="width:110px" required>
+                <button class="btn btn-kecil" type="submit">Topup</button>
+              </form>
+              <a class="btn btn-kecil" href="<%= base %>/reseller?edit=<%= r.id %>#form-reseller">✏️</a>
+              <a class="btn btn-kecil" href="<%= base %>/saldo?reseller_id=<%= r.id %>">💰</a>
+              <form method="post" action="<%= base %>/reseller/<%= r.id %>/hapus" style="display:inline"
+                    data-konfirmasi="Hapus reseller <%= r.nama %>?">
+                <button class="btn btn-kecil btn-bahaya" type="submit">🗑</button>
+              </form>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="grid grid-2 antar-blok">
+  <section class="kartu" id="form-reseller">
+    <div class="kepala-kartu"><h2><%= edit ? 'Ubah ' + edit.nama : 'Tambah Reseller' %></h2></div>
+    <div class="isi-kartu">
+      <form class="form" method="post" action="<%= base %>/reseller/simpan">
+        <input type="hidden" name="id" value="<%= edit ? edit.id : '' %>">
+        <div class="form-dua">
+          <div class="form-baris">
+            <label for="nama">Nama reseller</label>
+            <input type="text" id="nama" name="nama" value="<%= edit ? edit.nama : '' %>" required>
+          </div>
+          <div class="form-baris">
+            <label for="email">Email (untuk login)</label>
+            <input type="email" id="email" name="email" value="<%= edit ? edit.email : '' %>" required>
+          </div>
+        </div>
+        <div class="form-tiga">
+          <div class="form-baris">
+            <label for="no_wa">Nomor WhatsApp</label>
+            <input type="tel" id="no_wa" name="no_wa" value="<%= edit ? (edit.no_wa || '') : '' %>">
+          </div>
+          <% if (!edit) { %>
+            <div class="form-baris">
+              <label for="sandi">Password awal</label>
+              <input type="text" id="sandi" name="sandi" placeholder="kosong = reseller123">
+            </div>
+          <% } else { %>
+            <div class="form-baris">
+              <label for="status">Status</label>
+              <select id="status" name="status">
+                <option value="aktif" <%= edit.status === 'aktif' ? 'selected' : '' %>>Aktif</option>
+                <option value="nonaktif" <%= edit.status === 'nonaktif' ? 'selected' : '' %>>Nonaktif</option>
+              </select>
+            </div>
+          <% } %>
+          <div class="form-baris">
+            <label for="catatan">Catatan</label>
+            <input type="text" id="catatan" name="catatan" value="<%= edit ? (edit.catatan || '') : '' %>">
+          </div>
+        </div>
+        <div class="form-aksi">
+          <button class="btn btn-utama" type="submit">💾 Simpan Reseller</button>
+          <% if (edit) { %><a class="btn" href="<%= base %>/reseller">Batal</a><% } %>
+        </div>
+      </form>
+      <div class="petunjuk antar-blok">
+        Reseller bisa masuk ke aplikasi untuk melihat pelanggan sendiri, menjual voucher (memotong saldo),
+        dan melihat laporan penjualannya.
+      </div>
+    </div>
+  </section>
+
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Mutasi Saldo Terbaru</h2></div>
+    <div class="bungkus-tabel">
+      <table class="tabel">
+        <thead><tr><th>Waktu</th><th>Reseller</th><th>Metode</th><th class="kanan">Nominal</th><th>Keterangan</th></tr></thead>
+        <tbody>
+          <% if (!mutasi.length) { %><tr><td colspan="5" class="kosong">Belum ada mutasi saldo.</td></tr><% } %>
+          <% mutasi.forEach(function (m) { %>
+            <tr>
+              <td><%= String(m.created_at || '').slice(0, 16) %></td>
+              <td><%= m.nama_reseller || '-' %></td>
+              <td><span class="badge badge-abu"><%= m.metode %></span></td>
+              <td class="kanan"><%= h.rupiah(m.nominal) %></td>
+              <td class="kecil"><%= m.keterangan || '-' %></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+<%- include('../partials/kaki') %>

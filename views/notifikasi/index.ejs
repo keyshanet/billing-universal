@@ -1,0 +1,43 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div>
+    <h1>Notifikasi</h1>
+    <p>Pemberitahuan di dalam aplikasi: pembayaran online masuk, antrean WhatsApp gagal, dan kejadian penting lain.</p>
+  </div>
+  <div class="aksi-kepala">
+    <form method="post" action="<%= base %>/notifikasi/baca">
+      <button class="btn" type="submit">✅ Tandai semua dibaca</button>
+    </form>
+  </div>
+</div>
+
+<% if (!rows.length) { %>
+  <div class="pesan pesan-sukses"><span>ℹ️</span>Belum ada notifikasi.</div>
+<% } %>
+
+<section class="kartu">
+  <div class="kepala-kartu"><h2>Daftar</h2><span class="huruf-kecil"><%= belum %> belum dibaca</span></div>
+  <div class="isi-kartu">
+    <% rows.forEach(function (n) { %>
+      <div class="petunjuk" style="margin-bottom:10px;<%= n.dibaca ? 'opacity:.65' : '' %>">
+        <div style="display:flex;gap:10px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap">
+          <div>
+            <b><%= n.judul %></b>
+            <div class="huruf-kecil"><%= n.isi || '' %></div>
+            <div class="kecil"><%= n.dibuat %> · <%= n.jenis || 'umum' %></div>
+          </div>
+          <div class="form-aksi">
+            <% if (n.tautan) { %><a class="btn btn-kecil" href="<%= base %><%= n.tautan %>">Buka</a><% } %>
+            <% if (!n.dibaca) { %>
+              <form method="post" action="<%= base %>/notifikasi/baca" style="display:inline">
+                <input type="hidden" name="id" value="<%= n.id %>">
+                <button class="btn btn-kecil" type="submit">Tandai dibaca</button>
+              </form>
+            <% } %>
+          </div>
+        </div>
+      </div>
+    <% }); %>
+  </div>
+</section>
+<%- include('../partials/kaki') %>

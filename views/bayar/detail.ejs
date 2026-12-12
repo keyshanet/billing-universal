@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tagihan <%= t.nomor || t.bulan %> · <%= set.nama_app %></title>
+<link rel="icon" href="<%= ikon.besar %>">
+<link rel="stylesheet" href="<%= base %>/css/style.css?v=<%= aset %>">
+<style>:root{--warna:<%= warna %>}</style>
+<%- include('../partials/hp-css') %>
+</head>
+<body class="publik">
+<div class="kotak-publik">
+  <div class="merek-publik">
+    <span class="merek-logo"><img src="<%= ikon.besar %>" alt="Logo"></span>
+    <span class="merek-teks"><strong><%= set.nama_app %></strong><small><%= set.slogan_app %></small></span>
+  </div>
+
+  <h1>Tagihan <%= h.bulanLabel(t.bulan) %></h1>
+  <% if (pesan) { %><div class="pesan pesan-galat"><span>ℹ️</span><%= pesan %></div><% } %>
+
+  <dl class="rincian">
+    <div class="rincian-baris"><dt>Invoice</dt><dd><%= t.nomor || '-' %></dd></div>
+    <div class="rincian-baris"><dt>Pelanggan</dt><dd><%= t.nama_pelanggan || '-' %> (<%= t.kode_pelanggan || '-' %>)</dd></div>
+    <div class="rincian-baris"><dt>Paket</dt><dd><%= t.nama_paket || '-' %></dd></div>
+    <div class="rincian-baris"><dt>Jatuh tempo</dt><dd><%= t.jatuh_tempo ? h.tanggalLabel(t.jatuh_tempo) : '-' %></dd></div>
+    <div class="rincian-baris"><dt>Total tagihan</dt><dd><%= h.rupiah(t.total) %></dd></div>
+    <div class="rincian-baris"><dt>Sudah dibayar</dt><dd><%= h.rupiah(t.dibayar) %></dd></div>
+    <div class="rincian-baris"><dt>Sisa</dt><dd><b><%= h.rupiah(t.sisa) %></b></dd></div>
+  </dl>
+
+  <% if (Number(t.sisa) <= 0) { %>
+    <div class="pesan pesan-sukses" style="margin-top:14px"><span>✅</span>Tagihan ini sudah lunas. Terima kasih.</div>
+  <% } else if (!aktif) { %>
+    <div class="pesan pesan-galat" style="margin-top:14px"><span>ℹ️</span>
+      Pembayaran online belum diaktifkan. Silakan hubungi admin<%= set.no_whatsapp_admin ? ' di ' + set.no_whatsapp_admin : '' %>.
+    </div>
+  <% } else { %>
+    <form method="post" action="<%= base %>/bayar/t/<%= token %>/buat" style="margin-top:14px">
+      <button class="btn btn-utama" type="submit" style="width:100%;justify-content:center">
+        💳 Bayar online <%= konfig.penyedia === 'manual' ? '(transfer + unggah bukti)' : '' %>
+      </button>
+    </form>
+    <% if (konfig.penyedia === 'manual' && konfig.instruksi) { %>
+      <div class="petunjuk antar-blok"><%= konfig.instruksi %></div>
+    <% } %>
+    <section class="kartu antar-blok">
+      <div class="kepala-kartu"><h2>Unggah Bukti Pembayaran</h2></div>
+      <div class="isi-kartu">
+        <form class="form" method="post" action="<%= base %>/bayar/t/<%= token %>/bukti" enctype="multipart/form-data">
+          <div class="form-baris">
+            <label for="bukti">Berkas bukti (foto/screenshot, maks 4 MB)</label>
+            <input type="file" id="bukti" name="bukti" accept="image/*,application/pdf" required>
+          </div>
+          <div class="form-baris">
+            <label for="catatan">Catatan (opsional)</label>
+            <input type="text" id="catatan" name="catatan" placeholder="Transfer dari rekening a.n. ...">
+          </div>
+          <div class="form-aksi"><button class="btn" type="submit">📤 Kirim Bukti</button></div>
+        </form>
+      </div>
+    </section>
+  <% } %>
+
+  <% if (transaksi.length) { %>
+    <section class="kartu antar-blok">
+      <div class="kepala-kartu"><h2>Riwayat Percobaan Pembayaran</h2></div>
+      <div class="bungkus-tabel">
+        <table class="tabel">
+          <thead><tr><th>Kode</th><th>Metode</th><th>Status</th><th class="kanan">Nominal</th></tr></thead>
+          <tbody>
+            <% transaksi.forEach(function (b) { %>
+              <tr>
+                <td class="kecil"><%= b.kode %></td>
+                <td><%= b.penyedia || '-' %></td>
+                <td><span class="badge <%= b.status === 'lunas' ? 'badge-hijau' : (b.status === 'menunggu' ? 'badge-biru' : 'badge-abu') %>"><%= b.status %></span></td>
+                <td class="kanan"><%= h.rupiah(b.nominal) %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  <% } %>
+
+  <div class="publik-kaki"><a href="<%= base %>/bayar">Cari tagihan lain</a></div>
+</div>
+</body>
+</html>

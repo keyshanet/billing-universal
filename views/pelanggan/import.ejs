@@ -1,0 +1,67 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div><h1>Import Member dari CSV</h1><p>Berkas CSV dengan baris pertama sebagai judul kolom.</p></div>
+  <div class="aksi-kepala"><a class="btn" href="<%= base %>/pelanggan">‹ Daftar Member</a></div>
+</div>
+
+<div class="grid grid-2">
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Unggah Berkas</h2></div>
+    <div class="isi-kartu">
+      <% if (typeof galat !== 'undefined' && galat) { %><div class="pesan pesan-galat"><span>⚠️</span><%= galat %></div><% } %>
+      <% if (hasil && hasil.router) { %><div class="petunjuk"><b>Sinkron router:</b> <%= hasil.router %></div><% } %>
+      <form class="form" method="post" action="<%= base %>/pelanggan/import" enctype="multipart/form-data">
+        <div class="form-baris">
+          <label for="berkas">Berkas CSV (maks 8 MB)</label>
+          <input type="file" id="berkas" name="berkas" accept=".csv,text/csv" required>
+        </div>
+        <div class="form-aksi"><button class="btn btn-utama" type="submit">⬆️ Import</button></div>
+      </form>
+      <div class="petunjuk antar-blok">
+        <b>Kolom yang dikenali:</b> <%= kolom.join(', ') %>.<br>
+        Baris dengan email yang sudah terdaftar akan <b>dilewati</b> (data lama tidak ditimpa).
+        Bila kolom <code>pppoe_username</code> diisi, akun PPPoE ikut dibuat — dan bila sinkron router
+        dinyalakan (Pengaturan → Integrasi), akun-akun itu sekaligus dibuat sebagai PPP secret di MikroTik.
+      </div>
+      <div class="form-aksi antar-blok">
+        <a class="btn btn-kecil" href="<%= base %>/pelanggan/export?pemisah=,">Unduh contoh (export member sekarang)</a>
+      </div>
+    </div>
+  </section>
+
+  <% if (hasil) { %>
+    <section class="kartu">
+      <div class="kepala-kartu">
+        <h2>Hasil Import</h2>
+        <span class="huruf-kecil"><%= hasil.sukses %> berhasil · <%= hasil.dilewati %> dilewati · <%= hasil.gagal %> gagal</span>
+      </div>
+      <div class="bungkus-tabel">
+        <table class="tabel">
+          <thead><tr><th>Baris</th><th>Nama</th><th>Keterangan</th></tr></thead>
+          <tbody>
+            <% hasil.baris.forEach(function (b) { %>
+              <tr>
+                <td><%= b.no %></td>
+                <td><%= b.nama %></td>
+                <td><span class="badge <%= b.status === 'gagal' ? 'badge-merah' : (b.status === 'dilewati' ? 'badge-abu' : (b.status === 'peringatan' ? 'badge-kuning' : 'badge-hijau')) %>"><%= b.status %></span> <%= b.pesan %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  <% } else { %>
+    <section class="kartu">
+      <div class="kepala-kartu"><h2>Petunjuk</h2></div>
+      <div class="isi-kartu huruf-kecil">
+        <ul>
+          <li>Pemisah kolom boleh koma, titik koma, atau tab (terdeteksi otomatis).</li>
+          <li>Tanpa kolom <code>kode</code>, kode member dibuat otomatis (mis. PLG-0007).</li>
+          <li>Kolom <code>paket</code> dan <code>reseller</code> dicocokkan ke <b>nama</b> yang sudah ada di aplikasi.</li>
+          <li>Password PPPoE yang kosong dibiarkan kosong (tidak dikarang) supaya cocok dengan router.</li>
+        </ul>
+      </div>
+    </section>
+  <% } %>
+</div>
+<%- include('../partials/kaki') %>

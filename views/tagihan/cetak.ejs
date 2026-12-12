@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoice <%= t.nomor || t.bulan %> · <%= set.nama_app %></title>
+<link rel="stylesheet" href="<%= base %>/css/style.css?v=<%= aset %>">
+<style>:root{--warna:<%= set.warna_utama %>}</style>
+</head>
+<body style="background:#f4f6fb">
+<div class="bar-cetak" style="padding:12px 18px;background:#fff;border-bottom:1px solid #e6eaf2">
+  <button class="btn btn-utama" type="button" onclick="window.print()">🖨 Cetak / Simpan PDF</button>
+  <a class="btn" href="<%= base %>/tagihan/<%= t.id %>">Kembali ke halaman kasir</a>
+</div>
+<div class="lembar-cetak" style="max-width:820px;margin:18px auto;box-shadow:0 8px 24px rgba(20,25,50,.06)">
+  <div class="kop">
+    <div style="display:flex;gap:12px;align-items:center">
+      <img src="<%= set.logo_url && set.logo_url.startsWith('http') ? set.logo_url : base + (set.logo_url || '/ikon/ikon-192.png') %>"
+           alt="Logo" style="width:52px;height:52px;object-fit:contain">
+      <div>
+        <h1><%= set.nama_app %></h1>
+        <div class="huruf-kecil"><%= set.nama_perusahaan || '' %></div>
+        <div class="huruf-kecil"><%= set.alamat_perusahaan || '' %></div>
+        <div class="huruf-kecil"><%= set.no_whatsapp_admin ? 'WA ' + set.no_whatsapp_admin : '' %> <%= set.email_admin || '' %></div>
+      </div>
+    </div>
+    <div style="text-align:right">
+      <h1>INVOICE</h1>
+      <div><b><%= t.nomor || '-' %></b></div>
+      <div class="huruf-kecil">Periode: <%= h.bulanLabel(t.bulan) %></div>
+      <div class="huruf-kecil">Dibuat: <%= h.tanggalLabel(t.dibuat) %></div>
+      <div class="huruf-kecil">Jatuh tempo: <%= h.tanggalLabel(t.jatuh_tempo) %></div>
+      <% if (t.status === 'lunas') { %><div class="badge badge-hijau">LUNAS</div><% } else { %><div class="badge badge-merah">BELUM LUNAS</div><% } %>
+    </div>
+  </div>
+
+  <div class="grid grid-2" style="gap:14px">
+    <div>
+      <div class="huruf-kecil" style="text-transform:uppercase;font-weight:700">Tagihan kepada</div>
+      <div><b><%= t.nama_pelanggan %></b></div>
+      <div class="huruf-kecil"><%= t.kode_pelanggan %></div>
+      <div class="huruf-kecil"><%= t.alamat || '' %></div>
+      <div class="huruf-kecil"><%= t.no_wa || t.email || '' %></div>
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr><th>Deskripsi</th><th style="text-align:right">Jumlah</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Layanan internet <%= t.nama_paket ? '— ' + t.nama_paket : '' %> periode <%= h.bulanLabel(t.bulan) %></td>
+        <td style="text-align:right"><%= h.rupiah(t.nominal) %></td>
+      </tr>
+      <% if (Number(t.potongan) > 0) { %>
+        <tr><td>Potongan / diskon</td><td style="text-align:right">- <%= h.rupiah(t.potongan) %></td></tr>
+      <% } %>
+      <tr><td><b>Total wajib bayar</b></td><td style="text-align:right"><b><%= h.rupiah(t.total) %></b></td></tr>
+      <tr><td>Sudah dibayar</td><td style="text-align:right"><%= h.rupiah(t.dibayar) %></td></tr>
+      <tr><td><b>Sisa yang harus dibayar</b></td><td style="text-align:right"><b><%= h.rupiah(t.sisa) %></b></td></tr>
+    </tbody>
+  </table>
+
+  <% if (set.rekening || set.info_pembayaran) { %>
+    <div class="petunjuk" style="margin-top:14px">
+      <b>Cara pembayaran:</b><br>
+      <%= set.info_pembayaran || '' %>
+      <% if (set.rekening) { %><br><b><%= set.rekening %></b><% } %>
+    </div>
+  <% } %>
+  <p class="huruf-kecil" style="margin-top:16px">Terima kasih telah menggunakan layanan kami. Simpan invoice ini sebagai bukti tagihan.</p>
+</div>
+</body>
+</html>
