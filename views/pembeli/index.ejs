@@ -89,21 +89,41 @@
           </form>
         </div>
 
-        <details class="antar-blok">
-          <summary class="huruf-kecil" style="cursor:pointer">Kelola lisensi &amp; sandi admin</summary>
-          <form class="form" method="post" action="<%= base %>/pembeli/<%= p.id %>/lisensi" style="margin-top:10px">
+        <%/* KODE LISENSI (permintaan user 19 Des 2026: "di menu penyewa bisa edit/hapus lisensi
+             supaya gampang kalau lisensi ganti"). Karena itu form kode lisensi TIDAK lagi
+             disembunyikan di dalam <details>: satu baris isian + tombol Ganti + tombol Hapus.
+             "Hapus lisensi" hanya mengosongkan data lisensi di tabel master (akun penyewa
+             terkunci) — data pelanggan penyewa tidak pernah ikut terhapus. */%>
+        <div class="antar-blok">
+          <form class="form" method="post" action="<%= base %>/pembeli/<%= p.id %>/lisensi">
             <div class="form-baris">
               <label for="lis-<%= p.id %>">Kode lisensi penyewa</label>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
                 <input type="text" id="lis-<%= p.id %>" name="lisensi_kode" value="<%= st.kodeLisensi %>"
                        placeholder="LIS-XXXX-XXXX-XXXX" style="flex:1 1 180px">
-                <button class="btn btn-kecil btn-utama" type="submit">💾 Pasang &amp; cek</button>
+                <button class="btn btn-kecil btn-utama" type="submit">
+                  💾 <%= st.kodeLisensi ? 'Ganti &amp; cek' : 'Pasang &amp; cek' %>
+                </button>
               </div>
+              <small>Masa berlaku diatur di panel server lisensi, bukan di sini. Setelah
+                diperpanjang, tekan <b>Cek lisensi</b>.</small>
             </div>
           </form>
-          <form class="form" method="post" action="<%= base %>/pembeli/<%= p.id %>/sandi">
+          <% if (st.kodeLisensi) { %>
+            <div class="form-aksi" style="margin-top:10px">
+              <form method="post" action="<%= base %>/pembeli/<%= p.id %>/lisensi/hapus"
+                    data-konfirmasi="Hapus kode lisensi <%= st.kodeLisensi %> milik <%= p.nama %>? Akun penyewa langsung terkunci sampai kode baru dipasang. Data pelanggan tidak dihapus.">
+                <button class="btn btn-kecil" type="submit">🗑 Hapus lisensi</button>
+              </form>
+            </div>
+          <% } %>
+        </div>
+
+        <details class="antar-blok">
+          <summary class="huruf-kecil" style="cursor:pointer">🔑 Atur ulang sandi admin penyewa</summary>
+          <form class="form" method="post" action="<%= base %>/pembeli/<%= p.id %>/sandi" style="margin-top:10px">
             <div class="form-baris">
-              <label for="sandi-<%= p.id %>">Atur ulang sandi admin penyewa</label>
+              <label for="sandi-<%= p.id %>">Sandi baru admin penyewa</label>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
                 <input type="text" id="sandi-<%= p.id %>" name="sandi" placeholder="sandi baru (min 6)" style="flex:1 1 150px">
                 <button class="btn btn-kecil" type="submit">🔑 Simpan</button>

@@ -1144,3 +1144,27 @@ mulai ulang supaya tidak banyak tombol"*.
   api-ssl 8729, pengujian di RouterOS v6, dan pemanggilan payment gateway (kredensialnya disimpan,
   pembayaran masih manual + invoice). Jangan mengklaim fitur ini ada.
 - WhatsApp: hanya tautan `wa.me` dari template pesan (tidak ada pengiriman otomatis).
+
+## PANEL PENYEWA: GANTI / HAPUS KODE LISENSI (19 Des 2026)
+
+Permintaan user: **"di menu penyewa bisa edit/hapus lisensi supaya gampang klo lisensi ganti"**.
+
+- Form kode lisensi di kartu penyewa (`views/pembeli/index.ejs`) **tidak lagi disembunyikan di
+  `<details>`**: satu baris isian + tombol **💾 Ganti & cek** (teks "Pasang & cek" bila masih kosong),
+  di bawahnya tombol **🗑 Hapus lisensi** (hanya dirender bila penyewa masih punya kode).
+  Reset sandi admin tetap di `<details>` sendiri. Jangan mengembalikan form kode ke dalam `<details>`
+  atau memakai tabel lebar.
+- Rute baru `POST /pembeli/:id/lisensi/hapus` (panel pemilik, `requireLogin` + `requireRole('admin')`):
+  mengosongkan `lisensi_kode`, `lisensi_sampai`, `lisensi_dicek_pada`, `lisensi_jaringan`,
+  `lisensi_pesan` di tabel master `pembeli`, memanggil `Tenant.lupakanCache(kode)` supaya status
+  langsung berubah, lalu audit `PENYEWA_LISENSI_HAPUS`. **Yang dihapus HANYA data lisensi** —
+  database penyewa (`data/pembeli/<kode>.db`) dan seluruh data pelanggan TIDAK disentuh; akun penyewa
+  langsung terkunci (`belum_aktif`) sampai kode dipasang lagi.
+- Sidik di server lisensi tidak diubah dari sini. Kode yang sama boleh ditempel ulang (sidik penyewa
+  deterministik dari `kode` + `sidik_instalasi`, jadi tidak perlu "Lepas pengikatan"); kalau kodenya
+  mau dipakai penyewa LAIN, "Lepas pengikatan" harus dilakukan di panel server lisensi (`lisensi-7x4q`).
+- Masa berlaku TIDAK bisa diubah dari panel ini (dijaga jujur): diatur di server lisensi, lalu tekan
+  **Cek lisensi**. Keterangan ini ditulis di bawah isian kode.
+- Uji: `node test/tenant.js` bagian **6b** (hapus → kode & tanggal kosong, penyewa 402, DB penyewa
+  tetap ada, tombol Hapus hilang saat kode kosong, tempel ulang kode → penyewa terbuka lagi).
+  `test/visual.js` juga merender `/pembeli` di 390px (tidak melebar).

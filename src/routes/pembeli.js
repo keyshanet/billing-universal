@@ -182,6 +182,34 @@ router.post('/pembeli/:id/lisensi', async (req, res) => {
   res.redirect(`${req.BASE}/pembeli`);
 });
 
+/**
+ * HAPUS kode lisensi penyewa (permintaan user: "di menu penyewa bisa edit/hapus lisensi supaya
+ * gampang kalau lisensi ganti").
+ *
+ * Yang dihapus HANYA data lisensi di tabel master `pembeli` — database & data pelanggan penyewa
+ * TIDAK disentuh. Akibatnya akun penyewa langsung terkunci (keadaan `belum_aktif`) sampai kode
+ * baru dipasang lewat form "Ganti kode lisensi" di kartu yang sama. Sidik di server lisensi juga
+ * tidak diubah dari sini: kalau kode yang sama mau dipakai lagi, cukup tempel ulang kodenya
+ * (sidik penyewa tidak berubah), dan kalau kodenya dipakai penyewa lain → "Lepas pengikatan"
+ * di panel server lisensi.
+ */
+router.post('/pembeli/:id/lisensi/hapus', (req, res) => {
+  const p = db.utama.prepare('SELECT * FROM pembeli WHERE id = ?').get(Number(req.params.id));
+  if (!p) {
+    req.flashSimpan('galat', 'Penyewa tidak ditemukan.');
+    return res.redirect(`${req.BASE}/pembeli`);
+  }
+  const kodeLama = String(p.lisensi_kode || '').trim();
+  db.utama.prepare(`UPDATE pembeli SET lisensi_kode = NULL, lisensi_sampai = '', lisensi_dicek_pada = '',
+      lisensi_jaringan = '0', lisensi_pesan = '' WHERE id = ?`).run(p.id);
+  Tenant.lupakanCache(p.kode);
+  audit.catat(req, 'PENYEWA_LISENSI_HAPUS', `${p.kode}: ${kodeLama || '(memang kosong)'} dihapus`);
+  req.flashSimpan('sukses', kodeLama
+    ? `Lisensi penyewa "${p.nama}" (${kodeLama}) dihapus — akunnya terkunci sampai kode baru dipasang. Data pelanggan tidak dihapus.`
+    : `Penyewa "${p.nama}" memang belum punya kode lisensi.`);
+  res.redirect(`${req.BASE}/pembeli`);
+});
+
 // Periksa ulang sekarang (memaksa, melewati cache 2 jam).
 router.post('/pembeli/:id/cek', async (req, res) => {
   const p = db.utama.prepare('SELECT * FROM pembeli WHERE id = ?').get(Number(req.params.id));

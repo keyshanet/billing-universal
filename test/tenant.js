@@ -244,8 +244,10 @@ async function main() {
       cek('pemilik tetap melihat panel penyewa (kartu penyewa tampil)',
         /Pembeli \/ Penyewa/.test(panel) && panel.includes('asa-it') && panel.includes('ASA IT'),
         panel.slice(0, 160));
-      cek('kartu penyewa menampilkan kode lisensi & tombol kelola',
-        /LIS-AAAA-BBBB-CCCC/.test(panel) && /Kelola lisensi/.test(panel));
+      cek('kartu penyewa menampilkan kode lisensi & form ganti/hapus',
+        /LIS-AAAA-BBBB-CCCC/.test(panel)
+        && /name="lisensi_kode"/.test(panel)
+        && /Hapus lisensi/.test(panel));
     }
 
     console.log('\n4. Penyewa tidak boleh menyentuh panel/lisensi milik penjual');
@@ -280,6 +282,33 @@ async function main() {
     ubahPembeli('sumber-jaya', { lisensi_kode: 'LIS-MATI-SSSS-SSSS', lisensi_sampai: tanggal(200), lisensi_dicek_pada: '' });
     await pemilik.kirim(`/pembeli/${bacaPembeli('sumber-jaya').id}/cek`, { form: {} });
     cek('kode nonaktif membuat penyewa terkunci', (await sj.kirim('/dashboard')).status === 402);
+
+    console.log('\n6b. Pemilik bisa HAPUS & GANTI kode lisensi penyewa dari menu penyewa');
+    // Permintaan user 19 Des 2026: "di menu penyewa bisa edit/hapus lisensi supaya gampang klo
+    // lisensi ganti". Yang dijaga: hapus hanya mengosongkan data lisensi (akun terkunci, DATA
+    // TIDAK dihapus), lalu kode yang sama bisa dipasang lagi lewat form Ganti.
+    await pemilik.kirim('/login', { form: { identitas: 'pemilik@uji.test', sandi: 'rahasia123' } });
+    res = await pemilik.kirim(`/pembeli/${bacaPembeli('asa-it').id}/lisensi/hapus`, { form: {} });
+    cek('hapus lisensi dijawab 302', res.status === 302, String(res.status));
+    let pA = bacaPembeli('asa-it');
+    cek('kode & masa berlaku lisensi terhapus',
+      !pA.lisensi_kode && !pA.lisensi_sampai, JSON.stringify({ k: pA.lisensi_kode, s: pA.lisensi_sampai }));
+    cek('akun penyewa terkunci setelah lisensi dihapus (402)', (await asa.kirim('/dashboard')).status === 402,
+      String((await asa.kirim('/dashboard')).status));
+    cek('data & database penyewa TIDAK dihapus', fs.existsSync(bacaPembeli('asa-it').db_file));
+    const panelHapus = await pemilik.teks('/pembeli');
+    cek('tombol Hapus lisensi hanya tampil pada penyewa yang masih punya kode',
+      (panelHapus.match(/Hapus lisensi/g) || []).length === 1,
+      String((panelHapus.match(/Hapus lisensi/g) || []).length));
+    // Pasang lagi (ganti) lewat form yang sama → langsung terbuka tanpa "lepas pengikatan".
+    await pemilik.kirim(`/pembeli/${bacaPembeli('asa-it').id}/lisensi`, {
+      form: { lisensi_kode: 'LIS-AAAA-BBBB-CCCC' },
+    });
+    pA = bacaPembeli('asa-it');
+    cek('kode dipasang lagi → lisensi penyewa aktif kembali', pA.lisensi_sampai === tanggal(365),
+      String(pA.lisensi_sampai));
+    cek('penyewa A terbuka lagi setelah kode dipasang', (await asa.kirim('/dashboard')).status === 200,
+      String((await asa.kirim('/dashboard')).status));
 
     console.log('\n7. Lisensi INSTALASI induk habis → pemilik terkunci, penyewa TETAP jalan');
     ubahPengaturanDB(DB, { lisensi_berlaku_sampai: tanggal(-40), lisensi_cek_terakhir: tanggal(0) });
