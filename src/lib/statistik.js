@@ -124,6 +124,50 @@ function jumlahSesiAktif() {
   return Number(db.prepare("SELECT COUNT(*) AS n FROM sesi WHERE status = 'aktif'").get().n || 0);
 }
 
+/**
+ * Angka BERANDA HP (gaya aplikasi) — SATU tempat, view tidak menghitung sendiri.
+ * Dipakai `views/dashboard/index-hp.ejs` (perangkat HP saja; tampilan web memakai angka
+ * yang sudah ada di route dashboard).
+ *
+ * Isi & asal angka (jangan dikarang):
+ *  - pemasukan/pengeluaran = kas bulan terpilih (sumber yang sama dengan halaman Laporan).
+ *  - transfer = pembayaran tagihan dengan metode mengandung "transfer" bulan itu;
+ *    cash = pemasukan − transfer (tunai, voucher, top-up, kas manual).
+ *  - potensi/lunas/belumLunas = `T.ringkasBulan(bulan, resellerId)`.
+ *  - tunggakan = tunggakan SEMUA bulan (`tunggakanTotal`) — sama dengan kartu web.
+ *  - status pelanggan = `ringkasPelanggan` (baru bulan ini, aktif, nonaktif).
+ * @param {string} bulan contoh '2026-12'
+ * @param {number|null} resellerId diisi untuk peran reseller (angka dibatasi membernya)
+ */
+function ringkasHp(bulan, resellerId = null) {
+  const { dari, sampai } = rentang('bulan', bulan);
+  const paramR = resellerId ? [resellerId] : [];
+  const saringKas = resellerId ? ' AND k.reseller_id = ?' : '';
+  const masuk = Number(db.prepare(`SELECT COALESCE(SUM(k.nominal),0) AS t FROM kas k
+      WHERE k.jenis = 'masuk' AND k.tanggal BETWEEN ? AND ?${saringKas}`)
+    .get(dari, sampai, ...paramR).t || 0);
+  const keluar = Number(db.prepare(`SELECT COALESCE(SUM(k.nominal),0) AS t FROM kas k
+      WHERE k.jenis = 'keluar' AND k.tanggal BETWEEN ? AND ?${saringKas}`)
+    .get(dari, sampai, ...paramR).t || 0);
+  const saringPel = resellerId ? ' AND p.reseller_id = ?' : '';
+  const pb = db.prepare(`SELECT COALESCE(SUM(CASE WHEN lower(COALESCE(pb.metode,'')) LIKE '%transfer%'
+        THEN pb.nominal ELSE 0 END),0) AS transfer
+    FROM pembayaran pb LEFT JOIN pelanggan p ON p.id = pb.pelanggan_id
+    WHERE pb.tanggal BETWEEN ? AND ?${saringPel}`).get(dari, sampai, ...paramR);
+  const transfer = Number(pb.transfer || 0);
+  return {
+    bulan, dari, sampai,
+    pemasukan: masuk,
+    pengeluaran: keluar,
+    transfer,
+    // Sisa pemasukan yang bukan transfer: tunai, penjualan voucher, topup saldo, kas manual.
+    cash: Math.max(masuk - transfer, 0),
+    tagihan: T.ringkasBulan(bulan, resellerId),
+    tunggakan: tunggakanTotal(resellerId),
+    pelanggan: ringkasPelanggan(resellerId),
+  };
+}
+
 // ---- Daftar untuk kartu dashboard ----------------------------------------------------
 function transaksiTerbaru(batas = 7) {
   return db.prepare(`SELECT k.id, k.jenis, k.sumber, k.nominal, k.keterangan, k.ref, k.dibuat,
@@ -186,5 +230,6 @@ module.exports = {
   kasHariIni, pendapatanHariIni, voucherHariIni, resellerHariIni, billingHariIni,
   rentang, laporanKas, saldoKas, tunggakanTotal,
   ringkasPppoe, ringkasHotspot, ringkasPelanggan, jumlahSesiAktif,
+  ringkasHp,
   transaksiTerbaru, catatTrafik, trafikTerbaru, statusIntegrasi, statusNas,
 };

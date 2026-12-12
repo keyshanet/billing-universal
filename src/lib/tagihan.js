@@ -239,7 +239,10 @@ function tunggakanPelanggan(pelangganId) {
       FROM tagihan t WHERE t.pelanggan_id = ? AND ${BELUM_SQL}`).get(pelangganId);
 }
 
-function ringkasBulan(bulan) {
+function ringkasBulan(bulan, resellerId = null) {
+  const param = [bulan];
+  let sambung = '';
+  if (resellerId) { sambung = ' AND p.reseller_id = ?'; param.push(resellerId); }
   const r = db.prepare(`SELECT
       SUM(CASE WHEN ${BELUM_SQL} THEN ${TOTAL_SQL} ELSE 0 END) AS belum_total,
       SUM(CASE WHEN ${BELUM_SQL} THEN 1 ELSE 0 END) AS belum_jumlah,
@@ -247,10 +250,14 @@ function ringkasBulan(bulan) {
       SUM(CASE WHEN t.status = 'lunas' THEN COALESCE(t.dibayar,0) ELSE 0 END) AS lunas_nominal,
       SUM(CASE WHEN ${BELUM_SQL} AND t.jatuh_tempo < date('now','localtime') THEN 1 ELSE 0 END) AS terlambat,
       SUM(CASE WHEN ${BELUM_SQL} AND t.jatuh_tempo >= date('now','localtime') THEN 1 ELSE 0 END) AS belum_belum_tempo,
+      SUM(${TOTAL_SQL}) AS potensi,
       COUNT(*) AS total
-    FROM tagihan t WHERE t.bulan = ? AND t.status <> 'batal'`).get(bulan) || {};
+    FROM tagihan t LEFT JOIN pelanggan p ON p.id = t.pelanggan_id
+    WHERE t.bulan = ? AND t.status <> 'batal'${sambung}`).get(...param) || {};
   return {
     total: Number(r.total || 0),
+    // `potensi` = nilai seluruh tagihan periode ini (dipakai kartu beranda HP).
+    potensi: Number(r.potensi || 0),
     belumJumlah: Number(r.belum_jumlah || 0),
     belumTotal: Number(r.belum_total || 0),
     lunasJumlah: Number(r.lunas_jumlah || 0),
@@ -262,8 +269,12 @@ function ringkasBulan(bulan) {
 
 function daftar(opsi = {}) {
   const where = ['1=1']; const param = [];
-  if (opsi.bulan) { where.push('t.bulan = ?'); param.push(opsi.bulan); }
+  if (opsi.bulan && opsi.bulan !== 'semua') { where.push('t.bulan = ?'); param.push(opsi.bulan); }
   if (opsi.status === 'belum') where.push(BELUM_SQL);
+  // `tempo` / `terlambat` — dipakai kartu beranda HP ("Jatuh Tempo"): belum lunas dan
+  // jatuh temponya belum / sudah lewat hari ini. Definisi sama dengan `ringkasBulan`.
+  else if (opsi.status === 'tempo') where.push(`${BELUM_SQL} AND t.jatuh_tempo >= date('now','localtime')`);
+  else if (opsi.status === 'terlambat') where.push(`${BELUM_SQL} AND t.jatuh_tempo < date('now','localtime')`);
   else if (opsi.status && opsi.status !== 'semua') { where.push('t.status = ?'); param.push(opsi.status); }
   if (opsi.pelangganId) { where.push('t.pelanggan_id = ?'); param.push(opsi.pelangganId); }
   if (opsi.resellerId) { where.push('p.reseller_id = ?'); param.push(opsi.resellerId); }

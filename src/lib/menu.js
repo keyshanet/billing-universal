@@ -93,4 +93,68 @@ function menuUntuk(req, badge = {}) {
   return daftar.filter((g) => g.item.length);
 }
 
-module.exports = { menuUntuk };
+/* ======================================================================
+   BILAH TAB BAWAH (tampilan HP gaya aplikasi)
+
+   Permintaan user 13 Des 2026 (contoh foto aplikasi ASA IT): beranda HP = dashboard
+   penuh seperti contoh, dengan bilah tab bawah 5 tombol. Tab diambil dari menu yang
+   MEMANG boleh dibuka peran itu (`menuUntuk`), jadi tidak ada tab yang menuntun ke
+   halaman 403.
+   ====================================================================== */
+
+/** Keterangan tiap tab: label + jenis ikon SVG (digambar di views/partials/nav-bawah-hp.ejs). */
+const INFO_TAB_HP = {
+  '/dashboard': { label: 'Beranda', ikon: 'home' },
+  '/pelanggan': { label: 'Member', ikon: 'users' },
+  '/tagihan': { label: 'Tagihan', ikon: 'tagihan' },
+  '/kas': { label: 'Kas', ikon: 'kas' },
+  '/laporan': { label: 'Laporan', ikon: 'laporan' },
+  '/pengaturan': { label: 'Pengaturan', ikon: 'gear' },
+  '/sesi': { label: 'Sesi', ikon: 'globe' },
+  '/voucher': { label: 'Voucher', ikon: 'voucher' },
+  '/saldo': { label: 'Saldo', ikon: 'saldo' },
+  '/akun': { label: 'Akun', ikon: 'akun' },
+  '/pemilik': { label: 'Pemilik', ikon: 'mahkota' },
+};
+
+/** Urutan tab per peran (maksimal 5, seperti contoh). */
+const URUTAN_TAB_HP = {
+  admin: ['/dashboard', '/pelanggan', '/tagihan', '/kas', '/pengaturan'],
+  operator: ['/dashboard', '/pelanggan', '/tagihan', '/sesi', '/akun'],
+  reseller: ['/dashboard', '/pelanggan', '/tagihan', '/saldo', '/akun'],
+  pemilik: ['/dashboard', '/pemilik', '/akun'],
+};
+/** Cadangan bila peran tidak dikenal (mis. peran baru kelak). */
+const URUTAN_CADANGAN = ['/dashboard', '/pelanggan', '/tagihan', '/kas', '/laporan',
+  '/pengaturan', '/sesi', '/voucher', '/saldo', '/akun'];
+
+/**
+ * Tab bilah bawah HP untuk sebuah peran (maks 5).
+ * Dipakai DUA tempat supaya keduanya selalu sama:
+ *   1. `views/partials/nav-bawah-hp.ejs` — bilah bawahnya sendiri;
+ *   2. `views/dashboard/index-hp.ejs` — untuk menyembunyikan menu yang sudah ada di bilah
+ *      bawah (supaya tidak dobel).
+ * @param {Array} grup   `menuUntuk()` — menu yang boleh dibuka peran tersebut
+ * @param {string} role  'admin' | 'operator' | 'reseller' | 'pemilik' | ...
+ */
+function tabHp(grup, role) {
+  // Peta jalur menu → URL lengkapnya (URL menu sudah berawalan base/platform + /t/<kode>).
+  const urlMenu = new Map();
+  (grup || []).forEach((g) => (g.item || []).forEach((m) => {
+    const url = String(m.url || '').replace(/\/+$/, '');
+    if (!url) return;
+    const potong = url.lastIndexOf('/');
+    if (potong >= 0) urlMenu.set(url.slice(potong), url);
+  }));
+  const urutan = URUTAN_TAB_HP[role] || URUTAN_CADANGAN;
+  const hasil = [];
+  urutan.forEach((jalur) => {
+    if (hasil.length >= 5 || !INFO_TAB_HP[jalur]) return;
+    const url = urlMenu.get(jalur);
+    if (!url) return;                     // peran ini tidak boleh membuka halaman itu
+    hasil.push(Object.assign({ url }, INFO_TAB_HP[jalur]));
+  });
+  return hasil;
+}
+
+module.exports = { menuUntuk, tabHp, INFO_TAB_HP, URUTAN_TAB_HP };

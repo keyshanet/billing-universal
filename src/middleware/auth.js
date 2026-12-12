@@ -135,13 +135,16 @@ function globals(req, res, next) {
   };
   res.locals.badge = req.user ? badge() : {};
   res.locals.menu = req.user ? menu.menuUntuk(req, badge()) : [];
+  // Tab bilah bawah HP: satu sumber dengan menu yang boleh dibuka peran ini
+  // (dipakai views/partials/nav-bawah-hp.ejs & beranda HP supaya tidak dobel).
+  res.locals.tabHp = (grup) => menu.tabHp(grup || res.locals.menu, req.user ? req.user.role : '');
   // Tampilan HP gaya aplikasi: hp.css HANYA di HP. Beranda, daftar Member, dan daftar
   // Tagihan memakai view khusus HP (lihat route masing-masing). `hpApp` juga menuntut
   // ada pengguna (halaman login/setup tidak memakai gaya aplikasi).
   res.locals.perangkatHp = require('../lib/tampilan').perangkatHp(req);
   res.locals.hpApp = res.locals.perangkatHp && Boolean(req.user);
   res.locals.jalur = req.path;
-  res.locals.warna = s.warna_utama || '#4f46e5';
+  res.locals.warna = s.warna_utama || '#22354c';
   // Lonceng notifikasi (jumlah belum dibaca). Aman bila tabel belum ada.
   try {
     res.locals.notifJumlah = req.user ? require('../lib/notifikasi').jumlahBelumDibaca(req.user.id) : 0;

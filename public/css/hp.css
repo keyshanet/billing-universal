@@ -1,20 +1,20 @@
 /* ==========================================================================
    TAMPILAN HP GAYA APLIKASI — dipisah dari style.css
-   (permintaan user: "buatkan juga tampilan HP kaya wifi billing")
+   ("buatkan juga tampilan HP kaya wifi billing")
 
    BERKAS INI HANYA DIMUAT DI PERANGKAT HP (deteksi User-Agent di
    src/lib/tampilan.js) dan di jendela web yang sempit (jaring pengaman di
    views/partials/kepala.ejs). Karena itu MENGUBAH BERKAS INI TIDAK BISA
    MENGUBAH TAMPILAN WEB di layar lebar — dan sebaliknya.
 
-   Perubahan 13 Des 2026 (permintaan user):
-     - Beranda HP = HANYA kotak menu + 3 kotak angka PPPoE (Online/Offline/Suspend).
-       Kartu pendapatan besar & bilah tab bawah DIHAPUS ("menu di bawah hapus saja").
-     - Bilah atas HP (nama aplikasi + ikon lonceng/chat/unduh/avatar) DIHAPUS.
-     - Setiap kotak menu membuka halamannya sebagai LEMBAR (sheet) di atas beranda,
-       tidak pindah halaman — lihat `data-lembar` di views/dashboard/index-hp.ejs
-       dan penanganannya di public/js/app.js.
-     - Palet: abu gelap (chrome/header) + abu terang (latar & kartu).
+   Permintaan user 14 Des 2026 (contoh foto aplikasi "ASA IT"):
+     - Beranda HP = DASHBOARD PENUH gaya aplikasi: pita merek + pemilih bulan,
+       kartu PENDAPATAN besar, kartu STATUS PELANGGAN 6 kotak, PPPoE, lalu kotak menu.
+       (Keputusan 13 Des 2026 "beranda hanya kotak menu" DIBATALKAN oleh contoh ini.)
+     - BILAH TAB BAWAH 5 tombol dipakai lagi (lihat views/partials/nav-bawah-hp.ejs).
+     - PALET: navy gelap (pita, kartu pendapatan, bilah bawah) + kartu putih di atas
+       latar abu-biru sangat terang. Berlaku juga untuk halaman LOGIN dan halaman
+       publik lain di HP (lihat blok "Halaman publik" di bawah).
    Aturan umum responsif (grid satu kolom, form tidak melebar) tetap ada di sini,
    bukan di style.css.
    ========================================================================== */
@@ -49,38 +49,40 @@
 
 /* ==========================================================================
    GAYA APLIKASI — hanya di HP (body.hp-app)
-   Palet: abu gelap (chrome) + abu terang (latar/kartu). Mengganti --warna di
-   body.hp-app membuat tombol/tautan di halaman ikut abu, tanpa menyentuh web.
+   Palet navy (sesuai contoh): pita & bilah bawah navy gelap, kartu putih, latar
+   abu-biru sangat terang. Mengganti --warna di body.hp-app membuat tombol/tautan
+   di halaman ikut navy, tanpa menyentuh web.
    ========================================================================== */
 body.hp-app {
-  --hp-gelap: #2f3439;
-  --hp-gelap-2: #22262a;
-  --hp-terang: #e8eaec;
-  --hp-terang-2: #f3f4f5;
-  --hp-garis: #d6dade;
-  --hp-teks: #24282c;
-  --hp-teks-lembut: #626a71;
-  --warna: #343a40;
-  --warna-lembut: #e6e8ea;
-  --bg: #e8eaec;
-  --garis: #d6dade;
+  --hp-gelap: #22354c;        /* pita & bilah tab */
+  --hp-gelap-2: #16283c;
+  --hp-hero: #101f2e;         /* kartu pendapatan */
+  --hp-terang: #eef1f6;       /* latar halaman */
+  --hp-terang-2: #f6f8fb;
+  --hp-garis: #e1e7ef;
+  --hp-teks: #16222f;
+  --hp-teks-lembut: #67788a;
+  --warna: #22354c;
+  --warna-lembut: #e8eef6;
+  --bg: #eef1f6;
+  --garis: #e1e7ef;
   background: var(--hp-terang);
   color: var(--hp-teks);
-  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  /* Ruang untuk bilah tab bawah (62px) + tepi aman bawah. */
+  padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
 }
 
-/* Sidebar & bilah atas TIDAK dipakai di HP (permintaan user: "bagian atas yang di
-   foto dihapus", navigasi ada di beranda berupa kotak menu). */
+/* Sidebar & bilah atas TIDAK dipakai di HP (navigasi ada di bilah tab bawah). */
 body.hp-app .sidebar { transform: translateX(-100%); }
 body.hp-app .lapis-menu { display: none !important; }
 body.hp-app .utama { margin-left: 0; }
 body.hp-app .topbar { display: none; }
 
-/* ---------- Kepala halaman: pita abu gelap, judul putih ---------- */
+/* ---------- Kepala halaman: pita navy, judul putih ---------- */
 body.hp-app .kepala-halaman {
   background: linear-gradient(135deg, var(--hp-gelap) 0%, var(--hp-gelap-2) 100%);
   color: #fff; margin: 0 -11px 12px; padding: 14px 16px 16px;
-  border-radius: 0 0 18px 18px; box-shadow: 0 6px 16px rgba(20, 24, 28, .16);
+  border-radius: 0 0 18px 18px; box-shadow: 0 6px 16px rgba(16, 31, 46, .18);
 }
 body.hp-app .kepala-halaman h1 { color: #fff; }
 body.hp-app .kepala-halaman p { color: rgba(255, 255, 255, .78); }
@@ -93,27 +95,144 @@ body.hp-app .konten { padding: 0 11px 26px; }
 /* Halaman yang dibuka DI DALAM lembar (iframe): judulnya sudah ada di bilah lembar,
    jadi judul panjang disembunyikan & pitanya dirapatkan. Tombol aksi TETAP tampil
    (tombol Generate Tagihan, Tambah Member, dsb). Kelas `hp-lembar-anak` dipasang
-   skrip kecil di <head> (views/partials/kepala.ejs) SEBELUM halaman digambar,
-   supaya tidak ada kedipan judul. */
+   skrip kecil di <head> (views/partials/kepala.ejs) SEBELUM halaman digambar. */
 html.hp-lembar-anak .kepala-halaman h1,
 html.hp-lembar-anak .kepala-halaman p { display: none; }
 html.hp-lembar-anak .kepala-halaman { padding: 10px 13px; margin-bottom: 10px; }
 html.hp-lembar-anak .kepala-halaman .aksi-kepala { margin-top: 0; }
-/* Halaman tanpa tombol aksi: pitanya tidak perlu tampil sama sekali (judulnya sudah ada di
-   bilah lembar). Bila browser tidak mendukung :has(), pitanya hanya tampil kosong — aman. */
 html.hp-lembar-anak .kepala-halaman:not(:has(.aksi-kepala)):not(:has(.btn)) { display: none; }
-/* Di dalam lembar tidak perlu tombol beranda mengambang (tautannya akan membuka beranda
-   DI DALAM lembar, bukan menutupnya). */
 html.hp-lembar-anak .hp-rumah { display: none; }
+/* Di dalam lembar, bilah TAB BAWAH disembunyikan: lembarnya sudah penuh layar dengan
+   bilah judulnya sendiri, dan tab di dalam iframe hanya akan memindahkan halaman DI DALAM
+   lembar (membingungkan). Ruang bawahnya juga dikembalikan. */
+html.hp-lembar-anak .nav-hp { display: none; }
+html.hp-lembar-anak body { padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
 
-/* Beranda HP: sedikit jarak dari atas (tidak ada bilah atas lagi). */
-body.hp-app .hp-beranda { padding-top: 12px; }
+/* ---------- Beranda: PITA MEREK (logo + nama aplikasi + pemilih bulan) ---------- */
+body.hp-app .hp-beranda { padding: 0 0 6px; }
+.hp-pita {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin: 0 -11px 14px; padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 14px;
+  background: linear-gradient(135deg, var(--hp-gelap) 0%, var(--hp-gelap-2) 100%);
+  color: #fff; border-radius: 0 0 22px 22px; box-shadow: 0 8px 20px rgba(16, 31, 46, .2);
+}
+.hp-pita-merek { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.hp-pita-logo {
+  width: 40px; height: 40px; flex: 0 0 auto; border-radius: 50%;
+  background: #fff; display: grid; place-items: center; overflow: hidden;
+}
+.hp-pita-logo img { width: 30px; height: 30px; object-fit: contain; }
+.hp-pita-teks { display: flex; flex-direction: column; min-width: 0; }
+.hp-pita-teks strong {
+  font-size: .98rem; font-weight: 800; letter-spacing: .01em; line-height: 1.15;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.hp-pita-teks small { font-size: .64rem; color: rgba(255, 255, 255, .66); }
+.hp-bulan { flex: 0 0 auto; }
+.hp-bulan select {
+  appearance: none; -webkit-appearance: none; cursor: pointer;
+  background: rgba(255, 255, 255, .13); border: 1px solid rgba(255, 255, 255, .22);
+  color: #fff; font: inherit; font-size: .72rem; font-weight: 700;
+  border-radius: 999px; padding: 7px 12px; max-width: 132px;
+}
+.hp-bulan select option { color: #16222f; background: #fff; }
 
-/* ---------- Beranda HP: 3 kotak angka PPPoE ---------- */
+/* ---------- Beranda: KARTU PENDAPATAN (hero navy) ---------- */
+.hp-hero {
+  background: linear-gradient(160deg, var(--hp-hero) 0%, #16304a 100%);
+  color: #fff; border-radius: 22px; padding: 16px 15px 14px; margin-bottom: 16px;
+  box-shadow: 0 12px 26px rgba(16, 31, 46, .22);
+}
+.hp-hero-label {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  font-size: .62rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+  color: rgba(255, 255, 255, .62);
+}
+.hp-hero-label small { letter-spacing: 0; text-transform: none; font-size: .66rem; font-weight: 600; color: rgba(255, 255, 255, .5); }
+.hp-hero-angka {
+  display: block; margin: 6px 0 12px; font-size: 1.66rem; font-weight: 800; letter-spacing: -.02em;
+  color: #fff; text-decoration: none; overflow-wrap: anywhere;
+}
+.hp-hero a { color: inherit; text-decoration: none; }
+.hp-hero a:active { opacity: .75; }
+.hp-hero-dua { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 10px; }
+.hp-hero-kotak {
+  border: 1px solid rgba(255, 255, 255, .13); background: rgba(255, 255, 255, .045);
+  border-radius: 12px; padding: 8px 10px; min-width: 0;
+}
+.hp-hero-kotak span {
+  display: block; font-size: .56rem; font-weight: 700; letter-spacing: .1em;
+  text-transform: uppercase; color: rgba(255, 255, 255, .55);
+}
+.hp-hero-kotak strong { display: block; font-size: .82rem; font-weight: 700; overflow-wrap: anywhere; }
+.hp-hero-kotak strong.merah { color: #ffb4ab; }
+.hp-hero-tiga {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+  border-top: 1px solid rgba(255, 255, 255, .12); padding-top: 11px;
+}
+.hp-hero-tiga > * { display: block; text-align: center; min-width: 0; }
+.hp-hero-tiga span {
+  display: block; font-size: .56rem; font-weight: 700; letter-spacing: .08em;
+  text-transform: uppercase; color: rgba(255, 255, 255, .55);
+}
+.hp-hero-tiga strong { display: block; font-size: .82rem; font-weight: 800; overflow-wrap: anywhere; }
+.hp-hero-tiga em { font-style: normal; font-size: .58rem; color: rgba(255, 255, 255, .55); }
+.hp-hero-tiga .hijau strong { color: #7ef0bd; }
+.hp-hero-tiga .merah strong { color: #ffb4ab; }
+
+/* ---------- Judul bagian ("STATUS PELANGGAN", "PPPoE") ---------- */
+.hp-judul-bagian {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 2px 2px 8px; font-size: .62rem; font-weight: 800; letter-spacing: .12em;
+  text-transform: uppercase; color: #74849a;
+}
+.hp-judul-bagian a { font-size: .66rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--hp-gelap); }
+
+/* ---------- KARTU STATUS (6 kotak: Baru/Aktif/Lunas/…) ---------- */
+.hp-status-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin-bottom: 16px; }
+.hp-status {
+  display: block; text-decoration: none; color: inherit; text-align: center;
+  background: #fff; border: 1px solid var(--hp-garis); border-radius: 16px;
+  padding: 8px 7px 10px; box-shadow: 0 2px 8px rgba(16, 31, 46, .05); min-width: 0;
+}
+.hp-status:active { transform: translateY(1px); }
+.hp-status-kepala {
+  display: flex; align-items: center; justify-content: space-between; gap: 4px;
+  padding: 0 1px 6px; margin-bottom: 8px; border-bottom: 1px solid var(--hp-garis);
+  font-size: .62rem; font-weight: 700; color: #46586e; text-align: left;
+}
+.hp-status-kepala > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hp-status-kepala i { font-style: normal; color: #a9b6c6; font-size: .8rem; line-height: 1; }
+.hp-status-ikon {
+  display: grid; place-items: center; width: 34px; height: 34px; margin: 0 auto 6px;
+  border-radius: 12px; background: #eef2f8; font-size: .96rem;
+}
+.hp-status strong { display: block; font-size: 1.16rem; font-weight: 800; line-height: 1.1; color: var(--hp-teks); }
+.hp-status-label { display: block; font-size: .56rem; font-weight: 600; color: var(--hp-teks-lembut); }
+.hp-status.baru .hp-status-ikon { background: #eee9ff; }
+.hp-status.baru strong { color: #6d28d9; }
+.hp-status.aktif .hp-status-ikon { background: #e3edff; }
+.hp-status.aktif strong { color: #1d4ed8; }
+.hp-status.lunas .hp-status-ikon { background: #e2f7ec; }
+.hp-status.lunas strong { color: #0e8f5d; }
+.hp-status.tunggakan .hp-status-ikon { background: #fff2df; }
+.hp-status.tunggakan strong { color: #c2410c; }
+.hp-status.tempo .hp-status-ikon { background: #e5f0fd; }
+.hp-status.tempo strong { color: #1d4ed8; }
+.hp-status.nonaktif .hp-status-ikon { background: #eef1f6; }
+.hp-status.nonaktif strong { color: #64748b; }
+.hp-status.online .hp-status-ikon { background: #e2f7ec; }
+.hp-status.online strong { color: #0e8f5d; }
+.hp-status.offline .hp-status-ikon { background: #ffe9e6; }
+.hp-status.offline strong { color: #d92d20; }
+.hp-status.suspend .hp-status-ikon { background: #fff2df; }
+.hp-status.suspend strong { color: #c2410c; }
+
+/* ---------- Beranda: 3 kotak angka (portal pelanggan) ---------- */
 .hp-blok {
-  background: #fff; border: 1px solid var(--hp-garis); border-radius: 15px;
+  background: #fff; border: 1px solid var(--hp-garis); border-radius: 16px;
   padding: 11px 12px 12px; margin-bottom: 14px;
-  box-shadow: 0 2px 8px rgba(20, 24, 28, .05);
+  box-shadow: 0 2px 8px rgba(16, 31, 46, .05);
 }
 .hp-blok-kepala {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -133,7 +252,7 @@ body.hp-app .hp-beranda { padding-top: 12px; }
 .hp-kotak:active { transform: translateY(1px); }
 .hp-kotak b { font-size: 1.02rem; font-weight: 800; line-height: 1.1; color: var(--hp-teks); }
 .hp-kotak span { font-size: .58rem; font-weight: 600; color: var(--hp-teks-lembut); }
-.hp-kotak.online b { color: #127a4b; }
+.hp-kotak.online b { color: #0e8f5d; }
 .hp-kotak.offline b { color: #3d444b; }
 .hp-kotak.suspend b { color: #b42318; }
 
@@ -141,7 +260,7 @@ body.hp-app .hp-beranda { padding-top: 12px; }
 .hp-menu-grup { margin-bottom: 14px; }
 .hp-menu-judul {
   font-size: .6rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
-  color: #6d757c; margin: 0 2px 7px;
+  color: #7b8a9c; margin: 0 2px 7px;
 }
 .hp-menu-grid {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -151,16 +270,16 @@ body.hp-app .hp-beranda { padding-top: 12px; }
   display: flex; flex-direction: column; align-items: center; gap: 6px;
   background: #fff; border: 1px solid var(--hp-garis); border-radius: 14px;
   padding: 11px 5px 9px; text-decoration: none; color: inherit; text-align: center;
-  box-shadow: 0 1px 4px rgba(20, 24, 28, .05); min-width: 0;
+  box-shadow: 0 1px 4px rgba(16, 31, 46, .05); min-width: 0;
 }
 .hp-menu:active { transform: translateY(1px); background: var(--hp-terang-2); }
 .hp-menu-ikon {
   position: relative; display: grid; place-items: center;
   width: 34px; height: 34px; border-radius: 11px;
-  background: var(--hp-terang); font-size: 1.02rem;
+  background: #eef2f8; font-size: 1.02rem;
 }
 .hp-menu-teks {
-  font-size: .62rem; font-weight: 600; line-height: 1.2; color: #33393f;
+  font-size: .62rem; font-weight: 600; line-height: 1.2; color: #26364a;
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .hp-menu-badge {
@@ -168,9 +287,7 @@ body.hp-app .hp-beranda { padding-top: 12px; }
   display: grid; place-items: center; border-radius: 999px; padding: 0 4px;
   background: #b42318; color: #fff; font-size: .56rem; font-weight: 700;
 }
-.hp-keluar {
-  margin: 6px 0 0;
-}
+.hp-keluar { margin: 10px 0 0; }
 .hp-keluar button {
   width: 100%; justify-content: center; gap: 8px; cursor: pointer;
   background: #fff; border: 1px solid var(--hp-garis); border-radius: 13px;
@@ -181,20 +298,49 @@ body.hp-app .hp-beranda { padding-top: 12px; }
 body.hp-app .stat { display: none; }
 body.hp-app .kaki { display: none; }
 
-/* Tombol kecil "beranda" mengambang (halaman selain beranda, karena bilah tab
-   bawah sudah dihapus). */
+/* Tombol kecil "beranda" mengambang (hanya halaman yang TIDAK punya bilah tab,
+   mis. portal pelanggan). */
 .hp-rumah {
   position: fixed; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   z-index: 55; width: 44px; height: 44px; border-radius: 50%;
   display: grid; place-items: center; font-size: 1.1rem; text-decoration: none;
   background: var(--hp-gelap); color: #fff;
-  box-shadow: 0 8px 20px rgba(20, 24, 28, .3);
+  box-shadow: 0 8px 20px rgba(16, 31, 46, .3);
 }
+
+/* ==========================================================================
+   BILAH TAB BAWAH (gaya aplikasi) — 5 tombol, navy, mengambang di bawah.
+   Hanya dirender di HP (views/partials/kaki.ejs + nav-bawah-hp.ejs).
+   ========================================================================== */
+.nav-hp {
+  position: fixed; left: 10px; right: 10px;
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  z-index: 60; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+  gap: 2px; padding: 7px 6px;
+  background: linear-gradient(160deg, var(--hp-gelap) 0%, var(--hp-gelap-2) 100%);
+  border-radius: 20px; box-shadow: 0 12px 28px rgba(16, 31, 46, .34);
+}
+.nav-hp-item {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 3px 2px 2px; border-radius: 14px; text-decoration: none; min-width: 0;
+  color: rgba(255, 255, 255, .62);
+}
+.nav-hp-item:active { background: rgba(255, 255, 255, .1); }
+.nav-hp-ikon {
+  display: grid; place-items: center; width: 30px; height: 26px; border-radius: 10px;
+  font-size: .92rem; line-height: 1;
+}
+.nav-hp-teks {
+  font-size: .52rem; font-weight: 700; letter-spacing: .01em; line-height: 1.1;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.nav-hp-item.aktif { color: #fff; }
+.nav-hp-item.aktif .nav-hp-ikon { background: rgba(255, 255, 255, .2); }
 
 /* ---------- LEMBAR (SHEET) — isi halaman dibuka di atas beranda ---------- */
 .hp-sheet {
   position: fixed; inset: 0; z-index: 80; display: none;
-  background: rgba(18, 22, 26, .45);
+  background: rgba(11, 22, 33, .5);
 }
 .hp-sheet.terbuka { display: flex; flex-direction: column; }
 body.lembar-terbuka { overflow: hidden; }
@@ -202,7 +348,7 @@ body.lembar-terbuka { overflow: hidden; }
   display: flex; align-items: center; gap: 8px; flex: 0 0 auto;
   background: var(--hp-gelap); color: #fff;
   padding: calc(8px + env(safe-area-inset-top, 0px)) 10px 8px;
-  box-shadow: 0 4px 14px rgba(20, 24, 28, .28);
+  box-shadow: 0 4px 14px rgba(16, 31, 46, .3);
 }
 .hp-sheet-judul {
   flex: 1 1 auto; min-width: 0; font-size: .82rem; font-weight: 700;
@@ -217,7 +363,7 @@ body.lembar-terbuka { overflow: hidden; }
   flex: 1 1 auto; width: 100%; border: 0; background: var(--hp-terang); display: block;
 }
 
-/* ---------- Daftar kartu (Member & Tagihan di HP, gaya wifi-billing) ---------- */
+/* ---------- Daftar kartu (Member & Tagihan di HP) ---------- */
 .hp-kepala { padding: 12px 2px 10px; }
 .hp-kepala h1 { font-size: 1.06rem; color: var(--hp-teks); }
 .hp-kepala p { margin: 3px 0 0; font-size: .74rem; color: var(--hp-teks-lembut); }
@@ -228,12 +374,12 @@ body.lembar-terbuka { overflow: hidden; }
 }
 .hp-saring input, .hp-saring select {
   flex: 1 1 132px; min-width: 0; padding: 8px 10px; font: inherit; font-size: .8rem;
-  border: 1px solid var(--hp-garis); border-radius: 10px; background: #fbfcfc; color: inherit;
+  border: 1px solid var(--hp-garis); border-radius: 10px; background: #fbfcfe; color: inherit;
 }
 .hp-saring .hp-saring-cari { flex: 1 1 100%; }
 .hp-saring button, .hp-saring a {
   flex: 0 0 auto; padding: 8px 13px; font: inherit; font-size: .8rem; font-weight: 700;
-  border-radius: 10px; border: 1px solid var(--hp-garis); background: #fff; color: #33393f;
+  border-radius: 10px; border: 1px solid var(--hp-garis); background: #fff; color: #26364a;
   text-decoration: none; cursor: pointer;
 }
 .hp-saring button { background: var(--hp-gelap); border-color: var(--hp-gelap); color: #fff; }
@@ -241,14 +387,14 @@ body.lembar-terbuka { overflow: hidden; }
 .hp-daftar { display: flex; flex-direction: column; gap: 10px; }
 .hp-kartu {
   display: block; text-decoration: none; color: inherit;
-  background: #fff; border: 1px solid var(--hp-garis); border-left: 4px solid #9aa1a8;
+  background: #fff; border: 1px solid var(--hp-garis); border-left: 4px solid #9aa8b8;
   border-radius: 13px; padding: 11px 12px;
-  box-shadow: 0 1px 4px rgba(20, 24, 28, .05);
+  box-shadow: 0 1px 4px rgba(16, 31, 46, .05);
 }
 .hp-kartu:active { background: var(--hp-terang-2); }
-.hp-kartu.aktif { border-left-color: #127a4b; }
+.hp-kartu.aktif { border-left-color: #0e8f5d; }
 .hp-kartu.isolir { border-left-color: #b42318; }
-.hp-kartu.nonaktif { border-left-color: #9aa1a8; }
+.hp-kartu.nonaktif { border-left-color: #9aa8b8; }
 .hp-kartu-kepala {
   display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
   margin-bottom: 5px;
@@ -292,14 +438,14 @@ body.lembar-terbuka { overflow: hidden; }
   flex: 0 0 auto; padding: 6px 11px; border-radius: 9px; text-decoration: none;
   font-size: .7rem; font-weight: 700; background: var(--hp-gelap); color: #fff;
 }
-.hp-tombol.putih { background: #fff; color: #33393f; border: 1px solid var(--hp-garis); }
+.hp-tombol.putih { background: #fff; color: #26364a; border: 1px solid var(--hp-garis); }
 
 .hp-kosong {
   background: #fff; border: 1px dashed var(--hp-garis); border-radius: 13px;
   padding: 16px 12px; text-align: center; font-size: .76rem; color: var(--hp-teks-lembut);
 }
 
-/* Chip saringan (dipakai halaman Member & Tagihan) — versi abu di HP. */
+/* Chip saringan (halaman Member & Tagihan) — versi navy di HP. */
 body.hp-app .chip-baris { gap: 6px; margin-bottom: 10px; }
 body.hp-app .chip {
   background: #fff; border-color: var(--hp-garis); color: #4a5158;
@@ -312,11 +458,43 @@ body.hp-app .chip.aktif b { color: #fff; }
 body.hp-app .kartu { border-radius: 14px; border-color: var(--hp-garis); }
 body.hp-app .btn-utama { background: var(--hp-gelap); border-color: var(--hp-gelap); }
 
-/* Layar sangat sempit (320px): kotak menu & angka dirapatkan agar tidak terpotong. */
+/* ==========================================================================
+   HALAMAN PUBLIK DI HP (login, setup, bayar, akun berakhir)
+   Permintaan user: "warna ganti sesuai contoh termasuk login dan lainnya" →
+   latar navy seperti contoh, kartu putih di atasnya. Hanya ≤860px (hp.css), jadi
+   tampilan web di layar lebar tetap memakai warna merek (style.css).
+   ========================================================================== */
+@media (max-width: 860px) {
+  body.publik {
+    background: radial-gradient(1200px 480px at 20% -10%, #2b4361 0%, rgba(43, 67, 97, 0) 60%),
+      linear-gradient(160deg, #22354c 0%, #16283c 55%, #101f2e 100%);
+    color: var(--hp-teks);
+  }
+  body.publik .kotak-publik {
+    border-radius: 22px; border: 1px solid rgba(255, 255, 255, .1);
+    box-shadow: 0 22px 50px rgba(9, 20, 32, .45);
+  }
+  body.publik .kotak-publik h1 { color: #16222f; }
+  body.publik .merek-logo { background: #eef2f8; border-radius: 14px; }
+  body.publik .btn-utama {
+    background: linear-gradient(135deg, #22354c 0%, #16283c 100%);
+    border-color: #22354c;
+  }
+  body.publik .publik-kaki { color: #6a7c90; }
+}
+
+/* Layar sangat sempit (320px): kotak menu, kartu status & angka dirapatkan. */
 @media (max-width: 340px) {
   .hp-menu-grid { gap: 7px; }
   .hp-menu-teks { font-size: .55rem; }
+  .hp-status-grid { gap: 7px; }
+  .hp-status { padding: 7px 5px 9px; border-radius: 14px; }
+  .hp-status strong { font-size: 1.02rem; }
+  .hp-status-kepala { font-size: .56rem; }
   .hp-kotak b { font-size: .92rem; }
   .hp-kartu-angka { gap: 4px; padding: 6px 4px; }
   .hp-kartu-angka b { font-size: .68rem; }
+  .hp-hero { padding: 14px 12px 12px; border-radius: 18px; }
+  .hp-hero-angka { font-size: 1.42rem; }
+  .nav-hp-teks { font-size: .5rem; }
 }

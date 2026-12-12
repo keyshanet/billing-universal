@@ -6,16 +6,18 @@
 </div>
 
 <%/* ====== TAMPILAN HP GAYA APLIKASI (hanya dirender di HP) ====================
-   Permintaan user 13 Des 2026: "menu di bawah hapus saja" + "semua sub menu tampilan
-   bergaya modal". Jadi bilah tab bawah DAN lembar "Semua Menu" yang lama DIHAPUS;
-   navigasi sepenuhnya dari BERANDA (kotak menu) dan setiap kotak membuka halamannya
-   sebagai lembar di atas beranda (lihat data-lembar di views/dashboard/index-hp.ejs
-   dan public/js/app.js).
+   Permintaan user 14 Des 2026 (contoh foto "ASA IT"): beranda HP = dashboard penuh
+   + BILAH TAB BAWAH 5 tombol (dikembalikan; sebelumnya dihapus atas permintaan
+   13 Des 2026 yang sekarang dibatalkan oleh contoh foto ini).
 
-   Karena bilah bawah sudah tidak ada, di halaman SELAIN beranda diberi satu tombol
-   kecil "beranda" mengambang supaya pengguna (mis. setelah menyimpan form) tidak
-   tersangkut tanpa jalan kembali. */%>
-<% if (typeof hpApp !== 'undefined' && hpApp && jalur !== '/dashboard') { %>
+   Tombol "beranda" mengambang hanya dipakai bila TIDAK ada bilah tab (mis. portal
+   pelanggan), supaya pengguna tidak tersangkut setelah menyimpan form. */%>
+<%
+  const adaTabHp = (typeof hpApp !== 'undefined' && hpApp && user && user.role !== 'pelanggan'
+    && typeof tabHp === 'function' && tabHp(menu).length > 1);
+%>
+<% if (adaTabHp) { %><%- include('nav-bawah-hp') %><% } %>
+<% if (typeof hpApp !== 'undefined' && hpApp && jalur !== '/dashboard' && !adaTabHp) { %>
   <a class="hp-rumah" href="<%= base %>/dashboard" title="Kembali ke beranda" aria-label="Kembali ke beranda">🏠</a>
 <% } %>
 

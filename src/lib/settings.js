@@ -7,7 +7,9 @@ const DEFAULT = {
   nama_app: 'Billing Universal',
   slogan_app: 'Internet Service Provider',
   footer_app: '',
-  warna_utama: '#4f46e5',
+  // Warna merek bawaan: navy gelap (sesuai contoh tampilan aplikasi 14 Des 2026).
+  // Pembeli tetap bisa menggantinya di Pengaturan → Identitas & Tampilan.
+  warna_utama: '#22354c',
   logo_url: '',
   nama_perusahaan: 'PT Contoh Jaringan Nusantara',
   alamat_perusahaan: '',
@@ -90,6 +92,10 @@ const DEFAULT = {
                                         // alamat server lisensi (aplikasi penjual) — bisa diubah pembeli
   lisensi_uji_hari: '14',               // lama masa uji coba (hari) sebelum instalasi terkunci
   lisensi_uji_mulai: '',                // tanggal mulai uji coba (diisi otomatis saat pertama dijalankan)
+  // '1' = instalasi MILIK PENJUAL SENDIRI: uji coba & kunci lisensi tidak berlaku di sini
+  // (lihat `Lisensi.milikSendiri()`). Diisi lewat centang di halaman Lisensi; juga otomatis
+  // dianggap '1' bila ada akun ber-peran `pemilik` atau sudah ada lisensi yang diterbitkan.
+  lisensi_milik_sendiri: '0',
   lisensi_berlaku_sampai: '',           // hasil cek terakhir dari server lisensi
   lisensi_cek_terakhir: '',
   lisensi_nama_pembeli: '',
@@ -115,6 +121,17 @@ function muatUlang() {
   const hasil = { ...DEFAULT };
   for (const b of baris) {
     if (b.nilai !== null && b.nilai !== undefined) hasil[b.kunci] = b.nilai;
+  }
+  // WARNA MEREK: '#4f46e5' adalah warna BAWAAN LAMA (ungu). `seed()` menuliskannya ke
+  // database instalasi lama, jadi tanpa normalisasi ini perubahan warna bawaan (navy, sesuai
+  // contoh tampilan 14 Des 2026) tidak akan pernah sampai ke instalasi yang sudah ada —
+  // termasuk instalasi hasil `git clone` di server pembeli. Nilai lama itu dianggap
+  // "belum diatur" → pakai warna bawaan sekarang. Pembeli tetap bisa memilih warna lain di
+  // Pengaturan → Identitas & Tampilan (dan pilihannya disimpan seperti biasa).
+  const WARNA_BAWAAN_LAMA = '#4f46e5';
+  if (!String(hasil.warna_utama || '').trim()
+      || String(hasil.warna_utama).trim().toLowerCase() === WARNA_BAWAAN_LAMA) {
+    hasil.warna_utama = DEFAULT.warna_utama;
   }
   cache.set(kode, hasil);
   return hasil;

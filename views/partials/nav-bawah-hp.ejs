@@ -1,0 +1,43 @@
+<%
+/* ============================================================================
+   BILAH TAB BAWAH — KHUSUS TAMPILAN HP (gaya aplikasi, seperti contoh).
+
+   Permintaan user 14 Des 2026 (contoh foto "ASA IT"): beranda HP kembali memakai
+   dashboard penuh + bilah tab bawah 5 tombol. Tab diambil dari `tabHp(menu)` —
+   SATU sumber dengan `src/lib/menu.js`, sehingga:
+     · tidak ada tab yang menuntun ke halaman yang tidak boleh dibuka peran itu (403);
+     · beranda HP menyembunyikan menu yang sudah ada di sini (tidak dobel).
+
+   Partial ini HANYA dirender di HP dan hanya untuk pengguna yang sudah login
+   (lihat views/partials/kaki.ejs), jadi HTML tampilan WEB tidak berubah.
+   Portal PELANGGAN tidak memakai bilah ini (sudah punya 3 kotak cepat sendiri).
+   ============================================================================ */
+const tab = (typeof tabHp === 'function') ? tabHp(menu) : [];
+// Emoji per jenis ikon tab. Dipakai emoji (bukan SVG) supaya sama dengan ikon menu
+// di seluruh aplikasi dan tidak menambah ratusan baris path SVG.
+const IKON_TAB = {
+  home: '🏠', users: '👥', tagihan: '🧾', kas: '📒', laporan: '📈',
+  gear: '⚙️', sesi: '📶', voucher: '🎟️', saldo: '💰', akun: '👤', mahkota: '👑',
+};
+// `jalur` = req.path (tanpa base). Tab membawa URL lengkap (base + /t/<kode>).
+const jalurRelatif = function (url) {
+  const u = String(url || '');
+  return (base && u.indexOf(base) === 0) ? u.slice(base.length) : u;
+};
+const sedangAktif = function (url) {
+  const u = jalurRelatif(url);
+  if (!u) return false;
+  return jalur === u || String(jalur || '').indexOf(u + '/') === 0;
+};
+%>
+<% if (tab.length > 1) { %>
+<nav class="nav-hp" aria-label="Menu utama">
+  <% tab.forEach(function (t) { %>
+    <a class="nav-hp-item<%= sedangAktif(t.url) ? ' aktif' : '' %>" href="<%= t.url %>"
+       title="<%= t.label %>"<%= sedangAktif(t.url) ? ' aria-current="page"' : '' %>>
+      <span class="nav-hp-ikon" aria-hidden="true"><%= IKON_TAB[t.ikon] || '•' %></span>
+      <span class="nav-hp-teks"><%= t.label %></span>
+    </a>
+  <% }); %>
+</nav>
+<% } %>

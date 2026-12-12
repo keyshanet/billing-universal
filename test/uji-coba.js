@@ -161,6 +161,29 @@ async function main() {
     cek('dijalankan ulang (mode pemilik)', await mulai());
     cek('/login terbuka di mode pemilik', (await minta('/login')).status !== 402);
 
+    console.log('\n5b. Instalasi MILIK PENJUAL SENDIRI: uji coba tidak berlaku (14 Des 2026)');
+    // Keluhan pemilik aplikasi: "kenapa pemilik masih ada tampilan uji coba?" — instalasi
+    // hasil git clone di server kantornya berjalan mode `uji`, sehingga bilah uji coba muncul
+    // dan akhirnya terkunci. Sekarang instalasi milik sendiri dianggap BERLISENSI.
+    await henti();
+    setPengaturan({
+      lisensi_mode: 'uji', lisensi_uji_mulai: tanggal(-400), lisensi_milik_sendiri: '1',
+      lisensi_kode: '', lisensi_berlaku_sampai: '',
+    });
+    cek('dijalankan ulang (uji coba habis, milik sendiri)', await mulai());
+    cek('instalasi milik sendiri TIDAK terkunci', (await minta('/login')).status !== 402);
+    await minta('/login', { form: { identitas: 'admin@uji.test', sandi: 'rahasia123' } });
+    html = await (await minta('/dashboard')).text();
+    cek('bilah uji coba TIDAK tampil di instalasi milik sendiri', !/class="bilah-lisensi/.test(html),
+      (html.match(/.{0,80}bilah-lisensi.{0,80}/) || [])[0] || '');
+    const halaman = await (await minta('/lisensi')).text();
+    cek('halaman lisensi menyebut "milik sendiri"', /milik sendiri/i.test(halaman));
+    // Dimatikan lagi → uji coba kembali mengunci (supaya sakelar ini tidak "nyangkut").
+    await henti();
+    setPengaturan({ lisensi_milik_sendiri: '0' });
+    cek('dijalankan ulang (sakelar dimatikan)', await mulai());
+    cek('uji coba kembali mengunci bila sakelar dimatikan', (await minta('/login')).status === 402);
+
     console.log('\n6. Pembeli terpusat (/t/<kode>) tidak ikut terkunci lisensi instalasi');
     await henti();
     setPengaturan({ lisensi_mode: 'uji', lisensi_uji_mulai: tanggal(-30) });

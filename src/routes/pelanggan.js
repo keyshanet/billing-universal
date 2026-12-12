@@ -91,6 +91,9 @@ function daftarPelanggan(req, filter = {}) {
     const l = `%${filter.q}%`; param.push(l, l, l, l);
   }
   if (filter.status && filter.status !== 'semua') { where.push('p.status = ?'); param.push(filter.status); }
+  // `baru=1` — pelanggan yang mendaftar BULAN INI. Dipakai kartu "Baru" di beranda HP
+  // supaya kartunya membuka daftar yang memang sudah tersaring (bukan daftar penuh).
+  if (filter.baru) where.push("strftime('%Y-%m', p.tgl_daftar) = strftime('%Y-%m','now','localtime')");
   if (filter.paket) { where.push('p.paket_id = ?'); param.push(Number(filter.paket)); }
   if (filter.reseller && req.user.role === 'admin') { where.push('p.reseller_id = ?'); param.push(Number(filter.reseller)); }
   if (filter.tipe) { where.push('p.tipe = ?'); param.push(filter.tipe); }
@@ -127,6 +130,7 @@ router.get('/pelanggan', requireLogin, requireRole('admin', 'operator', 'reselle
     paket: req.query.paket || '',
     reseller: req.query.reseller || '',
     tipe: req.query.tipe || '',
+    baru: req.query.baru === '1',
     semua: req.query.semua === '1',
   };
   const { rows, ringkas, batas } = daftarPelanggan(req, filter);

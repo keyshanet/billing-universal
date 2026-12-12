@@ -113,7 +113,7 @@
   <main class="konten">
     <%/* Status lisensi ringkas di setiap halaman (bukan kartu besar): masa uji coba / hampir habis.
          `lisensi` dipasang middleware lisensi; di jalur pembeli (/t/<kode>) tidak ada → dijaga. */%>
-    <% if (typeof lisensi !== 'undefined' && lisensi && user
+    <% if (typeof lisensi !== 'undefined' && lisensi && user && user.role !== 'pemilik'
         && ['uji_coba', 'segera_berakhir', 'tenggang'].includes(lisensi.keadaan)) { %>
       <%
         const perhatian = lisensi.keadaan !== 'uji_coba';

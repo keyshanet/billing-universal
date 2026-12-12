@@ -51,10 +51,23 @@ router.get('/dashboard', requireLogin, (req, res) => {
     },
     tanggalHariIni: h.tanggalHariIni(),
   };
-  // Tampilan HP punya beranda sendiri (kotak menu + 3 kotak PPPoE). Dipilih dari
-  // perangkat (User-Agent), bukan lebar layar — jadi tampilan WEB tidak berubah.
-  // Data ctx-nya SAMA; view HP cukup memakai sebagian (pppoe + menu).
-  if (res.locals.perangkatHp) return res.render('dashboard/index-hp', data);
+  // Tampilan HP punya beranda sendiri (dashboard penuh gaya aplikasi + bilah tab bawah).
+  // Dipilih dari perangkat (User-Agent), bukan lebar layar — jadi tampilan WEB tidak berubah.
+  // Data ctx-nya SAMA; view HP hanya memakai sebagian (angka dari `S.ringkasHp`).
+  if (res.locals.perangkatHp) {
+    // Pemilih bulan di kepala beranda HP. Bulan lain hanya boleh 'YYYY-MM' yang sah.
+    const bulanHp = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(req.query.bulan || ''))
+      ? String(req.query.bulan) : bulan;
+    const daftarBulan = [];
+    const kini = new Date();
+    for (let i = 0; i < 12; i++) {
+      const d = new Date(kini.getFullYear(), kini.getMonth() - i, 1);
+      daftarBulan.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+    }
+    return res.render('dashboard/index-hp', {
+      ...data, bulan: bulanHp, daftarBulan, hp: S.ringkasHp(bulanHp, resellerId),
+    });
+  }
   res.render('dashboard/index', data);
 });
 

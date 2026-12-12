@@ -1,77 +1,191 @@
 <%- include('../partials/kepala') %>
 <%
   /* ============================================================================
-     BERANDA KHUSUS TAMPILAN HP — HANYA BILAH 1: kotak angka PPPoE + kotak menu.
-     Permintaan user 13 Des 2026:
-       · "tampilan hp beranda yang saya di foto hilangkan saya supaya tampilan cukup
-          menu kotak2"  → tidak ada kartu pendapatan / panel Billing Bulanan / Hotspot /
-          Integrasi / log / trafik di HP. Yang tampil cukup kotak-kotak menu.
-       · "beranda pppoe online ganti dengan tampilan kotak2" → Online/Offline/Suspend
-          menjadi 3 kotak kecil (gaya wifi-billing).
-       · "semua sub menu tampilan bergaya modal" → setiap kotak menu memasang atribut
-          `data-lembar`; public/js/app.js membuka halamannya sebagai LEMBAR di atas
-          beranda (tidak pindah halaman).
-       · "menu di bawah hapus saja" → bilah tab bawah & lembar menu lama dihapus.
-       · "bagian atas yang di foto dihapus" → bilah atas (nama app + ikon) dihapus
-          lewat hp.css (body.hp-app .topbar{display:none}).
+     BERANDA KHUSUS TAMPILAN HP — DASHBOARD PENUH GAYA APLIKASI.
 
-     View ini HANYA dipakai bila perangkatnya HP (src/routes/dashboard.js), jadi
-     tampilan WEB (views/dashboard/index.ejs) tidak tersentuh sama sekali.
-     Semua angka berasal dari ctx route (S.ringkasPppoe) — tidak ada angka karangan.
+     Permintaan user 14 Des 2026 (contoh foto aplikasi "ASA IT"):
+       · "dashboard penuh saja; seperti contoh" — beranda HP = dashboard penuh, bukan
+         hanya kotak menu. Susunan mengikuti contoh: pita merek + pemilih bulan di atas,
+         kartu PENDAPATAN besar (Transfer/Cash, Pemasukan/Pengeluaran, Potensi/Lunas/
+         Belum lunas), lalu STATUS PELANGGAN (6 kartu: Baru, Aktif, Lunas, Tunggakan,
+         Jatuh Tempo, Nonaktif), lalu PPPoE, lalu kotak menu sisanya.
+       · "warna ganti sesuai contoh" — palet navy gelap + kartu putih (lihat hp.css).
+
+     Yang TIDAK berubah: halaman ini hanya dipakai bila perangkatnya HP
+     (src/routes/dashboard.js). Tampilan WEB (views/dashboard/index.ejs) utuh.
+
+     SEMUA angka berasal dari `hp` (S.ringkasHp di src/lib/statistik.js) — view tidak
+     menghitung sendiri. Setiap kartu/angka membuka daftar yang SUDAH tersaring dengan
+     definisi SQL yang sama (baru = tgl_daftar bulan ini, tempo = belum lunas & belum
+     lewat jatuh tempo, dsb).
   */
   const peran = user.role;
   const bolehPppoe = peran === 'admin' || peran === 'operator';
   // Halaman /pppoe hanya untuk admin & operator; reseller diarahkan ke daftar sesi.
   const urlPppoe = function (status) {
-    return bolehPppoe ? base + '/pppoe?status=' + status : base + '/sesi';
+    return bolehPppoe ? `${base}/pppoe?status=${status}` : `${base}/sesi`;
+  };
+  const d = function (n) { return h.rupiah(n || 0); };
+  // Menu yang sudah ada di bilah TAB BAWAH tidak diulang di kotak menu (tidak dobel).
+  const urlTab = new Set((typeof tabHp === 'function' ? tabHp(menu) : []).map(function (t) { return t.url; }));
+  const rupiahSingkat = function (n) {
+    // Angka besar (>= 1 juta) tetap utuh — potongan hanya untuk ruang di layar sempit.
+    return d(n);
   };
 %>
 
+<header class="hp-pita">
+  <div class="hp-pita-merek">
+    <span class="hp-pita-logo"><img src="<%= ikon.besar %>" alt="Logo"></span>
+    <span class="hp-pita-teks">
+      <strong><%= set.nama_app %></strong>
+      <small><%= user.nama %> · <%= h.tanggalLabel(tanggalHariIni) %></small>
+    </span>
+  </div>
+  <form class="hp-bulan" method="get" action="<%= base %>/dashboard">
+    <select name="bulan" onchange="this.form.submit()" aria-label="Pilih bulan">
+      <% (typeof daftarBulan !== 'undefined' ? daftarBulan : [bulan]).forEach(function (b) { %>
+        <option value="<%= b %>" <%= b === bulan ? 'selected' : '' %>><%= h.bulanSingkat(b) %></option>
+      <% }); %>
+    </select>
+  </form>
+</header>
+
 <div class="hp-beranda">
-<div class="hp-blok">
-  <div class="hp-blok-kepala">
-    <span>🌐 PPPoE</span>
-    <a href="<%= base %>/sesi" data-lembar>Sesi ›</a>
-  </div>
-  <div class="hp-tiga">
-    <a class="hp-kotak online" href="<%= urlPppoe('online') %>" data-lembar title="Akun PPPoE yang sedang online">
-      <b><%= pppoe.online %></b><span>Online</span>
-    </a>
-    <a class="hp-kotak offline" href="<%= urlPppoe('offline') %>" data-lembar title="Akun PPPoE aktif yang sedang offline">
-      <b><%= pppoe.offline %></b><span>Offline</span>
-    </a>
-    <a class="hp-kotak suspend" href="<%= urlPppoe('isolir') %>" data-lembar title="Akun PPPoE yang diisolir">
-      <b><%= pppoe.suspend %></b><span>Suspend</span>
-    </a>
-  </div>
-</div>
 
-<%/* Semua menu sidebar dirender di sini (dari res.locals.menu — sudah disaring per
-     peran oleh src/lib/menu.js), dikelompokkan seperti grupnya supaya rapi. Beranda
-     sendiri tidak diulang (sudah di halaman ini). */%>
-<% (menu || []).forEach(function (grup) { %>
-  <%
-    const item = (grup.item || []).filter(function (it) { return it.url !== base + '/dashboard'; });
-  %>
-  <% if (item.length) { %>
-    <div class="hp-menu-grup">
-      <div class="hp-menu-judul"><%= grup.grup %></div>
-      <div class="hp-menu-grid">
-        <% item.forEach(function (it) { %>
-          <a class="hp-menu" href="<%= it.url %>" data-lembar>
-            <span class="hp-menu-ikon"><%= it.ikon %>
-              <% if (it.badge) { %><span class="hp-menu-badge"><%= it.badge > 99 ? '99+' : it.badge %></span><% } %>
-            </span>
-            <span class="hp-menu-teks"><%= it.label %></span>
-          </a>
-        <% }); %>
-      </div>
+  <%/* ---------- KARTU PENDAPATAN (hero, seperti contoh) ---------- */%>
+  <section class="hp-hero">
+    <div class="hp-hero-label">
+      <span>Pendapatan</span>
+      <small><%= h.bulanLabel(bulan) %></small>
     </div>
-  <% } %>
-<% }); %>
+    <a class="hp-hero-angka" href="<%= base %>/kas" title="Buka Kas &amp; Buku Besar"><%= rupiahSingkat(hp.pemasukan) %></a>
+    <div class="hp-hero-dua">
+      <a class="hp-hero-kotak" href="<%= base %>/pembayaran" title="Pembayaran yang masuk lewat transfer">
+        <span>Transfer</span><strong><%= rupiahSingkat(hp.transfer) %></strong>
+      </a>
+      <a class="hp-hero-kotak" href="<%= base %>/kas" title="Pemasukan tunai, voucher, topup, dan kas manual">
+        <span>Cash</span><strong><%= rupiahSingkat(hp.cash) %></strong>
+      </a>
+      <a class="hp-hero-kotak" href="<%= base %>/kas" title="Seluruh pemasukan bulan ini">
+        <span>Pemasukan</span><strong><%= rupiahSingkat(hp.pemasukan) %></strong>
+      </a>
+      <a class="hp-hero-kotak" href="<%= base %>/laporan" title="Pengeluaran kas bulan ini">
+        <span>Pengeluaran</span><strong class="merah"><%= rupiahSingkat(hp.pengeluaran) %></strong>
+      </a>
+    </div>
+    <div class="hp-hero-tiga">
+      <a href="<%= base %>/tagihan?bulan=<%= bulan %>&status=semua" title="Nilai seluruh tagihan bulan ini">
+        <span>Potensi</span><strong><%= rupiahSingkat(hp.tagihan.potensi) %></strong>
+        <em><%= hp.tagihan.total %> tagihan</em>
+      </a>
+      <a class="hijau" href="<%= base %>/tagihan?bulan=<%= bulan %>&status=lunas" title="Tagihan yang sudah lunas">
+        <span>Lunas</span><strong><%= rupiahSingkat(hp.tagihan.lunasNominal) %></strong>
+        <em><%= hp.tagihan.lunasJumlah %> tagihan</em>
+      </a>
+      <a class="merah" href="<%= base %>/tagihan?bulan=<%= bulan %>&status=belum" title="Tagihan yang belum lunas">
+        <span>Belum lunas</span><strong><%= rupiahSingkat(hp.tagihan.belumTotal) %></strong>
+        <em><%= hp.tagihan.belumJumlah %> tagihan</em>
+      </a>
+    </div>
+  </section>
 
-<form class="hp-keluar" method="post" action="<%= base %>/logout">
-  <button type="submit">🚪 Keluar</button>
-</form>
+  <%/* ---------- STATUS PELANGGAN (6 kartu) ---------- */%>
+  <div class="hp-judul-bagian">
+    <span>Status pelanggan</span>
+    <a href="<%= base %>/pelanggan">Semua ›</a>
+  </div>
+  <div class="hp-status-grid">
+    <a class="hp-status baru" href="<%= base %>/pelanggan?baru=1" title="Pelanggan yang mendaftar bulan ini">
+      <span class="hp-status-kepala"><span>Baru</span><i aria-hidden="true">›</i></span>
+      <span class="hp-status-ikon" aria-hidden="true">✨</span>
+      <strong><%= hp.pelanggan.baru %></strong>
+      <span class="hp-status-label">Pelanggan</span>
+    </a>
+    <a class="hp-status aktif" href="<%= base %>/pelanggan?status=aktif" title="Pelanggan aktif">
+      <span class="hp-status-kepala"><span>Aktif</span><i aria-hidden="true">›</i></span>
+      <span class="hp-status-ikon" aria-hidden="true">👥</span>
+      <strong><%= hp.pelanggan.aktif %></strong>
+      <span class="hp-status-label">Pelanggan</span>
+    </a>
+    <a class="hp-status lunas" href="<%= base %>/tagihan?bulan=<%= bulan %>&status=lunas" title="Tagihan lunas bulan ini">
+      <span class="hp-status-kepala"><span>Lunas</span><i aria-hidden="true">›</i></span>
+      <span class="hp-status-ikon" aria-hidden="true">✅</span>
+      <strong><%= hp.tagihan.lunasJumlah %></strong>
+      <span class="hp-status-label">Tagihan</span>
+    </a>
+    <a class="hp-status tunggakan" href="<%= base %>/tagihan?bulan=<%= bulan %>&status=belum" title="Tagihan belum lunas bulan ini">
+      <span class="hp-status-kepala"><span>Belum lunas</span><i aria-hidden="true">›</i></span>
+      <span class="hp-status-ikon" aria-hidden="true">⚠️</span>
+      <strong><%= hp.tagihan.belumJumlah %></strong>
+      <span class="hp-status-label">Tagihan</span>
+    </a>
+    <a class="hp-status tempo" href="<%= base %>/tagihan?bulan=<%= bulan %>&status=tempo" title="Belum lunas dan belum lewat jatuh tempo">
+      <span class="hp-status-kepala"><span>Jatuh tempo</span><i aria-hidden="true">›</i></span>
+      <span class="hp-status-ikon" aria-hidden="true">🕒</span>
+      <strong><%= hp.tagihan.belumTempo %></strong>
+      <span class="hp-status-label">Tagihan</span>
+    </a>
+    <a class="hp-status nonaktif" href="<%= base %>/pelanggan?status=nonaktif" title="Pelanggan nonaktif">
+      <span class="hp-status-kepala"><span>Nonaktif</span><i aria-hidden="true">›</i></span>
+      <span class="hp-status-ikon" aria-hidden="true">🚫</span>
+      <strong><%= hp.pelanggan.nonaktif %></strong>
+      <span class="hp-status-label">Pelanggan</span>
+    </a>
+  </div>
+
+  <%/* ---------- PPPoE ---------- */%>
+  <div class="hp-judul-bagian">
+    <span>PPPoE</span>
+    <a href="<%= base %>/sesi">Sesi ›</a>
+  </div>
+  <div class="hp-status-grid">
+    <a class="hp-status online" href="<%= urlPppoe('online') %>" title="Akun PPPoE yang sedang online">
+      <span class="hp-status-kepala"><span>Online</span><i aria-hidden="true">›</i></span>
+      <span class="hp-status-ikon" aria-hidden="true">🟢</span>
+      <strong><%= pppoe.online %></strong>
+      <span class="hp-status-label">Akun</span>
+    </a>
+    <a class="hp-status offline" href="<%= urlPppoe('offline') %>" title="Akun PPPoE aktif yang sedang offline">
+      <span class="hp-status-kepala"><span>Offline</span><i aria-hidden="true">›</i></span>
+      <span class="hp-status-ikon" aria-hidden="true">🔴</span>
+      <strong><%= pppoe.offline %></strong>
+      <span class="hp-status-label">Akun</span>
+    </a>
+    <a class="hp-status suspend" href="<%= urlPppoe('isolir') %>" title="Akun PPPoE yang diisolir">
+      <span class="hp-status-kepala"><span>Suspend</span><i aria-hidden="true">›</i></span>
+      <span class="hp-status-ikon" aria-hidden="true">⏸️</span>
+      <strong><%= pppoe.suspend %></strong>
+      <span class="hp-status-label">Akun</span>
+    </a>
+  </div>
+
+  <%/* ---------- MENU (semua menu yang belum ada di bilah tab bawah) ---------- */%>
+  <% (menu || []).forEach(function (grup) { %>
+    <%
+      const item = (grup.item || []).filter(function (it) {
+        return it.url !== base + '/dashboard' && !urlTab.has(it.url);
+      });
+    %>
+    <% if (item.length) { %>
+      <div class="hp-menu-grup">
+        <div class="hp-menu-judul"><%= grup.grup %></div>
+        <div class="hp-menu-grid">
+          <% item.forEach(function (it) { %>
+            <a class="hp-menu" href="<%= it.url %>" data-lembar>
+              <span class="hp-menu-ikon"><%= it.ikon %>
+                <% if (it.badge) { %><span class="hp-menu-badge"><%= it.badge > 99 ? '99+' : it.badge %></span><% } %>
+              </span>
+              <span class="hp-menu-teks"><%= it.label %></span>
+            </a>
+          <% }); %>
+        </div>
+      </div>
+    <% } %>
+  <% }); %>
+
+  <form class="hp-keluar" method="post" action="<%= base %>/logout">
+    <button type="submit">🚪 Keluar</button>
+  </form>
 </div>
 <%- include('../partials/kaki') %>

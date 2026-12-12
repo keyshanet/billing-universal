@@ -106,6 +106,37 @@ function mode() {
   return MODE.includes(m) ? m : 'mati';
 }
 
+/* ------------------------------------------------- instalasi milik sendiri */
+
+/**
+ * Apakah instalasi ini MILIK PENJUAL SENDIRI (server kantornya sendiri), bukan instalasi
+ * pembeli hasil `git clone`?
+ *
+ * Kenapa perlu: bawaan instalasi baru = mode `uji` (supaya clone baru tidak bebas tanpa
+ * lisensi). Akibatnya server penjual sendiri ikut menampilkan "masa uji coba" dan pada
+ * akhirnya terkunci — itu yang dikeluhkan pemilik aplikasi ("pemilik masih ada tampilan
+ * uji coba?"). Instalasi milik sendiri sekarang dianggap BERLISENSI: bilah uji coba tidak
+ * tampil dan aplikasi tidak pernah terkunci.
+ *
+ * Tanda yang dipakai (otomatis, tanpa perlu diisi):
+ *  - pengaturan `lisensi_milik_sendiri` = '1' (sakelar satu klik di halaman Lisensi), ATAU
+ *  - ada akun ber-peran `pemilik` (peran ini hanya ada di server penjual), ATAU
+ *  - sudah ada lisensi yang DITERBITKAN (`lisensi_terbit`) — tanda jelas server penjual.
+ *
+ * PENTING: jangan memakai tabel `pembeli` sebagai tanda. Uji `test/uji-coba.js` memastikan
+ * instalasi yang punya pembeli terpusat TETAP terkunci bila masa uji habis, dan pembeli yang
+ * memakai fitur multi-pembeli tidak boleh otomatis bebas dari lisensi.
+ * @returns {boolean}
+ */
+function milikSendiri() {
+  if (String(set.ambil('lisensi_milik_sendiri', '0')) === '1') return true;
+  try {
+    if (db.prepare("SELECT 1 FROM users WHERE role = 'pemilik' LIMIT 1").get()) return true;
+    if (db.prepare('SELECT 1 FROM lisensi_terbit LIMIT 1').get()) return true;
+  } catch (e) { /* tabel belum siap pada instalasi sangat lama — abaikan */ }
+  return false;
+}
+
 /* ---------------------------------------------------------------- uji coba */
 
 /**
@@ -293,6 +324,14 @@ function status() {
   }
   if (m === 'mati' || m === 'pemilik') return dasar;
 
+  // Instalasi MILIK PENJUAL SENDIRI dianggap berlisensi: tanpa bilah uji coba, tanpa kunci.
+  if (milikSendiri()) {
+    return {
+      ...dasar, mode: 'pemilik', keadaan: 'mati',
+      pesan: 'Instalasi milik sendiri — uji coba & kunci lisensi tidak berlaku.',
+    };
+  }
+
   const kode = String(set.ambil('lisensi_kode', '') || '').trim();
   const sampai = String(set.ambil('lisensi_berlaku_sampai', '') || '').trim().slice(0, 10);
 
@@ -414,6 +453,7 @@ async function aktifkan(kode) {
 module.exports = {
   MODE, mode, HARI,
   tanggalHariIni, tambahHari, selisihHari,
+  milikSendiri,
   ujiCoba, pastikanUjiCoba,
   sidikApp, kunciLisensi, tanda, kodeLisensi,
   daftarTerbit, ambilTerbit, ambilKode, terbitkan, perpanjang, setStatus, lepasSidik, ringkasPemilik,

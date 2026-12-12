@@ -27,7 +27,9 @@
   </div>
 <% } %>
 <div class="chip-baris">
-  <span class="chip">Mode <b><%= (typeof tenant !== 'undefined' && tenant) ? 'terpusat' : (lisensi.mode === 'mati' ? 'tanpa lisensi' : lisensi.mode === 'uji' ? 'uji coba' : lisensi.mode) %></b></span>
+  <span class="chip">Mode <b><%= (typeof tenant !== 'undefined' && tenant) ? 'terpusat'
+    : (typeof milikSendiri !== 'undefined' && milikSendiri ? 'tanpa uji coba (milik sendiri)'
+      : (lisensi.mode === 'mati' ? 'tanpa lisensi' : lisensi.mode === 'uji' ? 'uji coba' : lisensi.mode)) %></b></span>
   <span class="chip">Keadaan <b><%= lisensi.keadaan %></b></span>
   <% if (lisensi.uji && lisensi.mode === 'uji') { %>
     <span class="chip">Uji coba <b>sisa <%= lisensi.uji.sisaHari %> hari</b> (s/d <%= lisensi.uji.akhir %>)</span>
@@ -85,14 +87,29 @@
           <div class="form-baris">
             <label for="mode">Mode aplikasi ini</label>
             <select id="mode" name="mode">
-              <option value="uji" <%= lisensi.mode === 'uji' ? 'selected' : '' %>>Uji coba — berjalan X hari, lalu terkunci sampai kode lisensi dimasukkan (BAWAAN instalasi baru)</option>
-              <option value="mati" <%= lisensi.mode === 'mati' ? 'selected' : '' %>>Tanpa lisensi (bebas, tidak dikunci — hanya untuk instalasi penjual)</option>
-              <option value="pemilik" <%= lisensi.mode === 'pemilik' ? 'selected' : '' %>>Pemilik — aplikasi ini jadi SERVER LISENSI (jual ke pembeli)</option>
-              <option value="pembeli" <%= lisensi.mode === 'pembeli' ? 'selected' : '' %>>Pembeli — instalasi ini berlisensi &amp; bisa terkunci</option>
+              <%/* Pilihan disorot dari MODE TERSIMPAN (set.lisensi_mode), bukan dari
+                   `lisensi.mode`: pada instalasi milik sendiri status() melaporkan 'pemilik'
+                   walau mode tersimpannya masih 'uji' — kalau memakai lisensi.mode, pilihan
+                   yang tampil tidak sesuai isi database. */%>
+              <% const modeTersimpan = String(set.lisensi_mode || 'mati'); %>
+              <option value="uji" <%= modeTersimpan === 'uji' ? 'selected' : '' %>>Uji coba — berjalan X hari, lalu terkunci sampai kode lisensi dimasukkan (BAWAAN instalasi baru)</option>
+              <option value="mati" <%= modeTersimpan === 'mati' ? 'selected' : '' %>>Tanpa lisensi (bebas, tidak dikunci — hanya untuk instalasi penjual)</option>
+              <option value="pemilik" <%= modeTersimpan === 'pemilik' ? 'selected' : '' %>>Pemilik — aplikasi ini jadi SERVER LISENSI (jual ke pembeli)</option>
+              <option value="pembeli" <%= modeTersimpan === 'pembeli' ? 'selected' : '' %>>Pembeli — instalasi ini berlisensi &amp; bisa terkunci</option>
             </select>
             <small>Instalasi hasil <code>git clone</code> berjalan di mode <b>Uji coba</b>: bisa dipakai beberapa hari,
               lalu terkunci dan menuntut kode lisensi dari penjual. Aplikasi penjual sendiri sebaiknya
               <b>Tanpa lisensi</b> atau <b>Pemilik</b>.</small>
+          </div>
+          <div class="form-baris">
+            <label style="display:flex;gap:9px;align-items:flex-start;font-weight:400">
+              <input type="checkbox" name="milik_sendiri" value="1" style="width:auto;margin-top:3px"
+                     <%= milikSendiri ? 'checked' : '' %>>
+              <span><b>Instalasi ini milik saya sendiri</b> (server kantor penjual)<br>
+                <small>Uji coba &amp; kunci lisensi <b>tidak berlaku</b> di instalasi ini: bilah “masa uji coba”
+                  tidak tampil dan aplikasi tidak pernah terkunci. Biarkan <b>tidak dicentang</b> pada
+                  instalasi pembeli — kalau dicentang di sana, lisensi tidak akan pernah ditagih.</small></span>
+            </label>
           </div>
           <div class="form-dua">
             <div class="form-baris">

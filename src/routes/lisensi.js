@@ -49,6 +49,7 @@ router.get('/lisensi', (req, res) => {
   res.render('lisensi/index', {
     judul: 'Lisensi Aplikasi',
     lisensi: Lisensi.status(),
+    milikSendiri: Lisensi.milikSendiri(),
     sidik: Lisensi.sidikApp(),
     catatan: daftar,
     gatewaySiap: Gateway.siap(),
@@ -66,6 +67,9 @@ router.post('/lisensi/simpan', requireLogin, requireRole('admin'), async (req, r
   }
   const isi = {
     lisensi_mode: mode,
+    // Instalasi milik penjual sendiri: uji coba & kunci lisensi tidak berlaku (lihat
+    // `Lisensi.milikSendiri()`). Tanpa ini, server kantor penjual ikut menampilkan uji coba.
+    lisensi_milik_sendiri: String(req.body.milik_sendiri || '') === '1' ? '1' : '0',
     lisensi_url: String(req.body.lisensi_url || '').trim(),
     lisensi_harga: String(h.angka(req.body.harga) || 200000),
     lisensi_masa_bulan: String(Math.max(1, Number(req.body.masa_bulan) || 12)),

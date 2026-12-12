@@ -2,11 +2,14 @@
 /**
  * Uji TAMPILAN HP (gaya aplikasi) — dipisah dari tampilan web.
  *
- * Yang dijaga (permintaan user 13 Des 2026):
+ * Yang dijaga (permintaan user 14 Des 2026 — contoh foto aplikasi "ASA IT"):
  *  - hp.css HANYA dimuat di perangkat HP (User-Agent), bukan di komputer.
- *  - Di HP: bilah atas (nama aplikasi + ikon) DIHAPUS, bilah tab bawah & lembar menu
- *    lama TIDAK ADA, beranda = 3 kotak angka PPPoE + kotak-kotak menu.
- *  - Palet HP abu gelap + abu terang (bukan ungu bawaan).
+ *  - Beranda HP = DASHBOARD PENUH gaya aplikasi: pita merek + pemilih bulan, kartu
+ *    PENDAPATAN (Transfer/Cash, Pemasukan/Pengeluaran, Potensi/Lunas/Belum lunas),
+ *    STATUS PELANGGAN 6 kartu, PPPoE 3 kartu, lalu kotak menu sisanya.
+ *  - BILAH TAB BAWAH 5 tombol ada lagi (Beranda/Member/Tagihan/Kas/Pengaturan) dan
+ *    menandai tab yang sedang aktif.
+ *  - Palet NAVY (sesuai contoh), bukan abu/ungu; halaman login di HP ikut navy.
  *  - Setiap kotak menu membuka halamannya sebagai LEMBAR (iframe, data-lembar) di atas
  *    beranda — tidak pindah halaman; tombol ✕ menutup lembar dan kembali ke beranda.
  *  - Daftar Member & Tagihan di HP memakai KARTU (bukan tabel), seperti wifi-billing.
@@ -81,53 +84,90 @@ async function main() {
     await hp.click('button[type=submit]');
     await hp.waitForLoadState('networkidle');
 
-    console.log('\n1. Beranda HP (kotak menu + 3 kotak PPPoE)');
+    console.log('\n1. Beranda HP = dashboard penuh gaya aplikasi (navy)');
     cek('hp.css dimuat', await hp.locator('link[data-hp]').count() === 1);
     cek('hp.css menunjuk berkas yang benar', /\/css\/hp\.css\?v=/.test(await hp.locator('link[data-hp]').getAttribute('href')));
     cek('body memakai kelas hp-app', await hp.locator('body.hp-app').count() === 1);
     cek('bilah atas (nama app + ikon) DIHAPUS di HP',
       await hp.evaluate(() => getComputedStyle(document.querySelector('.topbar')).display === 'none'));
-    cek('kartu pendapatan besar sudah tidak ada', await hp.locator('.hp-hero').count() === 0);
-    cek('bilah tab bawah sudah dihapus', await hp.locator('.nav-hp').count() === 0);
-    cek('lembar menu lama sudah dihapus', await hp.locator('#hp-lembar').count() === 0);
+    cek('pita merek + pemilih bulan tampil', await hp.locator('.hp-pita').count() === 1
+      && await hp.locator('.hp-bulan select').count() === 1);
+    cek('kartu PENDAPATAN besar tampil (hero)', await hp.locator('.hp-hero').count() === 1);
+    cek('hero memuat Transfer/Cash/Pemasukan/Pengeluaran', await hp.evaluate(() => {
+      const t = document.querySelector('.hp-hero').innerText;
+      return ['Transfer', 'Cash', 'Pemasukan', 'Pengeluaran'].every((k) => new RegExp(k, 'i').test(t));
+    }));
+    cek('hero memuat Potensi/Lunas/Belum lunas', await hp.evaluate(() => {
+      const t = document.querySelector('.hp-hero').innerText;
+      return ['Potensi', 'Lunas', 'Belum lunas'].every((k) => new RegExp(k, 'i').test(t));
+    }));
+    cek('bilah tab bawah ada (5 tab)', await hp.locator('.nav-hp-item').count() === 5,
+      String(await hp.locator('.nav-hp-item').count()));
+    cek('label tab = Beranda/Member/Tagihan/Kas/Pengaturan', await hp.evaluate(() => {
+      const t = [...document.querySelectorAll('.nav-hp-teks')].map((e) => e.textContent.trim());
+      return JSON.stringify(t) === JSON.stringify(['Beranda', 'Member', 'Tagihan', 'Kas', 'Pengaturan']);
+    }), JSON.stringify(await hp.evaluate(() => [...document.querySelectorAll('.nav-hp-teks')].map((e) => e.textContent.trim()))));
+    cek('tab Beranda ditandai aktif', await hp.evaluate(() => {
+      const a = document.querySelector('.nav-hp-item.aktif');
+      return Boolean(a) && /Beranda/.test(a.textContent);
+    }));
+    cek('bilah tab tidak menutupi isi (ada ruang bawah)', await hp.evaluate(() =>
+      parseFloat(getComputedStyle(document.body).paddingBottom) >= 80));
     cek('panel web (Billing Bulanan/Hotspot/Integrasi) tidak dirender di HP',
       await hp.evaluate(() => !document.querySelector('.stat')
         && !document.body.innerText.includes('Billing Bulanan')));
-    cek('3 kotak angka PPPoE tampil', await hp.locator('.hp-kotak').count() === 3);
-    cek('label kotak PPPoE = Online/Offline/Suspend', await hp.evaluate(() => {
-      const t = [...document.querySelectorAll('.hp-kotak span')].map((e) => e.textContent.trim());
-      return JSON.stringify(t) === JSON.stringify(['Online', 'Offline', 'Suspend']);
-    }), JSON.stringify(await hp.evaluate(() => [...document.querySelectorAll('.hp-kotak span')].map((e) => e.textContent.trim()))));
-    cek('kotak PPPoE membuka daftar akun tersaring', await hp.evaluate(() =>
-      [...document.querySelectorAll('.hp-kotak')].every((a) => (a.getAttribute('href') || '').includes('/pppoe?status='))));
-    cek('kotak menu banyak (>=15)', await hp.locator('.hp-menu').count() >= 15, String(await hp.locator('.hp-menu').count()));
-    cek('menu dikelompokkan dengan judul grup', await hp.locator('.hp-menu-judul').count() >= 3);
+    cek('6 kartu status pelanggan', await hp.evaluate(() =>
+      [...document.querySelectorAll('.hp-status-kepala span')].map((e) => e.textContent.trim())
+        .filter((t) => ['Baru', 'Aktif', 'Lunas', 'Belum lunas', 'Jatuh tempo', 'Nonaktif'].includes(t)).length === 6));
+    cek('3 kartu PPPoE (Online/Offline/Suspend)', await hp.evaluate(() =>
+      ['Online', 'Offline', 'Suspend'].every((k) =>
+        [...document.querySelectorAll('.hp-status-kepala span')].some((e) => e.textContent.trim() === k))));
+    cek('kartu status membuka daftar tersaring', await hp.evaluate(() =>
+      [...document.querySelectorAll('.hp-status')].every((a) => {
+        const h = a.getAttribute('href') || '';
+        return /\/(pelanggan|tagihan|pppoe|sesi)\?/.test(h) || /\/(pelanggan|sesi)$/.test(h);
+      })));
+    cek('kartu "Baru" → /pelanggan?baru=1', await hp.evaluate(() =>
+      Boolean(document.querySelector('.hp-status.baru[href*="baru=1"]'))));
+    cek('kartu "Jatuh tempo" → /tagihan?…status=tempo', await hp.evaluate(() =>
+      Boolean(document.querySelector('.hp-status.tempo[href*="status=tempo"]'))));
+    cek('kotak menu banyak (>=10)', await hp.locator('.hp-menu').count() >= 10, String(await hp.locator('.hp-menu').count()));
+    cek('menu dikelompokkan dengan judul grup', await hp.locator('.hp-menu-judul').count() >= 2);
+    cek('menu yang sudah ada di bilah tab TIDAK diulang',
+      await hp.evaluate(() => ![...document.querySelectorAll('a.hp-menu')]
+        .some((a) => /\/(dashboard|pelanggan|tagihan|kas|pengaturan)$/.test(a.getAttribute('href') || ''))));
     cek('setiap kotak menu bergaya lembar (data-lembar)',
       await hp.locator('a.hp-menu[data-lembar]').count() === await hp.locator('a.hp-menu').count());
     cek('menu 3 kolom', await hp.evaluate(() =>
       getComputedStyle(document.querySelector('.hp-menu-grid')).gridTemplateColumns.split(' ').length === 3));
     cek('jarak antar kotak menu >=9px', await hp.evaluate(() =>
       parseFloat(getComputedStyle(document.querySelector('.hp-menu-grid')).gap) >= 9));
+    cek('jarak antar kartu status >=9px', await hp.evaluate(() =>
+      parseFloat(getComputedStyle(document.querySelector('.hp-status-grid')).gap) >= 9));
     cek('tombol Keluar tetap tersedia (bilah atas hilang)', await hp.locator('.hp-keluar button').count() === 1);
-    cek('palet HP abu gelap/abu terang (bukan ungu)', await hp.evaluate(() => {
+    cek('palet HP navy (bukan ungu/abu)', await hp.evaluate(() => {
       const akar = getComputedStyle(document.body);
-      const latar = akar.backgroundColor;
       const aksen = akar.getPropertyValue('--warna').trim().toLowerCase();
-      const kotak = getComputedStyle(document.querySelector('.hp-kotak')).backgroundColor;
-      // latar abu terang, aksen abu gelap, kotak angka abu sangat terang — bukan ungu bawaan
-      return latar === 'rgb(232, 234, 236)' && aksen === '#343a40'
-        && /rgb\((2[2-9][0-9]), (2[3-9][0-9]), (2[4-9][0-9])\)/.test(kotak);
+      const pita = getComputedStyle(document.querySelector('.hp-pita')).backgroundImage;
+      const kartu = getComputedStyle(document.querySelector('.hp-status')).backgroundColor;
+      // latar terang, aksen navy, pita navy, kartu status putih
+      return aksen === '#22354c' && /rgb\(34, 53, 76\)/.test(pita) && kartu === 'rgb(255, 255, 255)';
     }), await hp.evaluate(() => {
       const a = getComputedStyle(document.body);
-      return `${a.backgroundColor} | ${a.getPropertyValue('--warna')} | ${getComputedStyle(document.querySelector('.hp-kotak')).backgroundColor}`;
+      return `${a.getPropertyValue('--warna')} | ${getComputedStyle(document.querySelector('.hp-pita')).backgroundImage.slice(0, 40)}`;
     }));
+    cek('bilah bawah HP berwarna navy', await hp.evaluate(() =>
+      /rgb\(34, 53, 76\)/.test(getComputedStyle(document.querySelector('.nav-hp')).backgroundImage)));
 
     console.log('\n2. Kotak menu membuka LEMBAR di atas beranda');
-    await hp.locator('a[data-lembar][href$="/tagihan"]').first().click();
+    // /tagihan & /kas sekarang ada di BILAH TAB (bukan kotak menu), jadi lembar diuji
+    // lewat menu yang memang masih berupa kotak: Voucher Hotspot.
+    await hp.locator('a[data-lembar][href$="/voucher"]').first().click();
     await hp.waitForTimeout(1200);
     cek('lembar terbuka', await hp.locator('#hp-sheet.terbuka').count() === 1);
     cek('alamat halaman TIDAK berpindah', hp.url().endsWith('/dashboard'), hp.url());
-    cek('judul lembar terisi', /Tagihan/.test(await hp.locator('.hp-sheet-judul').innerText()));
+    cek('judul lembar terisi', /Voucher/.test(await hp.locator('.hp-sheet-judul').innerText()),
+      await hp.locator('.hp-sheet-judul').innerText());
     cek('isi lembar = iframe satu layar', await hp.evaluate(() => {
       const i = document.querySelector('.hp-sheet-isi');
       const r = i.getBoundingClientRect();
@@ -136,9 +176,10 @@ async function main() {
     const bingkai = hp.frames()[1];
     cek('halaman di dalam lembar ditandai (judul tidak dobel)',
       await bingkai.evaluate(() => document.documentElement.classList.contains('hp-lembar-anak')));
-    cek('bilah atas & tab bawah tidak ada juga di dalam lembar', await bingkai.evaluate(() =>
+    cek('bilah atas & tab bawah tidak TAMPIL juga di dalam lembar', await bingkai.evaluate(() =>
       getComputedStyle(document.querySelector('.topbar')).display === 'none'
-        && !document.querySelector('.nav-hp')));
+        && (!document.querySelector('.nav-hp')
+          || getComputedStyle(document.querySelector('.nav-hp')).display === 'none')));
     await hp.locator('[data-sheet-tutup]').click();
     await hp.waitForTimeout(400);
     cek('tombol ✕ menutup lembar', await hp.locator('#hp-sheet.terbuka').count() === 0);
@@ -168,7 +209,11 @@ async function main() {
     cek('warna garis kartu mengikuti status', await hp.locator('.hp-kartu.aktif, .hp-kartu.isolir').count() >= 1);
     cek('/pelanggan tidak melebar di HP',
       await hp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth <= 1));
-    cek('tombol beranda mengambang ada di halaman selain beranda', await hp.locator('.hp-rumah').count() === 1);
+    cek('tanpa tombol beranda mengambang (bilah tab sudah ada)', await hp.locator('.hp-rumah').count() === 0);
+    cek('tab Member aktif di /pelanggan', await hp.evaluate(() => {
+      const a = document.querySelector('.nav-hp-item.aktif');
+      return Boolean(a) && /Member/.test(a.textContent);
+    }));
 
     await hp.goto(`http://127.0.0.1:${PORT}/tagihan?bulan=${bulan}`);
     cek('/tagihan di HP memakai kartu', await hp.locator('.hp-kartu').count() >= 2, String(await hp.locator('.hp-kartu').count()));
@@ -207,7 +252,9 @@ async function main() {
     console.log('\n5. Halaman publik bayar di HP');
     await hp.goto(`http://127.0.0.1:${PORT}/bayar`);
     cek('hp.css tetap dimuat di halaman publik', await hp.locator('link[data-hp]').count() === 1);
-    cek('tanpa bilah tab bawah', await hp.locator('.nav-hp').count() === 0);
+    cek('tanpa bilah tab bawah di halaman publik', await hp.locator('.nav-hp').count() === 0);
+    cek('halaman publik di HP memakai latar navy', await hp.evaluate(() =>
+      /rgb\(34, 53, 76\)|rgb\(22, 40, 60\)|rgb\(16, 31, 46\)/.test(getComputedStyle(document.body).backgroundImage)));
     cek('halaman bayar tidak melebar', await hp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth <= 1));
     await hp.close();
 
@@ -221,7 +268,7 @@ async function main() {
     cek('hp.css TIDAK dimuat di komputer', await web.locator('link[data-hp]').count() === 0);
     cek('body tanpa kelas hp-app', await web.locator('body.hp-app').count() === 0);
     cek('tidak ada markup HP di web',
-      await web.locator('.hp-menu, .hp-kotak, .hp-sheet, .hp-kartu, .hp-rumah, .nav-hp').count() === 0);
+      await web.locator('.hp-menu, .hp-kotak, .hp-sheet, .hp-kartu, .hp-rumah, .nav-hp, .hp-pita, .hp-hero, .hp-status').count() === 0);
     cek('bilah atas tetap tampil di web',
       await web.evaluate(() => getComputedStyle(document.querySelector('.topbar')).display !== 'none'));
     cek('beranda web tetap punya 4 kartu statistik', await web.locator('.stat-kartu').count() === 4);

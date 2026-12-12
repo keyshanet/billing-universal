@@ -239,6 +239,22 @@ Permintaan user: pembeli memasang lewat **`git clone` dari repo publik**, aplika
 **meminta kode lisensi** yang diterbitkan di aplikasi ini, dan pembaruan cukup **satu tombol
 di aplikasi** (tarik dari GitHub). Semua sudah jadi — rincian di bawah.
 
+### Instalasi MILIK PENJUAL SENDIRI = otomatis dianggap berlisensi (14 Des 2026)
+Keluhan pemilik aplikasi: *"kenapa pemilik masih ada tampilan uji coba?"* — server kantornya
+juga hasil `git clone`, jadi berjalan mode `uji`, menampilkan bilah uji coba, dan akhirnya
+terkunci. Sekarang `Lisensi.milikSendiri()` menentukan instalasi itu milik penjual sendiri dan
+`status()` mengembalikan `mode:'pemilik', keadaan:'mati'` → **tanpa bilah uji coba, tanpa kunci**.
+
+Tanda "milik sendiri" (otomatis): pengaturan `lisensi_milik_sendiri = '1'` (sakelar satu klik di
+`/lisensi`), ATAU ada akun ber-peran `pemilik`, ATAU sudah ada lisensi yang diterbitkan
+(`lisensi_terbit`). Tabel `pembeli` **sengaja TIDAK dipakai** sebagai tanda —
+`test/uji-coba.js` (§6) memastikan instalasi yang punya pembeli terpusat tetap terkunci.
+
+**Kenapa sakelar, bukan "semua akun admin bebas uji coba"**: di setiap clone pembeli akun
+pertamanya juga admin. Kalau admin otomatis bebas, tidak ada pembeli yang pernah ditagih lisensi.
+Jadi kebebasan di tingkat INSTALASI, bukan per akun. Instalasi pembeli: biarkan tidak dicentang.
+Bilah lisensi di `views/partials/kepala.ejs` juga tidak tampil untuk peran `pemilik`.
+
 ### Mode uji coba (`lisensi_mode = 'uji'`, BAWAAN untuk instalasi baru)
 - `DEFAULT.lisensi_mode` di `src/lib/settings.js` = **`uji`** (dulu `mati`). Ini **aman** untuk
   instalasi lama: nilai `pengaturan` tersimpan per database, jadi instalasi yang sudah ada
@@ -353,56 +369,72 @@ bertanya lebih dulu.
 - `npm run test:hp` (82 cek): tampilan HP gaya aplikasi (beranda kotak menu + lembar/modal);
   tampilan web dijaga tidak berubah.
 
-### TAMPILAN HP GAYA APLIKASI (12 Des 2026, dirombak 13 Des 2026)
-Permintaan awal: "buatkan juga tampilan HP kaya wifi billing". Lalu 13 Des 2026 user minta
-beranda HP disederhanakan: **hanya kotak menu**, angka PPPoE jadi 3 kotak kecil, bilah atas
-DIHAPUS, bilah tab bawah DIHAPUS ("menu di bawah hapus saja"), warna diganti **abu gelap + abu
-terang**, dan **setiap kotak menu membuka halamannya sebagai LEMBAR (modal)** — bukan pindah
-halaman. Daftar Member & Tagihan di HP memakai **kartu** seperti wifi-billing.
+### TAMPILAN HP GAYA APLIKASI (12 Des 2026 → **dirombak lagi 14 Des 2026**)
+Riwayat permintaan (jangan diulang tanpa bertanya):
+- 12 Des 2026: "buatkan juga tampilan HP kaya wifi billing".
+- 13 Des 2026: beranda HP disederhanakan jadi **hanya kotak menu** (tab bawah & bilah atas
+  dihapus, palet abu).
+- **14 Des 2026 (BERLAKU SEKARANG, contoh foto aplikasi "ASA IT")**: user minta
+  **"dashboard penuh saja; seperti contoh"** → keputusan 13 Des DIBATALKAN. Beranda HP kembali
+  jadi dashboard penuh bergaya aplikasi + **bilah tab bawah 5 tombol dipakai lagi**, dan
+  **warna diganti NAVY** ("warna ganti sesuai contoh termasuk login dan lainnya").
 
+- **Warna merek bawaan = navy `#22354c`.** `seed()` DULU menuliskan warna bawaan lama
+  (`#4f46e5`, ungu) ke database setiap instalasi, jadi mengganti `DEFAULT.warna_utama` saja
+  tidak berpengaruh ke instalasi lama. Karena itu `settings.muatUlang()` memperlakukan
+  `#4f46e5` sebagai "belum diatur" → memakai warna bawaan sekarang. Jangan menghapus
+  normalisasi itu tanpa memikirkan instalasi lama/pembeli hasil clone.
 - `public/css/hp.css` = tampilan HP; `public/css/style.css` = web. hp.css **hanya dimuat di HP**
   (`tampilan.perangkatHp(req)` dari User-Agent) + jaring pengaman untuk jendela web ≤1024px
   (`views/partials/kepala.ejs`, pola `data-hp` + `window.HP_CSS`).
 - Kelas `hp-app` di `<body>` hanya dipasang bila HP **dan** sudah login
-  (`res.locals.hpApp` di `middleware/auth.js`). Palet abu dipasang lewat variabel di
-  `body.hp-app` (`--hp-gelap:#2f3439`, `--hp-terang:#e8eaec`, `--warna:#343a40`) sehingga
-  tombol/tautan di halaman ikut abu — **tanpa menyentuh web**.
-- **Bilah atas (`.topbar`) DIHAPUS di HP** (`body.hp-app .topbar{display:none}`): nama aplikasi,
-  lonceng, muat-ulang, chat, unduh, avatar tidak tampil. Karena itu beranda HP punya tombol
-  **Keluar** sendiri, dan portal pelanggan punya 3 kotak cepat (Profil/Bayar/Keluar).
+  (`res.locals.hpApp` di `middleware/auth.js`). Palet navy dipasang lewat variabel di
+  `body.hp-app` (`--hp-gelap:#22354c`, `--hp-hero:#101f2e`, `--hp-terang:#eef1f6`,
+  `--warna:#22354c`). Warna merek bawaan (`warna_utama` di `settings.js` + `:root` style.css)
+  juga navy `#22354c` — pembeli tetap bisa menggantinya di Pengaturan.
+- **Bilah atas (`.topbar`) DIHAPUS di HP** (`body.hp-app .topbar{display:none}`). Karena itu
+  beranda HP punya tombol **Keluar** sendiri, dan portal pelanggan punya 3 kotak cepat.
 - **Beranda HP = `views/dashboard/index-hp.ejs`** (dipilih di `routes/dashboard.js` bila
-  `perangkatHp`; data ctx SAMA, hanya `pppoe` + `menu` yang dipakai):
-  3 kotak angka PPPoE (Online/Offline/Suspend → `/pppoe?status=…`, reseller → `/sesi`) +
-  kotak menu SEMUA menu sidebar (`res.locals.menu`, dikelompokkan per grup) + tombol Keluar.
-  Kartu pendapatan hero, panel Billing Bulanan/Hotspot/Integrasi/NAS/Log/Trafik **tidak dirender
-  di HP**. Blok HP lama di `views/dashboard/index.ejs` sudah dihapus — jangan dihidupkan lagi.
-- **Navigasi = LEMBAR (modal), bukan pindah halaman.** Setiap kotak menu ber-atribut
-  `data-lembar`; `public/js/app.js` membuat `.hp-sheet` (bilah abu + `<iframe>` penuh layar),
-  memilih judul dari `.kepala-halaman h1` halaman di dalamnya, `history.pushState` supaya tombol
-  back menutup lembar, dan `history.back()` saat ✕ ditekan. **Kenapa iframe**: tabel/form/peta/
-  grafik/skrip halaman tetap bekerja apa adanya; tautan & form di dalamnya otomatis tetap di dalam
-  lembar. Halaman di dalam lembar menandai dirinya `html.hp-lembar-anak` lewat skrip di `<head>`
-  (`views/partials/kepala.ejs`) — dipakai hp.css untuk menyembunyikan `h1/p` pita kepala halaman
-  (judul sudah ada di bilah lembar) **tetapi tombol aksi (Generate Tagihan, Tambah Member) tetap
-  tampil**, dan menyembunyikan tombol beranda mengambang. Jangan menambahkan parameter URL
-  "lembar" di server: deteksi iframe di `<head>` sudah cukup dan tidak mengotori URL/redirect.
-- **Bilah tab bawah & lembar "Semua Menu" lama DIHAPUS** (`navBawahHp` di `menu.js` dan
-  `res.locals.navHp` juga dihapus). Gantinya: tombol bulat "🏠" (`.hp-rumah`) di halaman selain
-  beranda (`views/partials/kaki.ejs`) supaya pengguna tidak tersangkut setelah menyimpan form.
-- **Daftar kartu HP**: `views/pelanggan/index-hp.ejs` & `views/tagihan/index-hp.ejs` (dipilih di
-  route bila `perangkatHp`; data sama persis, tidak ada query baru). Satu member/tagihan = satu
-  kartu; garis kiri kartu mengikuti status (hijau aktif / merah isolir / abu nonaktif).
-  Tabel 9 kolom tetap dipakai di WEB.
+  `perangkatHp`). Susunan (mengikuti contoh):
+  1. `.hp-pita` — pita navy: logo + nama aplikasi + nama pengguna/tanggal + **pemilih bulan**
+     (`?bulan=YYYY-MM`, hanya berlaku di HP; web tetap bulan berjalan).
+  2. `.hp-hero` — kartu PENDAPATAN navy: angka besar + Transfer/Cash + Pemasukan/Pengeluaran +
+     Potensi/Lunas/Belum lunas.
+  3. `.hp-judul-bagian` + `.hp-status-grid` — STATUS PELANGGAN 6 kartu (Baru, Aktif, Lunas,
+     Belum lunas, Jatuh tempo, Nonaktif).
+  4. `.hp-status-grid` kedua — PPPoE Online/Offline/Suspend.
+  5. kotak menu SEMUA menu sidebar yang **belum** ada di bilah tab (`data-lembar`) + Keluar.
+  **SEMUA angkanya dari `S.ringkasHp(bulan, resellerId)`** (`src/lib/statistik.js`) — view tidak
+  menghitung sendiri. `T.ringkasBulan(bulan, resellerId)` kini menerima filter reseller dan
+  mengembalikan `potensi` (nilai seluruh tagihan periode).
+- **Bilah tab bawah** = `views/partials/nav-bawah-hp.ejs` (dirender di `views/partials/kaki.ejs`
+  bila HP + login + bukan pelanggan). Daftar tab per peran ada di `tabHp(grup, role)`
+  (`src/lib/menu.js`, maks 5) — SATU sumber, jadi tab tidak pernah menuntun ke halaman 403 dan
+  beranda menyembunyikan menu yang sudah ada di tab (tidak dobel). Admin:
+  Beranda/Member/Tagihan/Kas/Pengaturan. Tombol beranda mengambang `.hp-rumah` hanya untuk
+  halaman yang TIDAK punya bilah tab (portal pelanggan).
+- `body.hp-app` diberi `padding-bottom:88px` supaya isi tidak tertutup bilah tab.
+- **Navigasi kotak menu = LEMBAR (modal), bukan pindah halaman.** Setiap kotak menu ber-atribut
+  `data-lembar`; `public/js/app.js` membuat `.hp-sheet` (bilah navy + `<iframe>` penuh layar),
+  `history.pushState` supaya back menutup lembar, dan `history.back()` saat ✕ ditekan. **Kenapa
+  iframe**: tabel/form/peta/grafik tetap bekerja apa adanya. Halaman di dalam lembar menandai
+  dirinya `html.hp-lembar-anak` lewat skrip di `<head>` (`views/partials/kepala.ejs`) — dipakai
+  hp.css untuk menyembunyikan `h1/p` kepala halaman (judul sudah ada di bilah lembar) tetapi
+  **tombol aksi tetap tampil**, dan menyembunyikan `.nav-hp` + `.hp-rumah` di dalam lembar.
+  Jangan menambahkan parameter URL "lembar" di server: deteksi iframe di `<head> sudah cukup`.
+- **Daftar kartu HP**: `views/pelanggan/index-hp.ejs` & `views/tagihan/index-hp.ejs` (data sama
+  persis, tidak ada query baru). Garis kiri kartu mengikuti status. Tabel 9 kolom tetap di WEB.
+- Saringan yang dipakai kartu beranda (definisi SQL sama dengan angkanya):
+  `?baru=1` di `/pelanggan` (tgl_daftar bulan ini), `?status=tempo` / `?status=terlambat` di
+  `/tagihan` (`T.daftar`), dan `?bulan=semua` untuk semua bulan.
 - Halaman PUBLIK (login, setup, bayar, akun berakhir) memuat `views/partials/hp-css.ejs`.
   **JEBAKAN**: path include berbeda — `views/*.ejs` memakai `partials/hp-css`, sedangkan
-  `views/bayar/*.ejs` & `views/lisensi/*.ejs` memakai `../partials/hp-css`. Salah satu → 500
-  "Could not find the include file". Halaman publik tetap memakai warna merek (bukan abu),
-  karena `hp-app` hanya dipasang saat sudah login.
-- Uji: `npm run test:hp` (82 cek) memakai User-Agent HP & web: hp.css hanya di HP, bilah atas
-  hilang, tidak ada tab bawah/lembar lama, 3 kotak PPPoE, kotak menu `data-lembar`, lembar
-  terbuka tanpa pindah halaman + judul & isi benar + tertutup oleh ✕, daftar Member/Tagihan
-  memakai kartu, palet abu, tidak melebar di 320/390px, dan tampilan web (sidebar, ☰, 4 kartu
-  statistik, jarak ≥16px, hp.css tidak dimuat) tetap seperti sebelumnya.
+  `views/bayar/*.ejs` & `views/lisensi/*.ejs` memakai `../partials/hp-css`. Salah satu → 500.
+  Di HP halaman publik memakai latar **navy** + kartu putih (blok "Halaman publik" di hp.css).
+- Uji: `npm run test:hp` (**94 cek**, 14 Des 2026) — hp.css hanya di HP, bilah atas hilang,
+  5 tab bawah + tab aktif, pita/hero/6 kartu status/3 kartu PPPoE, kotak menu tanpa dobel,
+  lembar terbuka & tertutup, palet navy, daftar Member/Tagihan kartu, tidak melebar di
+  320/390px, dan tampilan web (sidebar, ☰, 4 kartu statistik, tanpa markup HP) tetap utuh.
 
 ### PERPANJANGAN AKUN TENANT (10 Des 2026)
 Pertanyaan user: "satu server, multi tenant, akun tenant perpanjang per tahun — bisa?" Bisa, dan

@@ -76,7 +76,7 @@ function globalsPublik(req, res, next) {
   res.locals.flash = [];
   res.locals.user = req.user || null;
   res.locals.ikon = ikonUntuk(base);
-  res.locals.warna = res.locals.set.warna_utama || '#4f46e5';
+  res.locals.warna = res.locals.set.warna_utama || '#22354c';
   // hp.css hanya dimuat di HP (lihat views/partials/kepala.ejs).
   res.locals.perangkatHp = perangkatHp(req);
   next();
@@ -99,7 +99,7 @@ function lokalCadangan(req, judul = '') {
     aset: versiAset(),
     versi: cfg.VERSI,
     ikon: ikonUntuk(base),
-    warna: set.semua().warna_utama || '#4f46e5',
+    warna: set.semua().warna_utama || '#22354c',
     user: (req && req.user) || null,
     flash: [],
     menu: [],
@@ -123,7 +123,7 @@ function manifestHandler(req, res) {
     scope: './',
     display: 'standalone',
     background_color: '#f4f6fb',
-    theme_color: s.warna_utama || '#4f46e5',
+    theme_color: s.warna_utama || '#22354c',
     icons: [
       { src: ikon.kecil, sizes: '192x192', type: 'image/png', purpose: 'any' },
       { src: ikon.besar, sizes: '512x512', type: 'image/png', purpose: 'any' },
