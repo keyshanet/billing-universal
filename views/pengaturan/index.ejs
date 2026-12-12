@@ -538,18 +538,24 @@
             </form>
             <%/* Dua tombol selalu tampil (seperti contoh). "Update Sekarang" dinonaktifkan
                  bila pembaruan otomatis memang tidak boleh dijalankan (mis. ada berkas yang
-                 diubah lokal) — jangan disembunyikan, karena tombol yang hilang membingungkan. */%>
+                 diubah lokal) — jangan disembunyikan, karena tombol yang hilang membingungkan.
+                 Tombol "Mulai ulang aplikasi" DIHAPUS (permintaan user 19 Des 2026: "tombol mulai
+                 ulang dihapus, saat proses update aplikasi langsung otomatis mulai ulang supaya
+                 tidak banyak tombol") — lihat rute /pengaturan/pembaruan/tarik. */%>
             <form method="post" action="<%= base %>/pengaturan/pembaruan/tarik"
-                  onsubmit="return confirm('Jalankan pembaruan sekarang? Data pelanggan (folder data/) tidak disentuh, tetapi aplikasi perlu dijalankan ulang setelahnya.')">
+                  onsubmit="return confirm('Jalankan pembaruan sekarang? Data pelanggan (folder data/) tidak disentuh. Bila aplikasi dijalankan sebagai layanan, aplikasi mulai ulang sendiri setelah pembaruan terpasang.')">
               <button class="btn btn-utama" type="submit" <%= pembaruan.bisaTarik ? '' : 'disabled' %>>Update Sekarang</button>
             </form>
-            <% if (perluUlang && pembaruan.bisaMulaiUlang) { %>
-              <form method="post" action="<%= base %>/pengaturan/pembaruan/mulai-ulang"
-                    onsubmit="return confirm('Mulai ulang aplikasi sekarang? Pengguna akan terputus beberapa detik.')">
-                <button class="btn btn-utama" type="submit">🔄 Mulai ulang aplikasi</button>
-              </form>
-            <% } %>
           </div>
+
+          <% if (perluUlang) { %>
+            <%/* Tanpa tombol: hanya keterangan. Terjadi bila aplikasi TIDAK dijalankan systemd
+                 (Restart=always), sehingga tidak boleh mematikan dirinya sendiri. */%>
+            <p class="huruf-kecil" style="margin:10px 0 0">
+              Kode baru sudah terpasang, tetapi aplikasi ini belum dijalankan ulang. Jalankan di server:
+              <code>sudo systemctl restart billing</code> (atau hentikan lalu <code>npm start</code>).
+            </p>
+          <% } %>
 
           <% if (s.pembaruan_hasil) { %>
             <p class="huruf-kecil" style="margin:10px 0 0"><%= s.pembaruan_hasil %></p>

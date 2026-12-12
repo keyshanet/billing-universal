@@ -425,6 +425,14 @@ async function main() {
       const t = h.closest('.kartu').innerText;
       return /Periksa Update/.test(t) && /Update Sekarang/.test(t);
     }));
+    // Permintaan user 19 Des 2026: tombol "Mulai ulang aplikasi" DIHAPUS (pembaruan kini
+    // memulai ulang aplikasi sendiri). Jangan dihidupkan lagi di halaman ini.
+    cek('tombol "Mulai ulang aplikasi" sudah dihapus', await hp.evaluate(() => {
+      const h = [...document.querySelectorAll('.kepala-kartu h2')].find((e) => /Pembaruan Sistem/.test(e.textContent));
+      const t = h.closest('.kartu').innerText;
+      return !/Mulai ulang aplikasi/i.test(t)
+        && !document.querySelector('form[action$="/pengaturan/pembaruan/mulai-ulang"]');
+    }));
     cek('detail teknis pembaruan sudah dihapus', await hp.evaluate(() => {
       const h = [...document.querySelectorAll('.kepala-kartu h2')].find((e) => /Pembaruan Sistem/.test(e.textContent));
       const t = h.closest('.kartu').innerText;

@@ -200,7 +200,9 @@ function tarik(folder = cfg.AKAR) {
     perluMulaiUlang: true,
     pesan: `Pembaruan terpasang (${jumlah} berkas berubah, ${sesudah.slice(0, 7)}).`
       + (npm.dijalankan && !npm.ok ? ' PERHATIAN: ' + npm.pesan : '')
-      + ' Jalankan ulang aplikasi supaya kode baru dipakai.',
+      // Aplikasi yang dijalankan systemd memulai ulang dirinya sendiri (lihat rute
+      // /pengaturan/pembaruan/tarik); tanpa systemd admin harus menjalankannya ulang manual.
+      + ' Kode baru dipakai setelah aplikasi dijalankan ulang.',
   };
 }
 

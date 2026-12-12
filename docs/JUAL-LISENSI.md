@@ -75,8 +75,9 @@ browser**. Bila aktivasi gagal, aplikasi tetap terkunci sampai kode benar-benar 
 
 Pembaruan aplikasi untuk pembeli: **Pengaturan → Sistem → Pembaruan Aplikasi** →
 **Cek pembaruan** → **Perbarui sekarang** (`git pull --ff-only` + `npm install --omit=dev`
-bila dependensi berubah) → **Mulai ulang aplikasi**. Folder `data/` (database) diabaikan Git
-sehingga data pembeli tidak pernah tertimpa. Rincian: `docs/PASANG-GITHUB.md`.
+bila dependensi berubah). Setelah terpasang, aplikasi **mulai ulang sendiri** (bila dijalankan
+sebagai layanan systemd) — tidak ada tombol mulai ulang terpisah. Folder `data/` (database)
+diabaikan Git sehingga data pembeli tidak pernah tertimpa. Rincian: `docs/PASANG-GITHUB.md`.
 
 ### B. Dari zip / salin folder
 

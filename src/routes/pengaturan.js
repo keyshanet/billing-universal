@@ -140,23 +140,66 @@ router.post('/pengaturan/pembaruan/cek', requireLogin, requireRole('admin'), (re
   res.redirect(`${req.BASE}/pengaturan?bagian=sistem`);
 });
 
+/**
+ * Halaman "sedang dimulai ulang". Dipakai setelah pembaruan selesai: aplikasi menutup dirinya
+ * sendiri lalu systemd (Restart=always) menyalakannya lagi dengan kode baru.
+ */
+function halamanMulaiUlang(tujuan) {
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="refresh" content="8;url=${tujuan}">
+<title>Memulai ulang</title></head>
+<body style="font-family:system-ui;display:grid;place-items:center;min-height:100vh;margin:0;background:#f6f7fc">
+<div style="text-align:center;padding:20px"><div style="font-size:2.4rem">🔄</div>
+<h1 style="font-size:1.1rem">Pembaruan terpasang — aplikasi sedang dimulai ulang…</h1>
+<p style="color:#555;font-size:.9rem">Halaman ini terbuka sendiri lagi dalam beberapa detik.
+Data pelanggan dan tagihan tidak berubah.</p>
+<a href="${tujuan}">Buka Pengaturan</a></div></body></html>`;
+}
+
+// PEMBARUAN + MULAI ULANG OTOMATIS (permintaan user 19 Des 2026: "tombol mulai ulang dihapus,
+// nanti saat proses update aplikasi langsung otomatis mulai ulang supaya tidak banyak tombol").
+// Jadi TIDAK ada lagi tombol "Mulai ulang aplikasi": begitu `git pull` berhasil, aplikasi
+// menutup dirinya sendiri dan systemd menyalakannya lagi (kode baru + migrasi skema saat boot).
+// Bila aplikasi TIDAK dijalankan systemd (mis. `npm start` di terminal), mematikan diri sendiri
+// berarti mati permanen — dalam hal itu aplikasi hanya memberi tahu perintah mulai ulang manual.
 router.post('/pengaturan/pembaruan/tarik', requireLogin, requireRole('admin'), (req, res) => {
+  const tujuan = `${req.BASE}/pengaturan?bagian=sistem`;
   const hasil = Pembaruan.tarik();
   const berkas = (hasil.berubah || []).slice(0, 25).join(', ');
+  const perluUlang = Boolean(hasil.ok && hasil.perluMulaiUlang);
+  const bisaUlang = perluUlang && Pembaruan.bisaMulaiUlang();
   set.simpan({
     pembaruan_hasil: hasil.pesan,
     pembaruan_berkas: berkas,
     pembaruan_kapan: new Date().toISOString(),
-    // Menandai bahwa kode sudah diperbarui & aplikasi perlu dijalankan ulang.
-    pembaruan_perlu_mulai_ulang: hasil.ok && hasil.perluMulaiUlang ? '1' : '0',
+    // '1' = kode sudah diperbarui & aplikasi belum dijalankan ulang. Nilainya dikembalikan ke
+    // '0' saat boot berikutnya (lihat server.js), jadi setelah mulai ulang otomatis penanda ini
+    // tidak tersisa. Untuk instalasi TANPA systemd penanda ini tetap '1' sampai admin
+    // menjalankan ulang aplikasi sendiri — di halaman Pengaturan hanya ditampilkan sebagai
+    // keterangan, tanpa tombol.
+    pembaruan_perlu_mulai_ulang: perluUlang ? '1' : '0',
   });
   audit.catat(req, 'PEMBARUAN_TARIK', hasil.pesan);
-  req.flashSimpan(hasil.ok ? 'sukses' : 'galat', hasil.pesan);
-  res.redirect(`${req.BASE}/pengaturan?bagian=sistem`);
+  // Flash tetap disimpan: halaman tujuan menampilkannya setelah aplikasi hidup lagi.
+  req.flashSimpan(hasil.ok ? 'sukses' : 'galat', hasil.pesan
+    + (bisaUlang ? ' Aplikasi dimulai ulang otomatis.' : ''));
+  if (bisaUlang) {
+    audit.catat(req, 'APLIKASI_MULAI_ULANG', 'Mulai ulang otomatis setelah pembaruan terpasang.');
+    res.setHeader('content-type', 'text/html; charset=utf-8');
+    res.setHeader('cache-control', 'no-store');
+    res.end(halamanMulaiUlang(tujuan));
+    // Beri waktu balasan terkirim ke browser sebelum proses berhenti.
+    setTimeout(() => process.exit(0), 800);
+    return;
+  }
+  res.redirect(tujuan);
 });
 
-// Mulai ulang diri sendiri HANYA bila dijalankan systemd dengan Restart=always
-// (INVOCATION_ID ada). Tanpa itu, aplikasi akan mati dan tidak hidup lagi.
+// Mulai ulang manual (juga dipakai bila admin memanggilnya langsung). Tombolnya TIDAK lagi
+// ditampilkan di halaman Pengaturan — lihat permintaan user di atas.
+// Hanya bila dijalankan systemd dengan Restart=always (INVOCATION_ID ada); tanpa itu aplikasi
+// akan mati dan tidak hidup lagi.
 router.post('/pengaturan/pembaruan/mulai-ulang', requireLogin, requireRole('admin'), (req, res) => {
   const tujuan = `${req.BASE}/pengaturan?bagian=sistem`;
   if (!Pembaruan.bisaMulaiUlang()) {
@@ -166,15 +209,7 @@ router.post('/pengaturan/pembaruan/mulai-ulang', requireLogin, requireRole('admi
   }
   audit.catat(req, 'APLIKASI_MULAI_ULANG', 'Dimulai ulang dari halaman Pengaturan setelah pembaruan.');
   res.setHeader('content-type', 'text/html; charset=utf-8');
-  res.end(`<!doctype html><html lang="id"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="refresh" content="6;url=${tujuan}">
-<title>Memulai ulang</title></head>
-<body style="font-family:system-ui;display:grid;place-items:center;min-height:100vh;margin:0;background:#f6f7fc">
-<div style="text-align:center"><div style="font-size:2.4rem">🔄</div>
-<h1 style="font-size:1.1rem">Aplikasi sedang dimulai ulang…</h1>
-<p style="color:#555;font-size:.9rem">Halaman ini terbuka sendiri lagi dalam beberapa detik.</p>
-<a href="${tujuan}">Buka Pengaturan</a></div></body></html>`);
+  res.end(halamanMulaiUlang(tujuan));
   setTimeout(() => process.exit(0), 800);
 });
 

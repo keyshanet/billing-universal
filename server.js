@@ -75,6 +75,15 @@ try {
     }
   }
   if (jumlahSeed) catatLog(`Pengaturan penyewa disiapkan: ${jumlahSeed}`);
+  // Penanda "perlu mulai ulang" dari pembaruan Git dikembalikan ke '0' SETIAP kali aplikasi
+  // menyala: boot = kode baru (dan migrasi skema saat boot) sudah dipakai. Tanpa ini, keterangan
+  // "aplikasi belum dijalankan ulang" akan menetap selamanya setelah pembaruan.
+  // Catatan: penanda ini hanya ada di database utama (bukan per penyewa) karena pembaruan kode
+  // berlaku untuk seluruh proses.
+  if (String(set.ambil('pembaruan_perlu_mulai_ulang', '0')) === '1') {
+    set.simpan({ pembaruan_perlu_mulai_ulang: '0' });
+    catatLog('Pembaruan: aplikasi menyala dengan kode baru — penanda "perlu mulai ulang" dibersihkan.');
+  }
 } catch (e) {
   catatLog(`GAGAL MENYIAPKAN DATABASE: ${e && e.stack ? e.stack : e}`);
   process.exit(1);

@@ -23,7 +23,7 @@ PORT=3005 npm start
 
 Buka `http://IP-SERVER:3005/setup` → buat akun admin pertama.
 
-Setelah itu jalankan sebagai layanan supaya tombol **Mulai ulang aplikasi** juga bekerja:
+Setelah itu jalankan sebagai layanan supaya pembaruan bisa menyalakan ulang aplikasi sendiri:
 
 ```bash
 sudo bash deploy/pasang-layanan.sh
@@ -31,6 +31,8 @@ sudo bash deploy/pasang-layanan.sh
 
 > `deploy/billing.service` memakai `Restart=always`. Hanya di bawah systemd seperti itu
 > aplikasi boleh memulai ulang dirinya sendiri setelah pembaruan (`INVOCATION_ID` terdeteksi).
+> Tanpa systemd (mis. `npm start` di terminal), aplikasi tidak mematikan dirinya sendiri —
+> admin cukup menjalankan ulang sendiri di server.
 
 ## 3. Kode lisensi (WAJIB — tidak ada masa uji coba)
 
@@ -52,8 +54,12 @@ sampai kode benar-benar diterima.
 
 - **Cek pembaruan** — `git fetch` lalu melaporkan berapa komit tertinggal.
 - **Perbarui sekarang** — `git pull --ff-only` lalu `npm install --omit=dev`
-  (hanya bila `package.json`/`package-lock.json` ikut berubah).
-- **Mulai ulang aplikasi** — hanya muncul bila dijalankan systemd.
+  (hanya bila `package.json`/`package-lock.json` ikut berubah). **Setelah berhasil, aplikasi
+  langsung mulai ulang sendiri** (halaman "sedang dimulai ulang" terbuka lagi otomatis dalam
+  beberapa detik) — tidak ada tombol mulai ulang terpisah lagi.
+
+> Mulai ulang otomatis hanya jalan bila aplikasi dijalankan systemd (`Restart=always`).
+> Bila tidak, halaman Pengaturan hanya menampilkan keterangan perintah mulai ulang manual.
 
 Yang **tidak** pernah tersentuh pembaruan:
 

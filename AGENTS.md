@@ -1068,6 +1068,29 @@ walau halaman di dalamnya punya kotak sukses statis, dan lembar baru tidak tertu
 penutupan sebelumnya), `test/smoke.js` (halaman /pembayaran untuk admin tanpa form, untuk operator
 dengan form, tombol Jual Voucher di halaman Voucher, sidebar web tetap).
 
+## TOMBOL "MULAI ULANG" DIHAPUS — PEMBARUAN MULAI ULANG SENDIRI (19 Des 2026)
+
+Permintaan user: *"tombol mulai ulang dihapus, nanti saat proses update aplikasi langsung otomatis
+mulai ulang supaya tidak banyak tombol"*.
+
+- **Tombol "🔄 Mulai ulang aplikasi" DIHAPUS** dari kartu Pembaruan Sistem
+  (`views/pengaturan/index.ejs`). Jangan dihidupkan lagi di halaman itu (dijaga `test/hp.js`:
+  "tombol 'Mulai ulang aplikasi' sudah dihapus").
+- `POST /pengaturan/pembaruan/tarik` sekarang: setelah `git pull` berhasil
+  (`hasil.ok && hasil.perluMulaiUlang`) DAN `Pembaruan.bisaMulaiUlang()` (systemd `Restart=always`,
+  terdeteksi dari `INVOCATION_ID`) → balas halaman `halamanMulaiUlang()` lalu
+  `setTimeout(process.exit(0), 800)`. systemd menyalakan ulang proses dengan kode baru
+  (migrasi skema berjalan saat boot). Flash "Pembaruan terpasang…" tetap tersimpan di sesi,
+  jadi halaman Pengaturan menampilkannya setelah aplikasi hidup lagi.
+- **Tanpa systemd** (`npm start` di terminal) aplikasi TIDAK mematikan dirinya sendiri (akan mati
+  permanen). Yang tampil hanya keterangan `sudo systemctl restart billing` — tanpa tombol.
+- Penanda `pembaruan_perlu_mulai_ulang` dikembalikan ke `'0'` **saat boot** (`server.js`, setelah
+  `set.seed()`): boot = kode baru sudah dipakai. Tanpa ini keterangan "belum dijalankan ulang"
+  menetap selamanya setelah pembaruan.
+- Rute `POST /pengaturan/pembaruan/mulai-ulang` DIPERTAHANKAN (tanpa tombol di UI) untuk pemanggilan
+  manual/langsung; perintahnya tetap sama.
+- Dokumen ikut diperbarui: `docs/PASANG-GITHUB.md` §2 & §4, `docs/JUAL-LISENSI.md`.
+
 ## Peran & hak akses
 - `admin`: semua. `operator`: member, tagihan/kasir, PPPoE, sesi, voucher, profil hotspot, kas — TIDAK
   boleh pengaturan/pengguna/NAS/log. `reseller`: member & tagihan MILIKNYA, voucher, saldo, penjualan.
@@ -1078,7 +1101,7 @@ dengan form, tombol Jual Voucher di halaman Voucher, sidebar web tetap).
 - `npm test` → `test/smoke.js` (156 cek, alur 4 peran, API sesi, unggah logo, CSV). DB sementara di
   `/tmp` (`DB_PATH`), JANGAN diarahkan ke `data/billing.db`.
 - `npm run test:visual` → `test/visual.js` (93 cek).
-- `npm run test:hp` → `test/hp.js` (204 cek). Bila EADDRINUSE: `PORT=3993 node test/visual.js`.
+- `npm run test:hp` → `test/hp.js` (205 cek). Bila EADDRINUSE: `PORT=3993 node test/visual.js`.
 - `npm run test:lisensi-server` → `test/lisensi-server.js` (23 cek): aplikasi pembeli ↔ server lisensi
   terpisah (`lisensi-7x4q`), termasuk memastikan alamat server tidak bocor ke halaman pembeli.
 - `npm run test:subpath` → `test/subpath.js` (14 cek): meniru header `X-Public-Base-Path=/billing-universal`
