@@ -283,7 +283,7 @@ router.post('/pengaturan/router-uji', requireLogin, requireRole('admin'), async 
     audit.catat(req, 'ROUTER_UJI_GAGAL', e.message);
     req.flashSimpan('galat', `Uji koneksi gagal: ${e.message}`);
   }
-  res.redirect(`${req.BASE}/nas`);
+  res.redirect(`${req.BASE}/pengaturan?bagian=sistem`);
 });
 
 // ---- Tarik sesi sekarang (tanpa menunggu penjadwal) ----
@@ -291,7 +291,8 @@ router.post('/pengaturan/router-tarik-sesi', requireLogin, requireRole('admin'),
   const hasil = await RouterSync.tarikSesi({ user: req.user, catatLog: true });
   req.flashSimpan(hasil.ok ? 'sukses' : 'galat',
     hasil.ok ? hasil.pesan : `Penarikan sesi gagal: ${hasil.pesan}`);
-  res.redirect(`${req.BASE}/nas`);
+  // Tombolnya ada di Pengaturan → Sistem → Sinkron MikroTik.
+  res.redirect(`${req.BASE}/pengaturan?bagian=sistem`);
 });
 
 // ---- Sinkronkan semua paket & akun ke router ----
@@ -304,7 +305,7 @@ router.post('/pengaturan/router-sinkron', requireLogin, requireRole('admin'), as
     if (hasil.ringkas.gagal.length) pesan += ` Gagal: ${hasil.ringkas.gagal.slice(0, 2).join('; ')}`;
     req.flashSimpan(hasil.ringkas.gagal.length ? 'galat' : 'sukses', pesan);
   }
-  res.redirect(`${req.BASE}/nas`);
+  res.redirect(`${req.BASE}/pengaturan?bagian=sistem`);
 });
 
 router.post('/pengaturan/token-baru', requireLogin, requireRole('admin'), (req, res) => {
@@ -312,7 +313,7 @@ router.post('/pengaturan/token-baru', requireLogin, requireRole('admin'), (req, 
   set.simpan({ api_token: token });
   audit.catat(req, 'TOKEN_API_BARU', 'Token API diganti');
   req.flashSimpan('sukses', `Token API baru dibuat: ${token} (salin sekarang, tidak akan ditampilkan lagi di halaman ini).`);
-  res.redirect(`${req.BASE}/nas`);
+  res.redirect(`${req.BASE}/pengaturan?bagian=sistem`);
 });
 
 module.exports = router;

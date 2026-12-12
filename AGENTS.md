@@ -701,6 +701,24 @@ Permintaan user (4 poin):
 - **Uji wajib tetap lulus:** `test/fitur-baru.js` bagian **5b** (server Duitku tiruan menghitung
   ulang tanda tangan; pilihan metode, inquiry, callback sah/palsu, signature V1 MD5).
 
+### 3e. GOTCHA NYATA: "Uji port" memakai port PENGATURAN, bukan port NAS (18 Des 2026)
+User melaporkan "di menu nas masih gagal" dengan pesan
+`Gagal menghubungi 103.175.238.186:8728 — connect ECONNREFUSED`, padahal NAS disimpan di
+**port 8120**. Penyebabnya: form "Uji port" mengirim `<input type="hidden" name="port"
+value="<%= set.mikrotik_port || 8728 %>">`, jadi tombol uji selalu memakai port dari Pengaturan.
+- Perbaikan: hidden input itu DIHAPUS; `POST /nas/:id/uji` memakai **port NAS baris itu**
+  (`n.port`, kecuali alamatnya sendiri membawa `:port`) dan menyimpan kembali port hasil
+  normalisasi. Pesan galat sekarang memberi TINDAKAN (ECONNREFUSED → cek `/ip service` api &
+  port; ETIMEDOUT/EHOSTUNREACH → VPN/DDNS/port forward; ENOTFOUND → DNS/DDNS).
+- Kredensial router (`mk.kredensial()`) memang sudah memakai `nas.port`, jadi sinkron/secret
+  tidak terpengaruh bug ini — hanya tombol uji.
+- Diverifikasi nyata dari sandbox: `103.175.238.186:8120` TERBUKA dan menjawab tantangan
+  `/login` RouterOS (jadi memang API), sedangkan `:8728` ECONNREFUSED. Uji regresi:
+  `test/smoke.js` bagian 8b ("tombol Uji port memakai port NAS sendiri").
+- Redirect aksi `router-uji`/`router-sinkron`/`router-tarik-sesi`/`token-baru` diarahkan ke
+  `?bagian=sistem` (tombolnya di sana), bukan `/nas`. Pesan `bukaKlien` juga tidak lagi menyebut
+  "Pengaturan → Integrasi" (tab itu sudah dihapus).
+
 ### 3d. Alamat NAS boleh IP publik / VPN / lokal / domain (18 Des 2026)
 Permintaan user: **"bagian nas ip/host bisa pake ip publi, vpn, lokal"**.
 - `src/lib/mikrotik.js`: `normalisasiHost(teks, portBawaan)` membuang skema

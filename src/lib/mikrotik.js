@@ -457,9 +457,9 @@ function kredensial(cfg = set.semua()) {
 /** Buka koneksi + login. Pemanggil WAJIB menutupnya (`klien.tutup()`). */
 async function bukaKlien(cfg = set.semua(), { timeout = 8000, kred = null } = {}) {
   const k = kred || kredensial(cfg);
-  if (!k.host) throw new Error('Host/IP router belum diisi (Pengaturan → Integrasi atau menu NAS / Router).');
+  if (!k.host) throw new Error('Host/IP router belum diisi (menu NAS / Router, atau Pengaturan → Sistem → Sinkron MikroTik).');
   if (!k.username) {
-    throw new Error(`Username API belum diisi untuk ${k.sumber} — isi di menu NAS / Router atau Pengaturan → Integrasi.`);
+    throw new Error(`Username API belum diisi untuk ${k.sumber} — isi di menu NAS / Router (kolom User API).`);
   }
   const klien = new KlienApi({ host: k.host, port: k.port, timeout });
   await klien.connect();

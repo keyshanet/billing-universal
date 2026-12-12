@@ -313,10 +313,14 @@ router.post('/nas/:id/uji', requireLogin, requireRole('admin'), (req, res) => {
     req.flashSimpan('galat', 'NAS atau host belum diisi.');
     return res.redirect(`${req.BASE}/nas`);
   }
-  // Port/alamat dirapikan sama seperti saat menyimpan (termasuk `host:port` yang menempel).
-  const alamat = mk.normalisasiHost(n.host, req.body.port || n.port || 8728);
+  /* PENTING (kejadian nyata 18 Des 2026): NAS disimpan di `103.175.238.186:8120`, tetapi tombol
+     "Uji port" dulu mengirim port dari Pengaturan (8728) sehingga hasilnya
+     "ECONNREFUSED ...:8728" — padahal port NAS benar. Sekarang port yang dipakai SELALU port
+     milik NAS baris itu (kecuali alamatnya sendiri membawa `:port`). */
+  const alamat = mk.normalisasiHost(n.host, n.port || 8728);
   const port = alamat.port;
   const host = alamat.host;
+  db.prepare('UPDATE nas SET port = ? WHERE id = ?').run(port, n.id);
   const soket = net.connect({ host, port, timeout: 3000 });
   soket.on('connect', () => {
     soket.destroy();
@@ -326,11 +330,27 @@ router.post('/nas/:id/uji', requireLogin, requireRole('admin'), (req, res) => {
   });
   soket.on('timeout', () => {
     soket.destroy();
-    req.flashSimpan('galat', `Port ${port} di ${host} tidak menjawab (timeout 3 detik).`);
+    req.flashSimpan('galat', `Port ${port} di ${host} tidak menjawab (timeout 3 detik). `
+      + 'Kemungkinan diblokir firewall atau alamat tidak sampai — coba VPN/DDNS bila router di belakang NAT.');
     res.redirect(`${req.BASE}/nas`);
   });
   soket.on('error', (e) => {
-    req.flashSimpan('galat', `Gagal menghubungi ${host}:${port} — ${e.message}`);
+    // Pesan harus memberi TINDAKAN, bukan hanya kode galat.
+    const kode = e.code || e.message;
+    let saran;
+    if (kode === 'ECONNREFUSED') {
+      saran = `Port ${port} menolak koneksi. Pastikan di router: /ip service → "api" aktif dan `
+        + `port-nya ${port} (atau ubah Port API di sini sesuai port api router), lalu cek firewall.`;
+    } else if (kode === 'ETIMEDOUT' || kode === 'EHOSTUNREACH' || kode === 'ENETUNREACH') {
+      saran = `Alamat ${host} tidak terjangkau dari server ini. Bila router di belakang NAT/IP dinamis, `
+        + 'pakai VPN atau DDNS + port forward, dan pastikan firewall mengizinkan alamat server ini.';
+    } else if (kode === 'ENOTFOUND' || kode === 'EAI_AGAIN') {
+      saran = `Nama host ${host} tidak bisa diterjemahkan (DNS). Pakai IP atau periksa DDNS-nya.`;
+    } else {
+      saran = `Periksa alamat/port router dan jaringan antara server ini dan ${host}:${port}.`;
+    }
+    req.flashSimpan('galat', `Gagal menghubungi ${host}:${port} (${kode}). ${saran}`);
+    audit.catat(req, 'NAS_UJI_GAGAL', `${n.nama} ${host}:${port} ${kode}`);
     res.redirect(`${req.BASE}/nas`);
   });
 });

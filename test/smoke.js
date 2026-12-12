@@ -418,6 +418,18 @@ async function main() {
         })).status === 302
           && db.prepare("SELECT nilai FROM pengaturan WHERE kunci='router_sesi_interval'").get().nilai === '3');
 
+        // GOTCHA NYATA 18 Des 2026: tombol "Uji port" dulu memakai port dari PENGATURAN (8728),
+        // bukan port NAS baris itu → muncul "ECONNREFUSED …:8728" padahal NAS disimpan di port lain.
+        {
+          // Hasil "Uji port" tampil sebagai flash SETELAH pengalihan → baca halaman NAS berikutnya.
+          await minta(`/nas/${nas.id}/uji`, { method: 'POST', form: {} });
+          const hasilUjiPort = await teks(await minta('/nas'));
+          const pesanUji = (hasilUjiPort.replace(/\s+/g, ' ')
+            .match(/(Port \d+ di [0-9.]+ (?:TERBUKA|tidak menjawab)[^<]{0,40})/) || [])[1] || hasilUjiPort.slice(0, 0);
+          cek('tombol Uji port memakai port NAS sendiri (bukan port Pengaturan)',
+            /TERBUKA/i.test(hasilUjiPort) && hasilUjiPort.includes(`:${portRouter}`), pesanUji);
+        }
+
         // ALAMAT ROUTER: IP publik / VPN / lokal / domain semuanya diterima, dan isian
         // yang ditempel (`http://ip:port/`) dirapikan otomatis (permintaan user 18 Des 2026).
         {

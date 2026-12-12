@@ -32,8 +32,10 @@
             <td class="tengah"><%= n.jumlah_akun %></td>
             <td class="tengah"><span class="badge <%= n.aktif ? 'badge-hijau' : 'badge-abu' %>"><%= n.aktif ? 'aktif' : 'nonaktif' %></span></td>
             <td class="aksi-baris">
+              <%/* JANGAN mengirim port dari Pengaturan di sini (pernah terjadi: NAS disimpan di
+                   port 8120, tetapi "Uji port" memakai 8728 → ECONNREFUSED yang membingungkan).
+                   Tombol ini WAJIB memakai port milik NAS baris ini (n.port). */%>
               <form method="post" action="<%= base %>/nas/<%= n.id %>/uji" style="display:inline">
-                <input type="hidden" name="port" value="<%= set.mikrotik_port || 8728 %>">
                 <button class="btn btn-kecil" type="submit">Uji port</button>
               </form>
               <a class="btn btn-kecil" href="<%= base %>/nas?edit=<%= n.id %>#form-nas">✏️</a>
