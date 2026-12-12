@@ -70,7 +70,13 @@ router.post('/lisensi/simpan', requireLogin, requireRole('admin'), async (req, r
     // Instalasi milik penjual sendiri: uji coba & kunci lisensi tidak berlaku (lihat
     // `Lisensi.milikSendiri()`). Tanpa ini, server kantor penjual ikut menampilkan uji coba.
     lisensi_milik_sendiri: String(req.body.milik_sendiri || '') === '1' ? '1' : '0',
-    lisensi_url: String(req.body.lisensi_url || '').trim(),
+    // Alamat server lisensi TIDAK ditampilkan ke pembeli, jadi kolom itu biasanya dikirim
+    // kosong: kosong = jangan ubah (jangan sampai alamat yang sudah benar ikut terhapus).
+    // Penghapusan yang disengaja memakai centang `lisensi_url_kosong` (khusus pemilik).
+    ...(String(req.body.lisensi_url || '').trim()
+      ? { lisensi_url: String(req.body.lisensi_url).trim().replace(/\/+$/, '') }
+      : {}),
+    ...(String(req.body.lisensi_url_kosong || '') === '1' ? { lisensi_url: '' } : {}),
     lisensi_harga: String(h.angka(req.body.harga) || 200000),
     lisensi_masa_bulan: String(Math.max(1, Number(req.body.masa_bulan) || 12)),
     lisensi_tenggang_hari: String(Math.max(0, Number(req.body.tenggang) || 0)),
@@ -111,9 +117,23 @@ router.get('/lisensi-berakhir', (req, res) => {
   res.render('lisensi/berakhir', { judul: 'Akun berakhir', lisensi: Lisensi.status() });
 });
 
+/**
+ * Apakah instalasi ini PEMBELI yang memakai SERVER LISENSI TERPISAH?
+ *
+ * Permintaan user 17 Des 2026: alamat server lisensi hanya diketahui pemilik, jadi
+ * halaman perpanjangan pembeli TIDAK mengarahkan browser ke server lisensi (alamatnya
+ * akan terlihat di kolom alamat). Sebagai gantinya, aplikasi ini meminta tagihan ke
+ * server lisensi lewat API server-ke-server (`Lisensi.perpanjangLewatServer`) dan
+ * mengalihkan pembeli LANGSUNG ke halaman pembayaran gateway.
+ */
+function pakaiServerLisensi(req) {
+  if (req.tenant) return false;                       // pembeli terpusat: ditangani tenant
+  if (Lisensi.mode() !== 'pembeli') return false;     // penjual / tanpa lisensi / uji coba
+  return Boolean(Lisensi.alamatServer());
+}
+
 function urlPerpanjang(req) {
-  const server = String(set.ambil('lisensi_url', '') || '').trim().replace(/\/+$/, '');
-  if (server) return `${server}/lisensi-bayar?kode=${encodeURIComponent(String(set.ambil('lisensi_kode', '')))}`;
+  // Selalu halaman LOKAL: alamat server lisensi tidak boleh muncul di tautan.
   return `${req.BASE}/lisensi-bayar?kode=${encodeURIComponent(String(set.ambil('lisensi_kode', '')))}`;
 }
 
@@ -144,6 +164,18 @@ function tujuanPerpanjangan(kode) {
 }
 
 router.get('/lisensi-bayar', (req, res) => {
+  // Pembeli berlisensi (server lisensi terpisah): halaman sendiri, tanpa alamat penjual.
+  if (pakaiServerLisensi(req)) {
+    return res.render('lisensi/perpanjang', {
+      judul: 'Perpanjang Lisensi',
+      lisensi: Lisensi.status(),
+      kode: String(set.ambil('lisensi_kode', '') || ''),
+      harga: h.angka(set.ambil('lisensi_harga', 200000)) || 200000,
+      masaBulan: Math.max(1, Number(set.ambil('lisensi_masa_bulan', 12)) || 12),
+      sampai: String(set.ambil('lisensi_berlaku_sampai', '') || ''),
+      namaPembeli: String(set.ambil('lisensi_nama_pembeli', '') || ''),
+    });
+  }
   // Di jalur pembeli terpusat (/t/<kode>) kodenya sudah jelas: milik TENANT itu sendiri.
   // Tanpa ini, halaman perpanjangan di instalasi pembeli terpusat tidak tahu harus
   // memperpanjang akun siapa (form-nya mati) — sudah terjadi & diperbaiki di sini.
@@ -173,6 +205,17 @@ router.get('/lisensi-bayar', (req, res) => {
 
 // Buat tagihan perpanjangan (pesanan) + tautan pembayaran gateway.
 router.post('/lisensi-bayar/buat', async (req, res) => {
+  if (pakaiServerLisensi(req)) {
+    const hasil = await Lisensi.perpanjangLewatServer({ masaBulan: req.body.masa_bulan });
+    if (!hasil.ok) {
+      req.flashSimpan('galat', hasil.pesan);
+      return res.redirect(`${req.BASE}/lisensi-bayar`);
+    }
+    // Ada tautan gateway → pembeli langsung ke penyedia pembayaran (bukan ke server lisensi).
+    if (hasil.tautan) return res.redirect(hasil.tautan);
+    req.flashSimpan('sukses', hasil.pesan || 'Tagihan dibuat. Menunggu konfirmasi penjual.');
+    return res.redirect(`${req.BASE}/lisensi-bayar/selesai?ref=${encodeURIComponent(String(hasil.ref || ''))}`);
+  }
   const kode = String(req.body.kode || (req.tenant ? req.tenant.kode : '') || '').trim();
   const tujuan = tujuanPerpanjangan(kode);
   const lis = tujuan.lis;
@@ -213,8 +256,23 @@ router.post('/lisensi-bayar/lunas', requireLogin, requireRole('admin', 'pemilik'
 });
 
 // Halaman setelah kembali dari gateway.
-router.get('/lisensi-bayar/selesai', (req, res) => {
+router.get('/lisensi-bayar/selesai', async (req, res) => {
   const ref = String(req.query.ref || '').trim();
+  if (pakaiServerLisensi(req)) {
+    // Status tagihan diambil dari server lisensi (server-ke-server), alamatnya tetap rahasia.
+    const hasil = ref ? await Lisensi.statusTagihanServer(ref) : { ok: false, pesan: 'Nomor tagihan kosong.' };
+    const bayar = hasil.ok ? {
+      ref: hasil.ref, status: hasil.status, nominal: hasil.nominal, masa_bulan: hasil.masa_bulan,
+      kode: hasil.kode, created_at: '-', dibayar_at: null, tautan_bayar: null,
+    } : null;
+    return res.render('lisensi/selesai', {
+      judul: 'Status Pembayaran',
+      bayar,
+      lis: hasil.ok ? { pemilik: String(set.ambil('lisensi_nama_pembeli', '') || ''), sampai: hasil.sampai } : null,
+      ref,
+      pesanServer: hasil.pesan || '',
+    });
+  }
   // Selalu dari database UTAMA: tagihan perpanjangan (termasuk pembeli terpusat) disimpan di sana.
   const bayar = ref ? db.utama.prepare('SELECT * FROM lisensi_bayar WHERE ref = ?').get(ref) : null;
   const tujuan = bayar ? tujuanPerpanjangan(bayar.kode) : { lis: null };

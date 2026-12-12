@@ -70,10 +70,16 @@
       <label for="kode">Kode lisensi dari penjual</label>
       <input type="text" id="kode" name="kode" value="<%= lisensi.kode || '' %>" placeholder="LIS-XXXX-XXXX-XXXX" required>
     </div>
+    <%/* Alamat server lisensi SENGAJA tidak ditampilkan (permintaan user 17 Des 2026:
+         "hanya pemilik yang tahu alamat webnya"). Alamat sudah tersimpan di aplikasi, jadi
+         pembeli cukup memasukkan KODE. Isian ini hanya untuk mengisi alamat BARU yang
+         diberikan penjual — kosong = alamat yang tersimpan dipakai apa adanya. */%>
     <div class="form-baris">
-      <label for="server">Alamat server lisensi (penjual)</label>
-      <input type="text" id="server" name="server" value="<%= set.lisensi_url || '' %>"
-             placeholder="https://penjual.contoh.com/billing-universal">
+      <label for="server">Alamat server lisensi (hanya bila penjual memberikannya)</label>
+      <input type="text" id="server" name="server" value=""
+             placeholder="biarkan kosong">
+      <small>Alamat server lisensi tidak ditampilkan di sini. Biarkan kosong kecuali penjual
+        mengirimkan alamat baru.</small>
     </div>
     <div class="form-aksi">
       <button class="btn btn-utama" type="submit">🔑 Aktifkan sekarang</button>

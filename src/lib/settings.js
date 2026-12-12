@@ -88,8 +88,13 @@ const DEFAULT = {
   // terpengaruh perubahan bawaan ini.
   lisensi_mode: 'uji',                  // uji | mati | pemilik (server lisensi) | pembeli (berlisensi)
   lisensi_kode: '',                     // kode aktivasi instalasi ini
-  lisensi_url: 'https://amir88.vibecoder.co.id/billing-universal',
-                                        // alamat server lisensi (aplikasi penjual) — bisa diubah pembeli
+  lisensi_url: 'https://amir88.vibecoder.co.id/lisensi-7x4q',
+                                        // alamat SERVER LISENSI TERPISAH milik penjual (aplikasi
+                                        // `lisensi-7x4q`). Alamat ini SENGAJA tidak ditampilkan di
+                                        // antarmuka pembeli (permintaan user 17 Des 2026: "hanya
+                                        // pemilik yang tahu alamat webnya"); perpanjangan dilakukan
+                                        // lewat API server-ke-server (`Lisensi.perpanjangLewatServer`).
+                                        // Pembeli cukup memasukkan KODE lisensi.
   lisensi_uji_hari: '14',               // lama masa uji coba (hari) sebelum instalasi terkunci
   lisensi_uji_mulai: '',                // tanggal mulai uji coba (diisi otomatis saat pertama dijalankan)
   // '1' = instalasi MILIK PENJUAL SENDIRI: uji coba & kunci lisensi tidak berlaku di sini

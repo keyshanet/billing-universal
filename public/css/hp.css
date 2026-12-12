@@ -552,8 +552,13 @@ body:not(.hp-app) .hp-fab { display: none; }
   display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
   background: rgba(255, 255, 255, .22); font-size: .96rem; line-height: 1;
 }
-/* Di dalam lembar/modal tidak perlu tombol tambah lagi. */
-html.hp-lembar-anak .hp-fab { display: none; }
+/* Di dalam lembar, tombol "+ Tambah" HARUS TETAP ADA (permintaan user 17 Des 2026:
+   "di tampilan hp menu paket internet, voucher hotspot, tidak ada untuk menambahkan").
+   Sebelumnya seluruh `.hp-fab` disembunyikan di lembar; akibatnya menu yang selalu dibuka
+   sebagai lembar dari beranda (Paket Internet, Voucher Hotspot, Reseller, Pengguna, NAS,
+   Profil Hotspot, Kas) kehilangan tombol Tambah sama sekali di HP. Yang perlu berbeda hanya
+   posisinya: di lembar tidak ada bilah tab bawah, jadi jarak 80px tidak perlu. */
+html.hp-lembar-anak .hp-fab { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
 
 /* ---------- MODAL form (kartu form dipindah ke sini oleh app.js) ---------- */
 .hp-modal { position: fixed; inset: 0; z-index: 85; display: none; background: rgba(11, 22, 33, .5); }

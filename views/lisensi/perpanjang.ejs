@@ -1,0 +1,56 @@
+<%- include('../partials/kepala') %>
+<div class="kepala-halaman">
+  <div>
+    <h1>Perpanjang Lisensi</h1>
+    <p>Perpanjangan diproses penjual. Setelah pembayaran diterima, masa berlaku diperbarui otomatis.</p>
+  </div>
+  <div class="aksi-kepala">
+    <a class="btn" href="<%= base %>/lisensi">‹ Halaman lisensi</a>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Lisensi instalasi ini</h2></div>
+    <div class="isi-kartu">
+      <dl class="rincian">
+        <div class="rincian-baris"><dt>Kode lisensi</dt><dd><code><%= kode || '(belum diisi)' %></code></dd></div>
+        <% if (namaPembeli) { %><div class="rincian-baris"><dt>Atas nama</dt><dd><%= namaPembeli %></dd></div><% } %>
+        <div class="rincian-baris"><dt>Berlaku sampai</dt><dd><%= sampai || '-' %></dd></div>
+        <div class="rincian-baris"><dt>Sisa hari</dt><dd><%= lisensi.sisaHari === null ? '—' : lisensi.sisaHari + ' hari' %></dd></div>
+        <div class="rincian-baris"><dt>Harga perpanjangan</dt><dd><%= h.rupiah(harga) %> / <%= masaBulan %> bulan</dd></div>
+      </dl>
+      <div class="petunjuk antar-blok huruf-kecil">
+        Butuh bantuan? Hubungi penjual aplikasi. Pembayaran yang sudah masuk akan memperpanjang
+        masa berlaku pada pemeriksaan lisensi berikutnya (tombol <b>Cek status sekarang</b> di
+        halaman Lisensi).
+      </div>
+    </div>
+  </section>
+
+  <section class="kartu">
+    <div class="kepala-kartu"><h2>Buat tagihan perpanjangan</h2></div>
+    <div class="isi-kartu">
+      <% if (!kode) { %>
+        <div class="pesan pesan-galat"><span>⚠️</span>
+          Kode lisensi belum diisi di instalasi ini, jadi perpanjangan tidak bisa dibuat.
+          Masukkan kode lisensi lebih dulu di halaman Lisensi.
+        </div>
+      <% } else { %>
+        <form class="form" method="post" action="<%= base %>/lisensi-bayar/buat">
+          <input type="hidden" name="masa_bulan" value="<%= masaBulan %>">
+          <dl class="rincian">
+            <div class="rincian-baris"><dt>Yang dibayar</dt><dd><%= masaBulan %> bulan perpanjangan</dd></div>
+            <div class="rincian-baris"><dt>Jumlah</dt><dd><b><%= h.rupiah(harga) %></b></dd></div>
+          </dl>
+          <div class="form-aksi antar-blok">
+            <button class="btn btn-utama" type="submit">💳 Bayar perpanjangan</button>
+          </div>
+          <small class="huruf-kecil">Anda akan diarahkan ke halaman pembayaran penyedia. Bila penjual belum
+            mengaktifkan pembayaran online, tagihan dicatat dan penjual mengonfirmasinya manual.</small>
+        </form>
+      <% } %>
+    </div>
+  </section>
+</div>
+<%- include('../partials/kaki') %>

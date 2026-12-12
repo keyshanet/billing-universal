@@ -293,46 +293,14 @@
     </section>
 
     <section class="kartu">
-      <div class="kepala-kartu"><h2>Payment Gateway</h2></div>
+      <div class="kepala-kartu"><h2>Token API Laporan Sesi</h2></div>
       <div class="isi-kartu">
-        <form class="form" method="post" action="<%= base %>/pengaturan/simpan">
-          <input type="hidden" name="bagian" value="integrasi">
-          <div class="form-tiga">
-            <div class="form-baris">
-              <label for="gateway_aktif">Status</label>
-              <select id="gateway_aktif" name="gateway_aktif">
-                <option value="0" <%= String(s.gateway_aktif) === '0' ? 'selected' : '' %>>Nonaktif (pembayaran manual)</option>
-                <option value="1" <%= String(s.gateway_aktif) === '1' ? 'selected' : '' %>>Aktif</option>
-              </select>
-            </div>
-            <div class="form-baris">
-              <label for="gateway_jenis">Penyedia</label>
-              <select id="gateway_jenis" name="gateway_jenis">
-                <% ['tripay', 'duitku', 'manual'].forEach(function (g) { %>
-                  <option value="<%= g %>" <%= s.gateway_jenis === g ? 'selected' : '' %>><%= g %></option>
-                <% }); %>
-              </select>
-            </div>
-            <div class="form-baris">
-              <label for="gateway_mode">Mode</label>
-              <select id="gateway_mode" name="gateway_mode">
-                <option value="sandbox" <%= s.gateway_mode === 'sandbox' ? 'selected' : '' %>>Sandbox</option>
-                <option value="production" <%= s.gateway_mode === 'production' ? 'selected' : '' %>>Production</option>
-              </select>
-            </div>
-          </div>
-          <div class="form-baris"><label for="gateway_merchant">Merchant code</label><input type="text" id="gateway_merchant" name="gateway_merchant" value="<%= s.gateway_merchant %>"></div>
-          <div class="form-baris"><label for="gateway_api_key">API key</label><input type="text" id="gateway_api_key" name="gateway_api_key" value="<%= s.gateway_api_key %>"></div>
-          <div class="form-baris"><label for="gateway_private_key">Private key</label><input type="text" id="gateway_private_key" name="gateway_private_key" value="<%= s.gateway_private_key %>"></div>
-          <div class="form-baris"><label for="gateway_url">URL endpoint (opsional)</label><input type="text" id="gateway_url" name="gateway_url" value="<%= s.gateway_url %>"></div>
-          <div class="form-aksi"><button class="btn btn-utama" type="submit">💾 Simpan Gateway</button></div>
-        </form>
-        <div class="petunjuk antar-blok">
-          Kunci gateway disimpan untuk dipakai integrasi lanjutan. Saat gateway nonaktif, tagihan
-          dibayar lewat penerimaan manual (menu Pembayaran) dan petunjuk transfer di invoice.
+        <div class="petunjuk">
+          Dipakai skrip/router untuk mengirim laporan sesi online lewat
+          <code>POST <%= base %>/api/sesi/lapor</code> (jalur cadangan bila API MikroTik tidak dipakai).
         </div>
-        <div class="petunjuk antar-blok">
-          <b>Token API laporan sesi:</b> <code><%= s.api_token || '(belum dibuat)' %></code>
+        <div class="form-aksi antar-blok">
+          <code><%= s.api_token || '(belum dibuat)' %></code>
           <form method="post" action="<%= base %>/pengaturan/token-baru" style="display:inline">
             <button class="btn btn-kecil" type="submit">Buat token baru</button>
           </form>
@@ -512,6 +480,57 @@
         </div>
       </div>
     </section>
+
+    <%/* Payment Gateway untuk LISENSI dipindah ke sini (permintaan user 17 Des 2026:
+         "di pengaturan integrasi bagian payment gateway pindah ke pembayaran online supaya
+          tidak bingung, ganti judul dengan payment gateway").
+         Formnya TETAP mengirim `bagian=integrasi` karena kunci `gateway_*` disimpan oleh
+         handler bagian integrasi (BAGIAN.integrasi di src/routes/pengaturan.js). */%>
+    <section class="kartu">
+      <div class="kepala-kartu"><h2>Pembayaran Online – Perpanjangan Lisensi</h2></div>
+      <div class="isi-kartu">
+        <p class="huruf-kecil" style="margin:0 0 12px">
+          Gateway ini <b>hanya</b> untuk pembayaran <b>lisensi aplikasi</b> (pembeli membayar ke penjual).
+          Pembayaran pelanggan Anda diatur di kartu atas halaman ini.
+        </p>
+        <form class="form" method="post" action="<%= base %>/pengaturan/simpan">
+          <input type="hidden" name="bagian" value="integrasi">
+          <div class="form-tiga">
+            <div class="form-baris">
+              <label for="gateway_aktif">Status</label>
+              <select id="gateway_aktif" name="gateway_aktif">
+                <option value="0" <%= String(s.gateway_aktif) === '0' ? 'selected' : '' %>>Nonaktif (pembayaran manual)</option>
+                <option value="1" <%= String(s.gateway_aktif) === '1' ? 'selected' : '' %>>Aktif</option>
+              </select>
+            </div>
+            <div class="form-baris">
+              <label for="gateway_jenis">Penyedia</label>
+              <select id="gateway_jenis" name="gateway_jenis">
+                <% ['tripay', 'duitku', 'manual'].forEach(function (g) { %>
+                  <option value="<%= g %>" <%= s.gateway_jenis === g ? 'selected' : '' %>><%= g %></option>
+                <% }); %>
+              </select>
+            </div>
+            <div class="form-baris">
+              <label for="gateway_mode">Mode</label>
+              <select id="gateway_mode" name="gateway_mode">
+                <option value="sandbox" <%= s.gateway_mode === 'sandbox' ? 'selected' : '' %>>Sandbox</option>
+                <option value="production" <%= s.gateway_mode === 'production' ? 'selected' : '' %>>Production</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-baris"><label for="gateway_merchant">Merchant code</label><input type="text" id="gateway_merchant" name="gateway_merchant" value="<%= s.gateway_merchant %>"></div>
+          <div class="form-baris"><label for="gateway_api_key">API key</label><input type="text" id="gateway_api_key" name="gateway_api_key" value="<%= s.gateway_api_key %>"></div>
+          <div class="form-baris"><label for="gateway_private_key">Private key</label><input type="text" id="gateway_private_key" name="gateway_private_key" value="<%= s.gateway_private_key %>"></div>
+          <div class="form-baris"><label for="gateway_url">URL endpoint (opsional)</label><input type="text" id="gateway_url" name="gateway_url" value="<%= s.gateway_url %>"></div>
+          <div class="form-aksi"><button class="btn btn-utama" type="submit">💾 Simpan Payment Gateway</button></div>
+        </form>
+        <div class="petunjuk antar-blok">
+          Saat gateway lisensi nonaktif, perpanjangan dicatat manual oleh penjual.
+          Halaman perpanjangan: <a href="<%= base %>/lisensi-bayar">Perpanjang lisensi</a>.
+        </div>
+      </div>
+    </section>
   </div>
 <% } %>
 
@@ -604,7 +623,7 @@
 <% } %>
 
 <% if (bagian === 'sistem') { %>
-  <div class="grid grid-2">
+  <div class="grid">
     <section class="kartu">
       <div class="kepala-kartu"><h2>Informasi Sistem</h2></div>
       <div class="isi-kartu">
@@ -621,24 +640,9 @@
         </dl>
       </div>
     </section>
-    <section class="kartu">
-      <div class="kepala-kartu"><h2>Cadangan &amp; Pemeliharaan</h2></div>
-      <div class="isi-kartu">
-        <div class="petunjuk">
-          <b>Cadangan database</b> (jalankan di server tempat aplikasi dipasang):<br>
-          <pre style="white-space:pre-wrap;margin:6px 0 0">sqlite3 data/billing.db ".backup 'backup-$(date +%F).db'"</pre>
-          Salin juga folder <code>public/unggahan/</code> bila ada berkas unggahan lokal.
-        </div>
-        <div class="petunjuk antar-blok">
-          <b>Pemasangan ulang / pindah server:</b> salin seluruh folder aplikasi (termasuk <code>data/</code>),
-          lalu jalankan <code>npm install --omit=dev</code> dan <code>npm start</code>.
-        </div>
-        <div class="petunjuk antar-blok">
-          Aplikasi berjalan dengan Node.js 20 atau 22 (LTS). Lihat <code>docs/PASANG-SERVER.md</code> untuk
-          langkah lengkap termasuk layanan systemd dan proksi web.
-        </div>
-      </div>
-    </section>
+    <%/* Kartu "Cadangan & Pemeliharaan" DIHAPUS (permintaan user 17 Des 2026:
+         "pengaturan sistem kolom cadangan hapus"). Kartu Informasi Sistem kini selebar
+         halaman supaya tidak menyisakan kolom kosong. */%>
   </div>
 
   <%/* PEMBARUAN SISTEM — ringkas seperti contoh (permintaan user 16 Des 2026:

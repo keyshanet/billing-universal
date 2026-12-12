@@ -23,17 +23,21 @@ Perilaku saat masa berlaku habis: **login diblokir**, pembeli hanya melihat hala
 
 ## 1. Yang Anda (penjual) siapkan sekali
 
-1. Pasang aplikasi Anda di server/domain Anda (mis. `https://billing.usaha-anda.com`).
-2. Masuk sebagai admin → **Pengaturan → Integrasi** → isi **Payment Gateway** (Tripay atau Duitku):
-   - Aktifkan gateway, pilih penyedia + mode (sandbox/production),
-   - isi Merchant code, API key, Private key.
-3. Pada halaman yang sama, pastikan aplikasi Anda bisa diakses internet (URL callback akan dibentuk
-   otomatis dari alamat yang Anda pakai: `https://domain-anda/callback/tripay` atau `/callback/duitku`)
-   — daftarkan URL itu di dashboard penyedia gateway Anda bila diminta.
-4. Buka **Lisensi** → pilih mode **Pemilik** (“aplikasi ini jadi server lisensi”) → simpan.
+1. **Server lisensi terpisah (cara yang dipakai sekarang).** Pemilik menjalankan aplikasi
+   `lisensi-7x4q` (aplikasi terpisah, alamatnya hanya diketahui pemilik) — di sana pemilik membuat
+   sandi panel, mengatur harga + payment gateway (**Pengaturan**), dan menerbitkan kode
+   (**Lisensi → Terbitkan kode baru**). Aplikasi Billing Universal milik pembeli **tidak menampilkan
+   alamat server lisensi** sama sekali: pembeli cukup menempelkan KODE, dan perpanjangan dilakukan
+   lewat API server-ke-server sehingga browser pembeli tidak pernah dibuka ke alamat penjual.
+2. Bila Anda ingin memakai aplikasi Billing Universal Anda sendiri sebagai server lisensi (cara lama,
+   masih didukung): **Pengaturan → Pembayaran Online → Pembayaran Online – Perpanjangan Lisensi** →
+   aktifkan gateway + isi Merchant code / API key / Private key, lalu **Lisensi** → mode
+   **Pemilik** → simpan. Pastikan alamat callback terdaftar di dashboard gateway:
+   `https://domain-anda/callback/tripay` atau `/callback/duitku`.
 
-> Aplikasi Anda yang di server ini berperan ganda: dipakai untuk usaha Anda **dan** menjadi
-> **server lisensi** tempat aplikasi pembeli memeriksa masa berlakunya.
+> Pada cara lama, aplikasi Anda di server ini berperan ganda: dipakai untuk usaha Anda **dan** menjadi
+> **server lisensi** tempat aplikasi pembeli memeriksa masa berlakunya. Keterbatasannya: alamat itu
+> ikut terlihat di aplikasi pembeli. Karena itu aplikasi lisensi dipisah (poin 1).
 
 ## 2. Membuat akun pembeli + menerbitkan lisensi
 
@@ -64,7 +68,8 @@ menampilkan bilah kecil "sisa N hari" di setiap halaman. Setelah habis, aplikasi
 **terkunci sendiri** sampai kode lisensi dimasukkan — dan aktivasi bisa dilakukan dari
 halaman terkunci itu tanpa login.
 
-Alamat server lisensi **sudah terisi otomatis** (alamat aplikasi Anda). Pembeli hanya perlu
+Alamat server lisensi **sudah terisi otomatis** (alamat server lisensi penjual, yaitu aplikasi
+`lisensi-7x4q`) dan **sengaja tidak ditampilkan** di aplikasi pembeli. Pembeli hanya perlu
 menempelkan kode. Bila aktivasi gagal (kode salah/internet mati), mode **tidak berubah** dan
 masa uji tetap berjalan — pembeli tidak langsung kehilangan akses.
 

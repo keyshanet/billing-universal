@@ -221,6 +221,32 @@ async function main() {
     cek('tombol ✕ menutup lembar', await hp.locator('#hp-sheet.terbuka').count() === 0);
     cek('kembali ke beranda', hp.url().endsWith('/dashboard'), hp.url());
 
+    console.log('\n2a. Tombol Tambah TETAP ADA di halaman yang dibuka sebagai lembar (17 Des 2026)');
+    // Permintaan user 17 Des 2026: "di tampilan hp menu paket internet, voucher hotspot,
+    // tidak ada untuk menambahkan". Dulu hp.css menyembunyikan seluruh `.hp-fab` di dalam
+    // lembar (html.hp-lembar-anak .hp-fab{display:none}), padahal menu-menu itu SELALU
+    // dibuka sebagai lembar dari beranda — jadi tombol Tambah hilang sama sekali di HP.
+    for (const [href, nama] of [['/paket', 'Paket Internet'], ['/voucher', 'Voucher Hotspot']]) {
+      await hp.goto(`http://127.0.0.1:${PORT}/dashboard`);
+      await hp.locator(`a[data-lembar][href$="${href}"]`).first().click();
+      await hp.waitForTimeout(1400);
+      const isiLembar = hp.frameLocator('.hp-sheet-isi');
+      const fab = isiLembar.locator('.hp-fab');
+      cek(`${nama}: dibuka sebagai lembar`, await hp.locator('#hp-sheet.terbuka').count() === 1);
+      cek(`${nama}: tombol Tambah ada di dalam lembar`, await fab.count() === 1);
+      cek(`${nama}: tombol Tambah benar-benar terlihat`, await fab.isVisible().catch(() => false));
+      if (await fab.count()) {
+        await fab.first().click();
+        await hp.waitForTimeout(350);
+        cek(`${nama}: Tambah membuka modal form`, await isiLembar.locator('#hp-modal.terbuka').count() === 1);
+        cek(`${nama}: form tampil di modal`, await isiLembar.locator('.hp-modal-isi form').count() >= 1);
+        await isiLembar.locator('[data-modal-tutup]').click();
+        await hp.waitForTimeout(250);
+      }
+      await hp.locator('[data-sheet-tutup]').click();
+      await hp.waitForTimeout(350);
+    }
+
     console.log('\n2b. Tombol TAMBAH gaya modal + pengaturan rapi (15 Des 2026)');
     // Paket contoh supaya form tambah member punya pilihan paket.
     await kirim(hp, `http://127.0.0.1:${PORT}/paket/simpan`,

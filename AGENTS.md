@@ -536,6 +536,72 @@ INI yang semula rusak lalu diperbaiki (jangan diulang):
   tombol perpanjang.
 - `test/visual.js` sekarang memuat semua halaman baru (390 px) + halaman publik `/bayar`.
 
+## SERVER LISENSI TERPISAH + RAPIAN PENGATURAN (17 Des 2026)
+
+Permintaan user (4 poin):
+1. Kartu **Payment Gateway** di Pengaturan → Integrasi dipindah ke **Pembayaran Online** dengan judul
+   **"Pembayaran Online – Perpanjangan Lisensi"**.
+2. Kartu **Cadangan & Pemeliharaan** (Pengaturan → Sistem) **dihapus seluruhnya** (cadangan database,
+   pemasangan ulang, catatan Node). Kartu "Informasi Sistem" kini memakai `.grid` selebar halaman.
+3. Di HP, menu **Paket Internet** & **Voucher Hotspot** tidak punya tombol Tambah.
+4. **Alamat server lisensi dipisah** ke aplikasi sendiri (`lisensi-7x4q/`, lihat AGENTS.md root
+   workspace) dan **tidak boleh tampil** di aplikasi pembeli.
+
+Yang dikerjakan & jangan diulang:
+
+### 1. Payment Gateway lisensi pindah tab
+- Form kartu itu TETAP mengirim `<input type="hidden" name="bagian" value="integrasi">` karena kunci
+  `gateway_*` disimpan oleh handler bagian `integrasi` (`BAGIAN.integrasi` di `src/routes/pengaturan.js`).
+  Memindahkan tampilannya tidak boleh mengubah `bagian` — kalau diubah ke `bayar`, semua isian gateway
+  lisensi diam-diam tidak tersimpan.
+- Blok **Token API laporan sesi** yang dulu menumpang di kartu gateway sekarang jadi kartu sendiri
+  "Token API Laporan Sesi" di tab Integrasi (rute `POST /pengaturan/token-baru` tidak berubah).
+- Jangan mencampur `gateway_*` (biaya LISENSI, milik penjual) dengan `bayar_*` (pembayaran pelanggan
+  ISP di halaman `/bayar`). Dua-duanya ada di tab Pembayaran Online dan diberi keterangan tegas.
+
+### 2. Cadangan & Pemeliharaan dihapus
+- Yang tetap ada: kartu Informasi Sistem + kartu Pembaruan Sistem. Panduan `sqlite3 .backup` /
+  `npm install --omit=dev` pindah ke `docs/PASANG-SERVER.md` (sudah ada) — jangan dihidupkan lagi
+  di halaman Pengaturan tanpa diminta.
+
+### 3. Tombol Tambah di HP untuk Paket & Voucher (bug nyata)
+- Sebabnya: `hp.css` punya `html.hp-lembar-anak .hp-fab { display: none }`. Menu Paket Internet,
+  Voucher Hotspot, Reseller, Pengguna, NAS, Profil Hotspot, dan Kas **selalu** dibuka sebagai LEMBAR
+  (iframe) dari beranda HP, jadi seluruh tombol "+ Tambah" hilang di HP — padahal di web/`?edit=`
+  semuanya normal.
+- Perbaikannya: aturan itu diganti menjadi hanya **memindahkan posisi**
+  (`bottom: calc(16px + env(safe-area-inset-bottom, 0px))`, karena di lembar tidak ada bilah tab).
+  Jangan mengembalikannya ke `display:none`. Dijaga `test/hp.js` bagian **2a** (Paket & Voucher:
+  tombol terlihat, ditekan membuka modal form).
+
+### 4. Server lisensi terpisah (`lisensi-7x4q/`)
+- Aplikasi sendiri (Node+Express+SQLite, publish slug `lisensi-7x4q`, alamat
+  `https://amir88.vibecoder.co.id/lisensi-7x4q`). Panel pemilik: sandi sekali di `/awal`, terbitkan
+  kode, perpanjang, aktif/nonaktif, lepas sidik, tandai lunas, pengaturan harga + gateway.
+- Protokol pembeli TETAP sama: `POST /api/lisensi/daftar|cek` → `{ok,kode,pemilik,paket,aktif,
+  sampai,sisa_hari,pesan,tanda}` (dibaca `balasanApi` di `src/lib/lisensi.js`).
+- `DEFAULT.lisensi_url` sekarang `https://amir88.vibecoder.co.id/lisensi-7x4q`. Instalasi LAMA tidak
+  terpengaruh (nilai tersimpan per database) — alamat lama masih jalan karena rute server-lisensi
+  versi aplikasi ini belum dihapus.
+- **Alamat tidak ditampilkan ke pembeli**: chip "Server lisensi" hanya dirender untuk peran `pemilik`;
+  isian alamat di `/lisensi` dan halaman terkunci dikirim **kosong** (placeholder "biarkan kosong").
+  `POST /lisensi/simpan` karena itu TIDAK menimpa `lisensi_url` dengan string kosong — hanya menulis
+  bila ada isi, atau bila centang `lisensi_url_kosong=1` (khusus pemilik). Jangan mengubah ini menjadi
+  `lisensi_url: req.body.lisensi_url` polos: mengosongkan kolom akan menghapus alamat yang benar.
+- **Perpanjangan tanpa membocorkan alamat**: `pakaiServerLisensi(req)` = mode `pembeli` + bukan tenant
+  + `lisensi_url` ada. Bila true:
+  * `GET /lisensi-bayar` merender `views/lisensi/perpanjang.ejs` (halaman LOKAL),
+  * `POST /lisensi-bayar/buat` memanggil `Lisensi.perpanjangLewatServer()` →
+    `POST {lisensi_url}/api/bayar/buat` (server-ke-server), lalu mengalihkan browser ke tautan
+    gateway (bukan ke server lisensi),
+  * `GET /lisensi-bayar/selesai` mengambil status via `Lisensi.statusTagihanServer()` →
+    `POST {lisensi_url}/api/bayar/status`.
+  `urlPerpanjang()` selalu halaman lokal. Jangan mengembalikan tautan langsung ke `lisensi_url`.
+- Uji gabungan dua aplikasi: **`npm run test:lisensi-server`** (`test/lisensi-server.js`, 23 cek) —
+  aktivasi nyata ke server lisensi terpisah, memastikan alamat TIDAK muncul di `/lisensi` maupun
+  `/lisensi-bayar`, tagihan dibuat lewat API, status "menunggu" → "berhasil" setelah penjual menandai
+  lunas. Jalankan bersama uji lain (`test:semua` sudah memasukkannya).
+
 ## MODEL TERPUSAT — banyak pembeli, data terpisah (SELESAI 30 Sep 2026)
 Permintaan user: pembeli yang tidak mau pasang sendiri memakai aplikasi terpusat milik penjual, dan
 **datanya tidak boleh tercampur**; login tetap diblokir saat masa berlaku habis.
@@ -619,6 +685,8 @@ atau baca keluaran langsung di perintah yang sama.
 - `npm test` → `test/smoke.js` (132 cek, alur 4 peran, API sesi, unggah logo, CSV). DB sementara di
   `/tmp` (`DB_PATH`), JANGAN diarahkan ke `data/billing.db`.
 - `npm run test:visual` → `test/visual.js` (69 cek). Bila EADDRINUSE: `PORT=3993 node test/visual.js`.
+- `npm run test:lisensi-server` → `test/lisensi-server.js` (23 cek): aplikasi pembeli ↔ server lisensi
+  terpisah (`lisensi-7x4q`), termasuk memastikan alamat server tidak bocor ke halaman pembeli.
 - `npm run test:subpath` → `test/subpath.js` (14 cek): meniru header `X-Public-Base-Path=/billing-universal`
   dan memastikan redirect, link sidebar, aset, form, dan manifest ikut berprefix.
 - `npm run test:router` → `test/router.js` (73 cek) dengan router MikroTik tiruan (protokol asli).

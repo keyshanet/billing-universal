@@ -198,6 +198,25 @@ async function main() {
     cek('tombol uji koneksi / sinkron / sinkron paksa / tarik sesi ada (4)',
       aksiRouter.length === 4 && aksiRouter.some((a) => a.endsWith('/router-uji'))
       && aksiRouter.some((a) => a.endsWith('/router-tarik-sesi')), JSON.stringify(aksiRouter));
+    // Permintaan user 17 Des 2026: kartu Payment Gateway PINDAH ke tab Pembayaran Online
+    // dengan judul "Pembayaran Online – Perpanjangan Lisensi"; kartu Cadangan & Pemeliharaan
+    // dihapus dari tab Sistem.
+    cek('tab Integrasi TIDAK lagi memuat kartu Payment Gateway',
+      await halaman.locator('h2', { hasText: 'Payment Gateway' }).count() === 0);
+    cek('token API laporan sesi tetap ada di tab Integrasi',
+      await halaman.locator('h2', { hasText: 'Token API Laporan Sesi' }).count() === 1);
+    await halaman.goto(`http://127.0.0.1:${PORT}/pengaturan?bagian=bayar`);
+    cek('kartu "Pembayaran Online – Perpanjangan Lisensi" ada di tab Pembayaran Online',
+      await halaman.locator('h2', { hasText: 'Pembayaran Online – Perpanjangan Lisensi' }).count() === 1);
+    cek('isian gateway lisensi ikut pindah (merchant/API/private key)',
+      await halaman.locator('#gateway_merchant, #gateway_api_key, #gateway_private_key').count() === 3);
+    cek('kartu gateway lisensi memberi keterangan agar tidak tertukar dengan pembayaran pelanggan',
+      /hanya.*lisensi aplikasi/i.test(await halaman.locator('body').innerText()));
+    await halaman.goto(`http://127.0.0.1:${PORT}/pengaturan?bagian=sistem`);
+    cek('kartu "Cadangan & Pemeliharaan" DIHAPUS dari tab Sistem',
+      await halaman.locator('h2', { hasText: 'Cadangan & Pemeliharaan' }).count() === 0);
+    cek('kartu Informasi Sistem tetap ada', await halaman.locator('h2', { hasText: 'Informasi Sistem' }).count() === 1);
+    cek('petunjuk "Cadangan database" tidak tampil lagi', !/Cadangan database/.test(await halaman.locator('body').innerText()));
     await halaman.goto(`http://127.0.0.1:${PORT}/pppoe`);
     // Judul kolom dirender HURUF BESAR lewat CSS, jadi bandingkan tanpa membedakan besar/kecil.
     const kepalaPppoe = (await halaman.locator('thead th').allInnerTexts()).map((t) => t.toUpperCase());

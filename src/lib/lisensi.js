@@ -450,6 +450,58 @@ async function aktifkan(kode) {
   return { ok: true, pesan: `Lisensi aktif untuk ${hasil.data.pemilik || 'pembeli'} sampai ${hasil.data.sampai}.`, data: hasil.data };
 }
 
+/* ============================ PERPANJANGAN LEWAT SERVER LISENSI (terpisah) */
+
+/**
+ * Alamat SERVER LISENSI (aplikasi `lisensi-7x4q` milik penjual).
+ * PENTING (permintaan user 17 Des 2026: "hanya pemilik yang tahu alamat webnya"):
+ * alamat ini HANYA dipakai di sisi server. Jangan pernah mengirimkannya ke browser
+ * (jangan ditaruh di view, href, JSON, atau pesan galat).
+ */
+function alamatServer() {
+  return String(set.ambil('lisensi_url', '') || '').trim().replace(/\/+$/, '');
+}
+
+/** Panggil API server lisensi (server-ke-server). Selalu mengembalikan objek, tidak melempar. */
+async function panggilServer(jalur, isi = {}) {
+  const alamat = alamatServer();
+  if (!alamat) return { ok: false, pesan: 'Penjual belum mengatur alamat server lisensi. Hubungi penjual.' };
+  try {
+    const res = await fetch(`${alamat}${jalur}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(isi),
+      signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined,
+    });
+    const jawab = await res.json().catch(() => null);
+    if (!jawab || typeof jawab !== 'object') {
+      return { ok: false, pesan: 'Balasan server lisensi tidak terbaca. Coba lagi atau hubungi penjual.' };
+    }
+    return jawab;
+  } catch (e) {
+    return { ok: false, pesan: `Server lisensi tidak terjangkau (${e.message}). Coba lagi nanti atau hubungi penjual.` };
+  }
+}
+
+/**
+ * Minta tagihan perpanjangan ke server lisensi.
+ * @returns {Promise<{ok:boolean, pesan:string, ref?:string, tautan?:string, nominal?:number, masa_bulan?:number}>}
+ */
+async function perpanjangLewatServer({ masaBulan = null } = {}) {
+  const kode = String(set.ambil('lisensi_kode', '') || '').trim();
+  if (!kode) return { ok: false, pesan: 'Kode lisensi belum diisi, jadi perpanjangan tidak bisa dibuat.' };
+  const isi = { kode, sidik: sidikApp() };
+  const bulan = Number(masaBulan);
+  if (bulan > 0) isi.masa_bulan = bulan;
+  return panggilServer('/api/bayar/buat', isi);
+}
+
+/** Status satu tagihan perpanjangan di server lisensi. */
+async function statusTagihanServer(ref) {
+  if (!ref) return { ok: false, pesan: 'Nomor tagihan kosong.' };
+  return panggilServer('/api/bayar/status', { ref });
+}
+
 module.exports = {
   MODE, mode, HARI,
   tanggalHariIni, tambahHari, selisihHari,
@@ -459,4 +511,5 @@ module.exports = {
   daftarTerbit, ambilTerbit, ambilKode, terbitkan, perpanjang, setStatus, lepasSidik, ringkasPemilik,
   periksaUntukAktivasi, balasanApi,
   status, simpanHasil, hubungiServer, aktifkan,
+  alamatServer, panggilServer, perpanjangLewatServer, statusTagihanServer,
 };

@@ -37,8 +37,13 @@
   <% if (lisensi.sampai) { %><span class="chip">Berlaku sampai <b><%= lisensi.sampai %></b></span><% } %>
   <% if (lisensi.sisaHari !== null && lisensi.mode !== 'uji') { %><span class="chip">Sisa <b><%= lisensi.sisaHari %> hari</b></span><% } %>
   <% if (!(typeof tenant !== 'undefined' && tenant)) { %>
-    <span class="chip">Server lisensi <b><%= set.lisensi_url || '(belum diisi)' %></b></span>
-    <span class="chip">Payment gateway <b><%= gatewaySiap ? 'siap (' + gatewayJenis + ')' : 'belum siap' %></b></span>
+    <%/* Alamat server lisensi hanya ditampilkan untuk PERAN `pemilik` (pemilik aplikasi).
+         Pembeli cukup melihat bahwa alamatnya sudah diatur penjual — permintaan user
+         17 Des 2026: "hanya pemilik yang tahu alamat webnya". */%>
+    <% if (user && user.role === 'pemilik') { %>
+      <span class="chip">Server lisensi <b><%= set.lisensi_url || '(belum diisi)' %></b></span>
+      <span class="chip">Payment gateway <b><%= gatewaySiap ? 'siap (' + gatewayJenis + ')' : 'belum siap' %></b></span>
+    <% } %>
   <% } %>
 </div>
 
@@ -58,11 +63,13 @@
           <input type="text" id="kode" name="kode" value="<%= set.lisensi_kode || '' %>" placeholder="LIS-XXXX-XXXX-XXXX" required>
           <small>Masukkan kode yang Anda terima setelah membeli aplikasi.</small>
         </div>
+        <%/* Isian alamat TIDAK diisi nilai tersimpan: alamat server lisensi tidak ditampilkan
+             kepada pembeli (hanya pemilik yang tahu). Kosong = alamat tersimpan dipakai. */%>
         <div class="form-baris">
-          <label for="server">Alamat server lisensi (penjual)</label>
-          <input type="text" id="server" name="server" value="<%= set.lisensi_url || '' %>"
-                 placeholder="https://penjual.contoh.com/billing-universal">
-          <small>Alamat aplikasi penjual. Sudah terisi otomatis bila aplikasi ini hasil <code>git clone</code>.</small>
+          <label for="server">Alamat server lisensi (hanya bila penjual memberikannya)</label>
+          <input type="text" id="server" name="server" value="" placeholder="biarkan kosong">
+          <small>Aplikasi ini sudah menyimpan alamat server lisensi dari penjual. Isi kolom ini
+            hanya bila penjual mengirim alamat baru; biarkan kosong untuk memakai yang tersimpan.</small>
         </div>
         <div class="form-aksi">
           <button class="btn btn-utama" type="submit">🔑 Aktifkan</button>
@@ -127,11 +134,21 @@
               </label>
             </div>
           </div>
+          <%/* Khusus PEMILIK: alamat server lisensi (aplikasi `lisensi-7x4q`). Untuk peran lain
+               kolom ini tidak menampilkan nilainya, dan mengosongkannya TIDAK menghapus alamat
+               tersimpan (lihat src/routes/lisensi.js). */%>
           <div class="form-baris">
             <label for="lisensi_url">Alamat server lisensi</label>
-            <input type="text" id="lisensi_url" name="lisensi_url" value="<%= set.lisensi_url || '' %>"
-                   placeholder="https://penjual.contoh.com/billing-universal">
-            <small>Diisi di instalasi PEMBELI: alamat aplikasi penjual. Kosongkan bila pembeli memakai aplikasi ini sendiri (tanpa server lisensi).</small>
+            <input type="text" id="lisensi_url" name="lisensi_url"
+                   value="<%= user && user.role === 'pemilik' ? (set.lisensi_url || '') : '' %>"
+                   placeholder="<%= set.lisensi_url ? '(sudah diatur — biarkan kosong)' : 'https://…' %>">
+            <small>Alamat aplikasi <b>server lisensi</b> milik penjual. Pada instalasi pembeli alamat ini
+              sudah tersimpan dan sengaja tidak ditampilkan; kosongkan saja.</small>
+            <% if (user && user.role === 'pemilik') { %>
+              <label style="display:flex;gap:8px;align-items:center;font-weight:400;margin-top:6px">
+                <input type="checkbox" name="lisensi_url_kosong" value="1" style="width:auto"> Hapus alamat tersimpan
+              </label>
+            <% } %>
           </div>
           <div class="form-tiga">
             <div class="form-baris">
