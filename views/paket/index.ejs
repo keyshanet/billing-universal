@@ -14,7 +14,7 @@
 </div>
 
 <div class="grid grid-2">
-  <section class="kartu">
+  <section class="kartu" id="form-paket">
     <div class="kepala-kartu"><h2><%= edit ? 'Ubah Paket' : 'Tambah Paket' %></h2></div>
     <div class="isi-kartu">
       <% if (bolehUbah) { %>
@@ -96,4 +96,13 @@
     </div>
   </section>
 </div>
+
+<%/* Tombol "Tambah" gaya MODAL (permintaan user 15 Des 2026: "di semua menu yang
+     tambah ganti dengan tombol gaya modal"). Hanya dirender di HP — markup web tidak
+     berubah. app.js memindahkan kartu form #form-paket ke dalam modal. */%>
+<% if (typeof perangkatHp !== 'undefined' && perangkatHp) { %>
+  <% if (bolehUbah) { %>
+  <a class="hp-fab" href="#form-paket" data-modal="#form-paket" data-judul="Tambah Paket"><b>+</b> Tambah Paket</a>
+  <% } %>
+<% } %>
 <%- include('../partials/kaki') %>

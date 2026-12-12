@@ -42,13 +42,33 @@
       <small><%= user.nama %> · <%= h.tanggalLabel(tanggalHariIni) %></small>
     </span>
   </div>
-  <form class="hp-bulan" method="get" action="<%= base %>/dashboard">
-    <select name="bulan" onchange="this.form.submit()" aria-label="Pilih bulan">
-      <% (typeof daftarBulan !== 'undefined' ? daftarBulan : [bulan]).forEach(function (b) { %>
-        <option value="<%= b %>" <%= b === bulan ? 'selected' : '' %>><%= h.bulanSingkat(b) %></option>
-      <% }); %>
-    </select>
-  </form>
+  <%/* Pilihan bulan + tombol AKUN. Permintaan user 15 Des 2026: "menu profil saya di
+       hapus saja dan tombol keluar juga hapus" — blok menu Profil Saya & tombol Keluar
+       besar di bawah DIHAPUS dari beranda, diganti satu tombol avatar kecil di sini
+       (Profil Saya / Pengaturan / Keluar) supaya keluar tetap bisa dilakukan. */%>
+  <div class="hp-pita-aksi">
+    <form class="hp-bulan" method="get" action="<%= base %>/dashboard">
+      <select name="bulan" onchange="this.form.submit()" aria-label="Pilih bulan">
+        <% (typeof daftarBulan !== 'undefined' ? daftarBulan : [bulan]).forEach(function (b) { %>
+          <option value="<%= b %>" <%= b === bulan ? 'selected' : '' %>><%= h.bulanSingkat(b) %></option>
+        <% }); %>
+      </select>
+    </form>
+    <details class="hp-akun">
+      <summary aria-label="Akun saya">
+        <span><%= (user.nama || '?').slice(0, 1).toUpperCase() %></span>
+      </summary>
+      <div class="hp-akun-menu">
+        <a href="<%= base %>/akun">👤 Profil Saya</a>
+        <% if (['admin', 'pemilik'].includes(user.role)) { %>
+          <a href="<%= base %>/pengaturan">🛠️ Pengaturan</a>
+        <% } %>
+        <form method="post" action="<%= base %>/logout">
+          <button type="submit">🚪 Keluar</button>
+        </form>
+      </div>
+    </details>
+  </div>
 </header>
 
 <div class="hp-beranda">
@@ -90,7 +110,10 @@
     </div>
   </section>
 
-  <%/* ---------- STATUS PELANGGAN (6 kartu) ---------- */%>
+  <%/* ---------- STATUS PELANGGAN ----------
+       Permintaan user 15 Des 2026 ("yang saya tandai hapus karena sudah ada"): kartu
+       Lunas / Belum lunas / Jatuh tempo DIHAPUS dari sini — angka yang sama sudah ada di
+       kartu PENDAPATAN (Potensi / Lunas / Belum lunas). Sisanya: Baru, Aktif, Nonaktif. */%>
   <div class="hp-judul-bagian">
     <span>Status pelanggan</span>
     <a href="<%= base %>/pelanggan">Semua ›</a>
@@ -107,24 +130,6 @@
       <span class="hp-status-ikon" aria-hidden="true">👥</span>
       <strong><%= hp.pelanggan.aktif %></strong>
       <span class="hp-status-label">Pelanggan</span>
-    </a>
-    <a class="hp-status lunas" href="<%= base %>/tagihan?bulan=<%= bulan %>&status=lunas" title="Tagihan lunas bulan ini">
-      <span class="hp-status-kepala"><span>Lunas</span><i aria-hidden="true">›</i></span>
-      <span class="hp-status-ikon" aria-hidden="true">✅</span>
-      <strong><%= hp.tagihan.lunasJumlah %></strong>
-      <span class="hp-status-label">Tagihan</span>
-    </a>
-    <a class="hp-status tunggakan" href="<%= base %>/tagihan?bulan=<%= bulan %>&status=belum" title="Tagihan belum lunas bulan ini">
-      <span class="hp-status-kepala"><span>Belum lunas</span><i aria-hidden="true">›</i></span>
-      <span class="hp-status-ikon" aria-hidden="true">⚠️</span>
-      <strong><%= hp.tagihan.belumJumlah %></strong>
-      <span class="hp-status-label">Tagihan</span>
-    </a>
-    <a class="hp-status tempo" href="<%= base %>/tagihan?bulan=<%= bulan %>&status=tempo" title="Belum lunas dan belum lewat jatuh tempo">
-      <span class="hp-status-kepala"><span>Jatuh tempo</span><i aria-hidden="true">›</i></span>
-      <span class="hp-status-ikon" aria-hidden="true">🕒</span>
-      <strong><%= hp.tagihan.belumTempo %></strong>
-      <span class="hp-status-label">Tagihan</span>
     </a>
     <a class="hp-status nonaktif" href="<%= base %>/pelanggan?status=nonaktif" title="Pelanggan nonaktif">
       <span class="hp-status-kepala"><span>Nonaktif</span><i aria-hidden="true">›</i></span>
@@ -160,11 +165,14 @@
     </a>
   </div>
 
-  <%/* ---------- MENU (semua menu yang belum ada di bilah tab bawah) ---------- */%>
+  <%/* ---------- MENU (semua menu yang belum ada di bilah tab bawah) ----------
+       Profil Saya TIDAK diulang di sini: permintaan user 15 Des 2026 ("menu profil saya
+       di hapus saja dan tombol keluar juga hapus") — keduanya sekarang ada di tombol
+       avatar pada pita di atas. */%>
   <% (menu || []).forEach(function (grup) { %>
     <%
       const item = (grup.item || []).filter(function (it) {
-        return it.url !== base + '/dashboard' && !urlTab.has(it.url);
+        return it.url !== base + '/dashboard' && it.url !== base + '/akun' && !urlTab.has(it.url);
       });
     %>
     <% if (item.length) { %>
@@ -184,8 +192,17 @@
     <% } %>
   <% }); %>
 
-  <form class="hp-keluar" method="post" action="<%= base %>/logout">
-    <button type="submit">🚪 Keluar</button>
-  </form>
+  <%/* PASANG APLIKASI DI HP (PWA). Tombol ini memakai window.pasangApp() di
+       public/js/app.js (beforeinstallprompt). Bila browser tidak mendukung, ditampilkan
+       panduan singkat — jangan dijanjikan hal yang tidak bisa dilakukan browser. */%>
+  <div class="hp-menu-grup">
+    <div class="hp-menu-judul">Aplikasi</div>
+    <div class="hp-menu-grid">
+      <a class="hp-menu" href="#" data-pasang-app title="Pasang aplikasi di layar utama HP">
+        <span class="hp-menu-ikon">📲</span>
+        <span class="hp-menu-teks">Instal HP</span>
+      </a>
+    </div>
+  </div>
 </div>
 <%- include('../partials/kaki') %>

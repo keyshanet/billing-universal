@@ -68,4 +68,25 @@
     </table>
   </div>
 </section>
+
+<%/* PASANG APLIKASI DI HP (PWA) — permintaan user 15 Des 2026: "aplikasi bisa di instal
+     di hp". Tombolnya memanggil window.pasangApp() (public/js/app.js): memakai dialog
+     pemasangan bawaan browser bila tersedia, atau menampilkan panduan singkat. */%>
+<section class="kartu antar-blok">
+  <div class="kepala-kartu"><h2>📲 Pasang Aplikasi di HP</h2></div>
+  <div class="isi-kartu">
+    <p class="huruf-kecil" style="margin:0 0 10px">
+      Pasang aplikasi ini di layar utama HP supaya terbuka seperti aplikasi biasa
+      (tanpa bilah alamat). Setelah dipasang, ikonnya muncul di layar utama bersama aplikasi lain.
+    </p>
+    <div class="form-aksi">
+      <button class="btn btn-utama" type="button" data-pasang-app>📲 Instal di HP</button>
+    </div>
+    <p class="huruf-kecil" style="margin:10px 0 0">
+      Bila tombol di atas tidak memunculkan dialog: buka alamat ini di browser
+      (Chrome/Safari), lalu pilih menu browser → <b>Instal aplikasi</b> /
+      <b>Tambahkan ke Layar Utama</b>.
+    </p>
+  </div>
+</section>
 <%- include('../partials/kaki') %>

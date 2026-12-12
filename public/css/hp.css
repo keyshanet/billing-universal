@@ -128,7 +128,32 @@ body.hp-app .hp-beranda { padding: 0 0 6px; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .hp-pita-teks small { font-size: .64rem; color: rgba(255, 255, 255, .66); }
+.hp-pita-aksi { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; }
 .hp-bulan { flex: 0 0 auto; }
+
+/* Tombol AKUN (avatar) di pita — pengganti blok menu "Profil Saya" + tombol Keluar besar
+   di beranda (permintaan user 15 Des 2026). */
+.hp-akun { position: relative; flex: 0 0 auto; }
+.hp-akun summary {
+  list-style: none; cursor: pointer; width: 34px; height: 34px; border-radius: 50%;
+  display: grid; place-items: center; background: rgba(255, 255, 255, .16);
+  border: 1px solid rgba(255, 255, 255, .28); color: #fff;
+  font-size: .82rem; font-weight: 800;
+}
+.hp-akun summary::-webkit-details-marker { display: none; }
+.hp-akun[open] summary { background: rgba(255, 255, 255, .3); }
+.hp-akun-menu {
+  position: absolute; right: 0; top: 42px; z-index: 70; min-width: 168px;
+  background: #fff; border: 1px solid var(--hp-garis); border-radius: 14px;
+  box-shadow: 0 14px 30px rgba(9, 20, 32, .28); padding: 6px; text-align: left;
+}
+.hp-akun-menu a, .hp-akun-menu button {
+  display: block; width: 100%; text-align: left; padding: 9px 11px; border: 0;
+  border-radius: 10px; background: none; font: inherit; font-size: .78rem;
+  font-weight: 600; color: #26364a; cursor: pointer; text-decoration: none;
+}
+.hp-akun-menu a:active, .hp-akun-menu button:active { background: var(--hp-terang-2); }
+.hp-akun-menu button { color: #8a2b23; }
 .hp-bulan select {
   appearance: none; -webkit-appearance: none; cursor: pointer;
   background: rgba(255, 255, 255, .13); border: 1px solid rgba(255, 255, 255, .22);
@@ -189,26 +214,27 @@ body.hp-app .hp-beranda { padding: 0 0 6px; }
 .hp-judul-bagian a { font-size: .66rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--hp-gelap); }
 
 /* ---------- KARTU STATUS (6 kotak: Baru/Aktif/Lunas/…) ---------- */
-.hp-status-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin-bottom: 16px; }
+.hp-status-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
 .hp-status {
   display: block; text-decoration: none; color: inherit; text-align: center;
-  background: #fff; border: 1px solid var(--hp-garis); border-radius: 16px;
-  padding: 8px 7px 10px; box-shadow: 0 2px 8px rgba(16, 31, 46, .05); min-width: 0;
+  background: #fff; border: 1px solid var(--hp-garis); border-radius: 13px;
+  padding: 4px 6px 6px; box-shadow: 0 1px 5px rgba(16, 31, 46, .05); min-width: 0;
 }
 .hp-status:active { transform: translateY(1px); }
 .hp-status-kepala {
   display: flex; align-items: center; justify-content: space-between; gap: 4px;
-  padding: 0 1px 6px; margin-bottom: 8px; border-bottom: 1px solid var(--hp-garis);
-  font-size: .62rem; font-weight: 700; color: #46586e; text-align: left;
+  padding: 0 1px 3px; margin-bottom: 4px; border-bottom: 1px solid var(--hp-garis);
+  font-size: .54rem; font-weight: 700; color: #46586e; text-align: left;
 }
 .hp-status-kepala > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hp-status-kepala i { font-style: normal; color: #a9b6c6; font-size: .8rem; line-height: 1; }
+.hp-status-kepala i { font-style: normal; color: #a9b6c6; font-size: .72rem; line-height: 1; }
+/* Ukuran kartu diperkecil lagi (permintaan user 15 Des 2026: "di perkecil lagi"). */
 .hp-status-ikon {
-  display: grid; place-items: center; width: 34px; height: 34px; margin: 0 auto 6px;
-  border-radius: 12px; background: #eef2f8; font-size: .96rem;
+  display: grid; place-items: center; width: 23px; height: 23px; margin: 0 auto 3px;
+  border-radius: 8px; background: #eef2f8; font-size: .72rem;
 }
-.hp-status strong { display: block; font-size: 1.16rem; font-weight: 800; line-height: 1.1; color: var(--hp-teks); }
-.hp-status-label { display: block; font-size: .56rem; font-weight: 600; color: var(--hp-teks-lembut); }
+.hp-status strong { display: block; font-size: .92rem; font-weight: 800; line-height: 1.05; color: var(--hp-teks); }
+.hp-status-label { display: block; font-size: .48rem; font-weight: 600; color: var(--hp-teks-lembut); }
 .hp-status.baru .hp-status-ikon { background: #eee9ff; }
 .hp-status.baru strong { color: #6d28d9; }
 .hp-status.aktif .hp-status-ikon { background: #e3edff; }
@@ -498,3 +524,90 @@ body.hp-app .btn-utama { background: var(--hp-gelap); border-color: var(--hp-gel
   .hp-hero-angka { font-size: 1.42rem; }
   .nav-hp-teks { font-size: .5rem; }
 }
+
+/* ==========================================================================
+   TOMBOL "TAMBAH" GAYA MODAL (permintaan user 15 Des 2026)
+   "di menu member tidak ada tombol tambah member dan di semua menu yang tambah
+    ganti dengan tombol gaya modal"
+
+   - `.hp-fab` = tombol bulat "+" mengambang di kanan bawah (di atas bilah tab).
+   - `a[data-lembar]` / `a[data-tambah]` → halaman form dibuka sebagai LEMBAR (iframe).
+   - `a[data-modal="#form-…"]` → kartu form DI HALAMAN ITU dipindahkan ke dalam MODAL
+     (public/js/app.js). Form tetap mengirim seperti biasa; setelah disimpan halaman
+     dimuat ulang dan modal tertutup sendiri.
+   Hanya tampil di HP: `body:not(.hp-app) .hp-fab { display: none }` supaya tampilan web
+   tidak berubah sama sekali.
+   ========================================================================== */
+body:not(.hp-app) .hp-fab { display: none; }
+.hp-fab {
+  position: fixed; right: 14px; z-index: 58;
+  bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  display: inline-flex; align-items: center; gap: 7px; max-width: calc(100% - 28px);
+  padding: 11px 16px 11px 13px; border-radius: 999px; text-decoration: none;
+  background: var(--hp-gelap); color: #fff; font-size: .76rem; font-weight: 700;
+  box-shadow: 0 10px 24px rgba(16, 31, 46, .34);
+}
+.hp-fab:active { transform: translateY(1px); }
+.hp-fab b {
+  display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+  background: rgba(255, 255, 255, .22); font-size: .96rem; line-height: 1;
+}
+/* Di dalam lembar/modal tidak perlu tombol tambah lagi. */
+html.hp-lembar-anak .hp-fab { display: none; }
+
+/* ---------- MODAL form (kartu form dipindah ke sini oleh app.js) ---------- */
+.hp-modal { position: fixed; inset: 0; z-index: 85; display: none; background: rgba(11, 22, 33, .5); }
+.hp-modal.terbuka { display: flex; flex-direction: column; justify-content: flex-end; }
+body.modal-terbuka { overflow: hidden; }
+.hp-modal-kotak {
+  background: var(--hp-terang); border-radius: 20px 20px 0 0; max-height: 92vh;
+  display: flex; flex-direction: column; overflow: hidden;
+  box-shadow: 0 -12px 30px rgba(9, 20, 32, .34);
+}
+.hp-modal-bar {
+  display: flex; align-items: center; gap: 8px; flex: 0 0 auto;
+  background: var(--hp-gelap); color: #fff; padding: 10px 12px;
+}
+.hp-modal-judul { flex: 1 1 auto; min-width: 0; font-size: .82rem; font-weight: 700;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hp-modal-tutup {
+  flex: 0 0 auto; width: 32px; height: 32px; border-radius: 10px; cursor: pointer;
+  background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .26);
+  color: #fff; font-size: .9rem; line-height: 1;
+}
+.hp-modal-isi { flex: 1 1 auto; overflow-y: auto; padding: 12px 11px calc(16px + env(safe-area-inset-bottom, 0px)); }
+/* Kartu yang dipindah ke modal: tanpa sudut ganda & tanpa jarak atas. */
+.hp-modal-isi > .kartu { margin: 0; border: 0; box-shadow: none; background: transparent; }
+.hp-modal-isi .kepala-kartu { padding-left: 0; padding-right: 0; }
+
+/* ==========================================================================
+   PENGATURAN DI HP: pilihan bagian jadi GRID RAPI (bukan baris acak).
+   Permintaan user 15 Des 2026: "bagian pengaturan di foto rapihkan lagi supaya tidak
+   acak2an" — dulu `.tab-baris` membungkus seadanya sehingga tinggi & lebarnya tidak rata.
+   ========================================================================== */
+/* Berlaku di HP DAN di jendela sempit (hp.css juga dimuat di lebar <=1024px), karena di
+   layar sempit baris tab lama membungkus seadanya (tidak rata). Layar web lebar tetap
+   memakai gaya tab semula (style.css). */
+@media (max-width: 1024px) {
+  .tab-baris {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    border-bottom: 0; margin-bottom: 14px;
+  }
+  .tab-baris a {
+    display: flex; align-items: center; gap: 7px; min-height: 44px;
+    padding: 9px 11px; border-radius: 13px; background: #fff;
+    border: 1px solid var(--garis, #e1e7ef); box-shadow: 0 1px 4px rgba(16, 31, 46, .05);
+    font-size: .74rem; font-weight: 700; line-height: 1.2; color: #3d4d61;
+  }
+  .tab-baris a.aktif {
+    background: var(--warna, #22354c); border-color: var(--warna, #22354c); color: #fff;
+    box-shadow: 0 6px 16px rgba(16, 31, 46, .22);
+  }
+}
+@media (max-width: 360px) {
+  .tab-baris { grid-template-columns: 1fr; }
+}
+
+/* Ruang bawah ekstra di halaman yang punya tombol "Tambah" mengambang (kelas dipasang
+   public/js/app.js) supaya kartu terakhir tidak tertutup tombolnya. */
+body.hp-app.ada-fab .konten { padding-bottom: 92px; }

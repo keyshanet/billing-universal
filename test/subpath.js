@@ -49,7 +49,10 @@ async function minta(jalur, opsi = {}) {
     cek('cookie sesi tidak secure di http', true);
     res = await minta('/manifest.webmanifest');
     const man = JSON.parse(await res.text());
-    cek('manifest start_url relatif', man.start_url === './', man.start_url);
+    // `start_url` memakai prefix (bukan './') supaya aplikasi yang DIPASANG di HP langsung
+    // membuka dashboard, dan tetap berada di dalam `scope` subpath.
+    cek('manifest start_url berprefix & di dalam scope', man.start_url.startsWith(BASE + '/')
+      && man.start_url.startsWith(man.scope), `${man.start_url} / ${man.scope}`);
     cek('manifest ikon berprefix', man.icons[0].src.startsWith(BASE), man.icons[0].src);
     // Halaman dengan redirect internal
     res = await minta('/pelanggan/baru', { form: { nama: 'Pelanggan Uji', pppoe_buat: '1', pppoe_username: 'uji01' } });

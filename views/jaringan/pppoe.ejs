@@ -181,4 +181,13 @@
     <% } %>
   </div>
 </section>
+
+<%/* Tombol "Tambah" gaya MODAL (permintaan user 15 Des 2026: "di semua menu yang
+     tambah ganti dengan tombol gaya modal"). Hanya dirender di HP — markup web tidak
+     berubah. app.js memindahkan kartu form #form-akun ke dalam modal. */%>
+<% if (typeof perangkatHp !== 'undefined' && perangkatHp) { %>
+  <% if (bolehUbah) { %>
+  <a class="hp-fab" href="#form-akun" data-modal="#form-akun" data-judul="Tambah Akun"><b>+</b> Tambah Akun</a>
+  <% } %>
+<% } %>
 <%- include('../partials/kaki') %>

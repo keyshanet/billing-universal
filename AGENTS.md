@@ -289,6 +289,14 @@ Bilah lisensi di `views/partials/kepala.ejs` juga tidak tampil untuk peran `pemi
 - **Mulai ulang sendiri hanya di bawah systemd** (`INVOCATION_ID` ada, `deploy/billing.service`
   memakai `Restart=always`). Tanpa itu rute menolak dan menyuruh `systemctl restart`.
 - Folder publikasi di platform BUKAN repo Git → kartu menampilkan panduan `git clone`, tidak error.
+- **GOTCHA NYATA (14 Des 2026, server kantor `/opt/billing`):** `git pull` TANPA mulai ulang proses
+  = **view baru + `src/` lama di memori**. EJS membaca `views/*.ejs` dari disk tiap request
+  (aplikasi tidak memakai view cache karena `NODE_ENV` tidak production), sedangkan modul `src/`
+  sudah di-`require` saat boot. Akibatnya beranda HP error **`hp is not defined`** di
+  `views/dashboard/index-hp.ejs:62` (rute lama merender view itu tanpa locals `hp`). Bukan bug kode —
+  cukup **mulai ulang aplikasi** (`Pengaturan → Sistem → 🔄 Mulai ulang aplikasi`, atau
+  `sudo systemctl restart billing`). Kalau setelah mulai ulang masih error, cek checkout server:
+  `grep -c ringkasHp src/routes/dashboard.js` harus ≥ 1.
 
 ### Uji & catatan
 - `npm run test:uji` (`test/uji-coba.js`, 33 cek): uji coba tampil → terkunci setelah habis →
@@ -435,6 +443,51 @@ Riwayat permintaan (jangan diulang tanpa bertanya):
   5 tab bawah + tab aktif, pita/hero/6 kartu status/3 kartu PPPoE, kotak menu tanpa dobel,
   lembar terbuka & tertutup, palet navy, daftar Member/Tagihan kartu, tidak melebar di
   320/390px, dan tampilan web (sidebar, ☰, 4 kartu statistik, tanpa markup HP) tetap utuh.
+
+### PENYEMPURNAAN TAMPILAN HP & PWA (15 Des 2026)
+Permintaan user (6 poin, dari foto beranda + foto halaman Pengaturan):
+1. Kartu **Lunas / Belum lunas / Jatuh tempo** di "Status pelanggan" DIHAPUS ("sudah ada") —
+   angkanya memang sudah tampil di kartu PENDAPATAN (Potensi/Lunas/Belum lunas). Sisa kartu
+   status: **Baru, Aktif, Nonaktif**.
+2. Ukuran kartu Status pelanggan & PPPoE diperkecil (tinggi ±86px: ikon 23px, angka .92rem,
+   label .48rem, padding 4/6px). Grid gap 8px.
+3. **Tombol "Tambah" gaya MODAL di semua menu.** Dua mekanisme di `public/js/app.js`:
+   - `a[data-lembar]` → halaman form dibuka sebagai LEMBAR iframe (dipakai Tambah Member:
+     `/pelanggan/baru`). Setelah simpan (ada `.pesan-sukses` di dalam frame) lembar **menutup
+     sendiri** + beranda/daftar di belakangnya dimuat ulang.
+   - `a[data-modal="#form-x"]` → kartu form yang SUDAH ADA di halaman itu **dipindahkan** ke
+     dalam modal `.hp-modal` (tanpa muat halaman baru), lalu dikembalikan saat modal ditutup.
+     Form tetap mengirim biasa; setelah simpan halaman dimuat ulang & modal hilang.
+   Tombolnya `.hp-fab` (bulat "+", kanan bawah di atas bilah tab; `body:not(.hp-app)` menyembunyikan
+   sehingga markup web tidak berubah). Dipasang di: pelanggan(index-hp), paket (#form-paket),
+   reseller (#form-reseller), pengguna (#form-pengguna), pppoe (#form-akun), nas (#form-nas),
+   profil-hotspot (#form-profil), voucher (#form-voucher), kas (#form-kas). `body.ada-fab`
+   menambah padding bawah `.konten` supaya kartu terakhir tidak tertutup tombol.
+   **Halaman Member versi HP dulu memang tidak punya tombol tambah** (kepala halaman web tidak
+   dipakai di HP) — sekarang ada.
+4. Menu **"Profil Saya"** & tombol **Keluar** besar di beranda HP DIHAPUS (permintaan user).
+   Penggantinya: tombol avatar kecil di pita (`.hp-akun`, `<details>`) berisi Profil Saya /
+   Pengaturan / Keluar. Jangan hapus tombol avatar itu — tanpa itu tidak ada jalan keluar di HP.
+5. **Bisa dipasang di HP (PWA)**: `manifest.webmanifest` (dihasilkan `manifestHandler` di
+   `src/lib/tampilan.js`) memakai ikon berkas aplikasi sendiri 192 & 512 + maskable (DULU ikon
+   512 memakai `logo_url` pembeli yang ukurannya sembarang → browser menolak memasang),
+   `start_url` = `<base>/dashboard?dari=aplikasi` (di dalam `scope`), `display: standalone`.
+   Service worker didaftarkan di `public/js/app.js` (HTTPS **atau** localhost). Tombol
+   `[data-pasang-app]` → `window.pasangApp()`: memakai `beforeinstallprompt` bila ada, kalau
+   tidak menampilkan panduan (Chrome/Safari + peringatan bila dibuka di browser dalam aplikasi
+   lain). Tombolnya ada di beranda (menu "Instal HP") dan halaman Profil Saya.
+   **JEBAKAN yang pernah kejadian:** halaman PUBLIK (login/setup) memuat `app.js` tanpa
+   partial kaki yang mengisi `window.BASE_APP` → dulu `BASE` kosong sehingga service worker
+   didaftarkan ke `/sw.js`; di subpath platform itu 404/redirect ("script resource is behind a
+   redirect") dan aplikasi TIDAK BISA dipasang. Sekarang `app.js` menurunkan `BASE` dari lokasi
+   skripnya sendiri (`…<base>/js/app.js`) lalu mengisi `window.BASE_APP`. Jangan menghapus
+   fallback itu.
+6. **Halaman Pengaturan dirapikan**: `.tab-baris` (9 pilihan bagian) jadi **grid 2 kolom**
+   dengan kartu seragam tinggi 44px, aktif navy. Berlaku di ≤1024px (hp.css juga dimuat di
+   jendela sempit) — layar web lebar tetap memakai tab lama.
+- Uji: `npm run test:hp` (**153 cek**, 15 Des 2026) — termasuk Tambah Member lewat modal yang
+  benar-benar menyimpan + lembar menutup sendiri, modal form reseller tersimpan, grid Pengaturan,
+  serta manifest/ikon/service worker untuk pemasangan PWA.
 
 ### PERPANJANGAN AKUN TENANT (10 Des 2026)
 Pertanyaan user: "satu server, multi tenant, akun tenant perpanjang per tahun — bisa?" Bisa, dan

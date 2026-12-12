@@ -13,7 +13,7 @@
 </div>
 
 <div class="grid grid-2">
-  <section class="kartu">
+  <section class="kartu" id="form-kas">
     <div class="kepala-kartu"><h2>Catat Kas Manual</h2></div>
     <div class="isi-kartu">
       <form class="form" method="post" action="<%= base %>/kas/simpan">
@@ -128,4 +128,11 @@
     </table>
   </div>
 </section>
+
+<%/* Tombol "Tambah" gaya MODAL (permintaan user 15 Des 2026: "di semua menu yang
+     tambah ganti dengan tombol gaya modal"). Hanya dirender di HP — markup web tidak
+     berubah. app.js memindahkan kartu form #form-kas ke dalam modal. */%>
+<% if (typeof perangkatHp !== 'undefined' && perangkatHp) { %>
+  <a class="hp-fab" href="#form-kas" data-modal="#form-kas" data-judul="Catat Kas"><b>+</b> Catat Kas</a>
+<% } %>
 <%- include('../partials/kaki') %>

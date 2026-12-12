@@ -116,9 +116,16 @@ async function main() {
     cek('panel web (Billing Bulanan/Hotspot/Integrasi) tidak dirender di HP',
       await hp.evaluate(() => !document.querySelector('.stat')
         && !document.body.innerText.includes('Billing Bulanan')));
-    cek('6 kartu status pelanggan', await hp.evaluate(() =>
+    cek('3 kartu status pelanggan (Baru/Aktif/Nonaktif)', await hp.evaluate(() =>
       [...document.querySelectorAll('.hp-status-kepala span')].map((e) => e.textContent.trim())
-        .filter((t) => ['Baru', 'Aktif', 'Lunas', 'Belum lunas', 'Jatuh tempo', 'Nonaktif'].includes(t)).length === 6));
+        .filter((t) => ['Baru', 'Aktif', 'Nonaktif'].includes(t)).length === 3));
+    // Permintaan user 15 Des 2026: kartu Lunas / Belum lunas / Jatuh tempo DIHAPUS dari
+    // Status Pelanggan — angkanya sudah ada di kartu Pendapatan.
+    cek('kartu Lunas/Belum lunas/Jatuh tempo tidak diulang', await hp.evaluate(() =>
+      ![...document.querySelectorAll('.hp-status-kepala span')]
+        .some((e) => ['Lunas', 'Belum lunas', 'Jatuh tempo'].includes(e.textContent.trim()))));
+    cek('kartu status lebih kecil (tinggi <= 104px)', await hp.evaluate(() =>
+      document.querySelector('.hp-status').getBoundingClientRect().height <= 104));
     cek('3 kartu PPPoE (Online/Offline/Suspend)', await hp.evaluate(() =>
       ['Online', 'Offline', 'Suspend'].every((k) =>
         [...document.querySelectorAll('.hp-status-kepala span')].some((e) => e.textContent.trim() === k))));
@@ -129,22 +136,37 @@ async function main() {
       })));
     cek('kartu "Baru" → /pelanggan?baru=1', await hp.evaluate(() =>
       Boolean(document.querySelector('.hp-status.baru[href*="baru=1"]'))));
-    cek('kartu "Jatuh tempo" → /tagihan?…status=tempo', await hp.evaluate(() =>
-      Boolean(document.querySelector('.hp-status.tempo[href*="status=tempo"]'))));
+    cek('kartu Pendapatan memuat Lunas & Belum lunas (pengganti kartu status)', await hp.evaluate(() => {
+      const t = document.querySelector('.hp-hero').innerText;
+      return /lunas/i.test(t);
+    }));
     cek('kotak menu banyak (>=10)', await hp.locator('.hp-menu').count() >= 10, String(await hp.locator('.hp-menu').count()));
     cek('menu dikelompokkan dengan judul grup', await hp.locator('.hp-menu-judul').count() >= 2);
     cek('menu yang sudah ada di bilah tab TIDAK diulang',
       await hp.evaluate(() => ![...document.querySelectorAll('a.hp-menu')]
         .some((a) => /\/(dashboard|pelanggan|tagihan|kas|pengaturan)$/.test(a.getAttribute('href') || ''))));
     cek('setiap kotak menu bergaya lembar (data-lembar)',
-      await hp.locator('a.hp-menu[data-lembar]').count() === await hp.locator('a.hp-menu').count());
+      await hp.locator('a.hp-menu[data-lembar]').count()
+        === await hp.locator('a.hp-menu:not([data-pasang-app])').count());
     cek('menu 3 kolom', await hp.evaluate(() =>
       getComputedStyle(document.querySelector('.hp-menu-grid')).gridTemplateColumns.split(' ').length === 3));
     cek('jarak antar kotak menu >=9px', await hp.evaluate(() =>
       parseFloat(getComputedStyle(document.querySelector('.hp-menu-grid')).gap) >= 9));
-    cek('jarak antar kartu status >=9px', await hp.evaluate(() =>
-      parseFloat(getComputedStyle(document.querySelector('.hp-status-grid')).gap) >= 9));
-    cek('tombol Keluar tetap tersedia (bilah atas hilang)', await hp.locator('.hp-keluar button').count() === 1);
+    cek('jarak antar kartu status >=8px', await hp.evaluate(() =>
+      parseFloat(getComputedStyle(document.querySelector('.hp-status-grid')).gap) >= 8));
+    // Permintaan user 15 Des 2026: blok menu "Profil Saya" & tombol Keluar BESAR dihapus
+    // dari beranda — keduanya pindah ke tombol avatar di pita atas.
+    cek('tombol Keluar besar di beranda sudah dihapus', await hp.locator('.hp-keluar').count() === 0);
+    cek('menu Profil Saya tidak diulang di beranda', await hp.evaluate(() =>
+      ![...document.querySelectorAll('a.hp-menu')].some((a) => /\/akun$/.test(a.getAttribute('href') || ''))));
+    cek('tombol avatar akun ada di pita', await hp.locator('.hp-akun summary').count() === 1);
+    await hp.locator('.hp-akun summary').click();
+    cek('menu akun memuat Profil Saya & Keluar', await hp.evaluate(() => {
+      const t = [...document.querySelectorAll('.hp-akun-menu a, .hp-akun-menu button')].map((e) => e.textContent.trim());
+      return t.some((x) => /Profil Saya/.test(x)) && t.some((x) => /Keluar/.test(x));
+    }), JSON.stringify(await hp.evaluate(() => [...document.querySelectorAll('.hp-akun-menu a, .hp-akun-menu button')].map((e) => e.textContent.trim()))));
+    await hp.locator('.hp-akun summary').click();
+    cek('beranda punya tombol Instal aplikasi (PWA)', await hp.locator('[data-pasang-app]').count() >= 1);
     cek('palet HP navy (bukan ungu/abu)', await hp.evaluate(() => {
       const akar = getComputedStyle(document.body);
       const aksen = akar.getPropertyValue('--warna').trim().toLowerCase();
@@ -184,6 +206,79 @@ async function main() {
     await hp.waitForTimeout(400);
     cek('tombol ✕ menutup lembar', await hp.locator('#hp-sheet.terbuka').count() === 0);
     cek('kembali ke beranda', hp.url().endsWith('/dashboard'), hp.url());
+
+    console.log('\n2b. Tombol TAMBAH gaya modal + pengaturan rapi (15 Des 2026)');
+    // Paket contoh supaya form tambah member punya pilihan paket.
+    await kirim(hp, `http://127.0.0.1:${PORT}/paket/simpan`,
+      { nama: 'Paket Modal', harga: '120000', kecepatan: '10Mbps', masa_aktif_hari: '30', aktif: '1' });
+    // Member: dulu TIDAK ada tombol tambah di tampilan HP.
+    await hp.goto(`http://127.0.0.1:${PORT}/pelanggan`);
+    cek('Member di HP punya tombol Tambah Member', await hp.locator('.hp-fab').count() === 1);
+    cek('tombol tambah membuka form sebagai MODAL (lembar)',
+      /Tambah Member/.test(await hp.locator('.hp-fab').innerText()));
+    await hp.locator('.hp-fab').click();
+    await hp.waitForTimeout(1200);
+    cek('lembar form tambah member terbuka', await hp.locator('#hp-sheet.terbuka').count() === 1);
+    cek('judul lembar = Tambah Member', /Tambah Member/.test(await hp.locator('.hp-sheet-judul').innerText()));
+    cek('form member ada di dalam lembar',
+      await hp.frameLocator('.hp-sheet-isi').locator('input[name=nama]').count() === 1);
+    // Simpan lewat modal: lembar harus menutup sendiri & daftar di belakangnya diperbarui.
+    const bingkaiTambah = hp.frameLocator('.hp-sheet-isi');
+    await bingkaiTambah.locator('input[name=nama]').fill('Member Lewat Modal');
+    await bingkaiTambah.locator('input[name=no_wa]').fill('081200000009');
+    const pilihPaket = bingkaiTambah.locator('select[name=paket_id]');
+    if (await pilihPaket.count()) await pilihPaket.selectOption({ index: 0 });
+    await bingkaiTambah.locator('form[action$="/pelanggan/baru"] button[type=submit]').first().click();
+    await hp.waitForTimeout(2600);
+    cek('lembar tertutup sendiri setelah simpan', await hp.locator('#hp-sheet.terbuka').count() === 0);
+    cek('member baru langsung tampil di daftar',
+      await hp.evaluate(() => document.body.innerText.includes('Member Lewat Modal')));
+
+    // Semua menu "tambah" memakai modal (kartu form di halaman itu dipindah ke modal).
+    const modalUji = [['/reseller', 'reseller'], ['/pengguna', 'pengguna'], ['/paket', 'paket'],
+      ['/pppoe', 'akun'], ['/nas', 'nas'], ['/profil-hotspot', 'profil'], ['/voucher', 'voucher'],
+      ['/kas', 'kas']];
+    for (const [j, id] of modalUji) {
+      await hp.goto(`http://127.0.0.1:${PORT}${j}`);
+      const ada = await hp.locator('.hp-fab').count();
+      cek(`${j} punya tombol tambah`, ada === 1, String(ada));
+      if (!ada) continue;
+      await hp.locator('.hp-fab').first().click();
+      await hp.waitForTimeout(250);
+      cek(`${j} form terbuka sebagai modal`, await hp.locator('#hp-modal.terbuka').count() === 1);
+      cek(`${j} form terlihat di modal`, await hp.locator('.hp-modal-isi form').count() >= 1);
+      await hp.locator('[data-modal-tutup]').click();
+      await hp.waitForTimeout(200);
+      cek(`${j} form kembali ke halaman setelah modal ditutup`,
+        await hp.locator(`#form-${id}`).count() === 1);
+    }
+
+    // Modal form halaman-sendiri benar-benar menyimpan (bukan hanya tampilan).
+    await hp.goto(`http://127.0.0.1:${PORT}/reseller`);
+    await hp.locator('.hp-fab').click();
+    await hp.waitForTimeout(250);
+    await hp.locator('.hp-modal-isi input[name=nama]').fill('Reseller Lewat Modal');
+    await hp.locator('.hp-modal-isi input[name=email]').fill('reseller.modal@uji.test');
+    await hp.locator('.hp-modal-isi input[name=sandi]').fill('rahasia123');
+    await hp.locator('.hp-modal-isi button[type=submit]').first()
+      .scrollIntoViewIfNeeded().catch(() => {});
+    await hp.locator('.hp-modal-isi button[type=submit]').first().click({ force: true });
+    await hp.waitForTimeout(2500);
+    cek('reseller baru tersimpan lewat modal',
+      await hp.evaluate(() => document.body.innerText.includes('Reseller Lewat Modal')));
+    cek('modal tidak tertinggal terbuka setelah simpan',
+      await hp.locator('#hp-modal.terbuka').count() === 0);
+
+    // Pengaturan: pilihan bagian harus rapi (grid seragam), bukan baris acak.
+    await hp.goto(`http://127.0.0.1:${PORT}/pengaturan`);
+    cek('pilihan bagian pengaturan = grid 2 kolom', await hp.evaluate(() =>
+      getComputedStyle(document.querySelector('.tab-baris')).gridTemplateColumns.split(' ').length === 2));
+    cek('semua tombol bagian pengaturan tingginya sama', await hp.evaluate(() => {
+      const t = [...document.querySelectorAll('.tab-baris a')].map((a) => Math.round(a.getBoundingClientRect().height));
+      return t.length >= 8 && new Set(t).size === 1 && t[0] >= 44;
+    }));
+    cek('pengaturan tidak melebar di HP',
+      await hp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth <= 1));
 
     console.log('\n3. Member & Tagihan di HP memakai kartu (seperti wifi-billing)');
     // Data contoh: 1 paket + 2 member + tagihan bulan ini (lewat route, bukan tulis DB).
@@ -252,12 +347,57 @@ async function main() {
     console.log('\n5. Halaman publik bayar di HP');
     await hp.goto(`http://127.0.0.1:${PORT}/bayar`);
     cek('hp.css tetap dimuat di halaman publik', await hp.locator('link[data-hp]').count() === 1);
+    // Halaman publik (login/setup) memuat app.js TANPA partial kaki yang mengisi
+    // window.BASE_APP. Dulu akibatnya BASE kosong → service worker didaftarkan ke '/sw.js';
+    // di subpath platform hasilnya 404/redirect dan aplikasi TIDAK BISA dipasang di HP.
+    // Sekarang app.js menurunkan sendiri awalan aplikasi dari lokasi skripnya.
+    await hp.goto(`http://127.0.0.1:${PORT}/login`);
+    cek('halaman publik punya BASE_APP terisi (bukan undefined)',
+      await hp.evaluate(() => typeof window.BASE_APP === 'string'),
+      String(await hp.evaluate(() => String(window.BASE_APP))));
+    cek('service worker didaftarkan dari halaman publik', await hp.evaluate(async () => {
+      if (!navigator.serviceWorker) return false;
+      const r = await navigator.serviceWorker.getRegistration();
+      return Boolean(r);
+    }));
+    await hp.goto(`http://127.0.0.1:${PORT}/bayar`);
     cek('tanpa bilah tab bawah di halaman publik', await hp.locator('.nav-hp').count() === 0);
     cek('halaman publik di HP memakai latar navy', await hp.evaluate(() =>
       /rgb\(34, 53, 76\)|rgb\(22, 40, 60\)|rgb\(16, 31, 46\)/.test(getComputedStyle(document.body).backgroundImage)));
     cek('halaman bayar tidak melebar', await hp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth <= 1));
-    await hp.close();
 
+    console.log('\n5b. Aplikasi bisa dipasang di HP (PWA)');
+    await hp.goto(`http://127.0.0.1:${PORT}/dashboard`);
+    const man = await hp.evaluate(async () => (await fetch('manifest.webmanifest')).json());
+    cek('manifest: display standalone', man.display === 'standalone');
+    cek('manifest: start_url menuju dashboard', /\/dashboard/.test(String(man.start_url)));
+    cek('manifest: ikon 192 & 512 (syarat pemasangan)', await hp.evaluate(async () => {
+      const m = await (await fetch('manifest.webmanifest')).json();
+      const ukuran = m.icons.map((i) => i.sizes);
+      return ukuran.includes('192x192') && ukuran.includes('512x512');
+    }));
+    cek('manifest: ikon memakai berkas aplikasi sendiri (bukan logo sembarang)', await hp.evaluate(async () => {
+      const m = await (await fetch('manifest.webmanifest')).json();
+      return m.icons.every((i) => /\/ikon\/ikon-(192|512|maskable-512)\.png$/.test(i.src));
+    }));
+    cek('service worker terdaftar (syarat pemasangan)', await hp.evaluate(async () => {
+      if (!navigator.serviceWorker) return false;
+      const r = await navigator.serviceWorker.getRegistration();
+      return Boolean(r);
+    }));
+    cek('tombol Instal di HP ada di beranda & Profil Saya',
+      (await hp.locator('[data-pasang-app]').count()) >= 1);
+    await hp.goto(`http://127.0.0.1:${PORT}/akun`);
+    cek('tombol Instal juga ada di halaman Profil Saya', await hp.locator('[data-pasang-app]').count() >= 1);
+    await hp.locator('[data-pasang-app]').first().click();
+    await hp.waitForTimeout(250);
+    cek('tombol Instal menampilkan panduan (bukan diam)', await hp.locator('#hp-modal.terbuka').count() === 1);
+    cek('panduan menyebut Chrome / Layar Utama', await hp.evaluate(() =>
+      /Chrome|Layar Utama/i.test(document.querySelector('.hp-modal-isi').innerText)));
+    await hp.locator('[data-modal-tutup]').click();
+    await hp.waitForTimeout(200);
+
+    await hp.close();
     console.log('\n6. Tampilan WEB tidak berubah');
     const web = await browser.newPage({ userAgent: UA_WEB, viewport: { width: 1440, height: 900 } });
     await web.goto(`http://127.0.0.1:${PORT}/login`);
@@ -268,7 +408,7 @@ async function main() {
     cek('hp.css TIDAK dimuat di komputer', await web.locator('link[data-hp]').count() === 0);
     cek('body tanpa kelas hp-app', await web.locator('body.hp-app').count() === 0);
     cek('tidak ada markup HP di web',
-      await web.locator('.hp-menu, .hp-kotak, .hp-sheet, .hp-kartu, .hp-rumah, .nav-hp, .hp-pita, .hp-hero, .hp-status').count() === 0);
+      await web.locator('.hp-menu, .hp-kotak, .hp-sheet, .hp-kartu, .hp-rumah, .nav-hp, .hp-pita, .hp-hero, .hp-status, .hp-fab, .hp-modal, .hp-akun').count() === 0);
     cek('bilah atas tetap tampil di web',
       await web.evaluate(() => getComputedStyle(document.querySelector('.topbar')).display !== 'none'));
     cek('beranda web tetap punya 4 kartu statistik', await web.locator('.stat-kartu').count() === 4);

@@ -112,22 +112,31 @@ function lokalCadangan(req, judul = '') {
 function manifestHandler(req, res) {
   const base = req.BASE || '';
   const s = set.semua();
-  const ikon = ikonUntuk(base);
   res.type('application/manifest+json');
   res.setHeader('Cache-Control', 'no-cache');
+  /* PWA (permintaan user 15 Des 2026: "aplikasi bisa di instal di hp").
+     Ikon WAJIB memakai berkas aplikasi sendiri (192 & 512 px yang ukurannya BENAR) —
+     dulu ikon 512 memakai `logo_url` pembeli yang ukurannya sembarang, sehingga browser
+     menolak memasang aplikasi ("tidak ada ikon 512x512"). Logo pembeli tetap dipakai
+     sebagai apple-touch-icon di <head>. `id` + `start_url` 'dashboard' supaya aplikasi
+     yang dipasang langsung membuka beranda (dan bukan halaman kosong). */
   res.send(JSON.stringify({
     name: s.nama_app || 'Billing Universal',
     short_name: s.nama_app || 'Billing',
     description: s.slogan_app || 'Aplikasi billing internet',
-    start_url: './',
-    scope: './',
+    lang: 'id',
+    dir: 'ltr',
+    start_url: `${base}/dashboard?dari=aplikasi`,
+    scope: `${base}/`,
     display: 'standalone',
-    background_color: '#f4f6fb',
+    display_override: ['standalone', 'minimal-ui'],
+    background_color: '#eef1f6',
     theme_color: s.warna_utama || '#22354c',
+    categories: ['business', 'productivity'],
     icons: [
-      { src: ikon.kecil, sizes: '192x192', type: 'image/png', purpose: 'any' },
-      { src: ikon.besar, sizes: '512x512', type: 'image/png', purpose: 'any' },
-      { src: ikon.besar, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      { src: `${base}/ikon/ikon-192.png`, sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: `${base}/ikon/ikon-512.png`, sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: `${base}/ikon/ikon-maskable-512.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   }));
 }

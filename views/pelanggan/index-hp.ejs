@@ -100,4 +100,13 @@
     </div>
   <% } %>
 <% } %>
+
+<%/* Tombol TAMBAH MEMBER gaya MODAL (permintaan user 15 Des 2026: "di menu member tidak
+     ada tombol tambah member"). Dulu halaman Member versi HP tidak punya tombol tambah
+     sama sekali karena kepala halaman (yang memuat tombolnya di web) tidak dipakai di HP.
+     Sekarang tombolnya mengambang di kanan bawah dan membuka halaman form SEBAGAI MODAL
+     (lembar iframe, `data-lembar`) — bukan pindah halaman. */%>
+<% if (bolehTambah) { %>
+  <a class="hp-fab" href="<%= base %>/pelanggan/baru" data-lembar data-judul="Tambah Member"><b>+</b> Tambah Member</a>
+<% } %>
 <%- include('../partials/kaki') %>
