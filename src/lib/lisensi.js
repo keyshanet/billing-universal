@@ -31,12 +31,13 @@ const os = require('os');
 const crypto = require('crypto');
 const db = require('../db');
 const set = require('./settings');
-const h = require('./helpers');
 const audit = require('./audit');
 const cfg = require('../config');
 
-const MODE = ['uji', 'mati', 'pemilik', 'pembeli'];
-const KURUN = 'LIS';                  // awalan kode lisensi
+// Peran/mode `pemilik` (server lisensi di aplikasi ini) SUDAH DIHAPUS 17 Des 2026:
+// penjualan lisensi dikelola aplikasi terpisah `lisensi-7x4q`. Nilai lama 'pemilik' di
+// database otomatis dibersihkan migrasi (src/db.js) menjadi 'mati'.
+const MODE = ['uji', 'mati', 'pembeli'];
 const HARI = 86400000;
 
 /* ------------------------------------------------------------- waktu */
@@ -84,22 +85,9 @@ function kunciLisensi() {
   return kunci;
 }
 
-/** Tanda tangan status lisensi (dipakai sebagai nota yang bisa diverifikasi pemilik). */
-function tanda(kode, sampai, sidik) {
-  return crypto.createHmac('sha256', kunciLisensi())
-    .update(`${String(kode || '').toUpperCase()}|${String(sampai || '')}|${String(sidik || '')}`)
-    .digest('hex').slice(0, 32);
-}
-
-function kodeLisensi() {
-  for (let i = 0; i < 40; i++) {
-    const kode = `${KURUN}-${h.kodeAcak(4)}-${h.kodeAcak(4)}-${h.kodeAcak(4)}`;
-    if (!db.prepare('SELECT 1 FROM lisensi_terbit WHERE upper(kode) = upper(?)').get(kode)) return kode;
-  }
-  throw new Error('Gagal membuat kode lisensi unik');
-}
-
-/* ============================================================ SISI PEMILIK */
+/* ======================== MODE LISENSI INSTALASI INI (sisi pembeli) ========
+   Catatan: penerbitan kode, nota bertanda tangan, dan panel pemilik sudah dipindah ke
+   aplikasi terpisah `lisensi-7x4q`. Jangan menghidupkan kembali fungsi sisi penjual di sini. */
 
 function mode() {
   const m = String(set.ambil('lisensi_mode', 'mati')).trim().toLowerCase();
@@ -118,20 +106,20 @@ function mode() {
  * uji coba?"). Instalasi milik sendiri sekarang dianggap BERLISENSI: bilah uji coba tidak
  * tampil dan aplikasi tidak pernah terkunci.
  *
- * Tanda yang dipakai (otomatis, tanpa perlu diisi):
+ * Tanda yang dipakai:
  *  - pengaturan `lisensi_milik_sendiri` = '1' (sakelar satu klik di halaman Lisensi), ATAU
- *  - ada akun ber-peran `pemilik` (peran ini hanya ada di server penjual), ATAU
- *  - sudah ada lisensi yang DITERBITKAN (`lisensi_terbit`) — tanda jelas server penjual.
+ *  - sudah ada lisensi yang DITERBITKAN (`lisensi_terbit`) — tanda server penjual versi lama
+ *    (sebelum penjualan lisensi dipindah ke aplikasi `lisensi-7x4q`).
  *
- * PENTING: jangan memakai tabel `pembeli` sebagai tanda. Uji `test/uji-coba.js` memastikan
- * instalasi yang punya pembeli terpusat TETAP terkunci bila masa uji habis, dan pembeli yang
- * memakai fitur multi-pembeli tidak boleh otomatis bebas dari lisensi.
+ * JANGAN memakai "ada akun admin" sebagai tanda: di setiap instalasi pembeli akun pertama juga
+ * admin, jadi tidak ada pembeli yang pernah ditagih. Peran `pemilik` SUDAH DIHAPUS (17 Des 2026)
+ * — migrasi `src/db.js` menandai instalasi yang punya akun itu sebagai milik sendiri SEBELUM
+ * akunnya dihapus, supaya server kantor penjual tidak mendadak terkunci.
  * @returns {boolean}
  */
 function milikSendiri() {
   if (String(set.ambil('lisensi_milik_sendiri', '0')) === '1') return true;
   try {
-    if (db.prepare("SELECT 1 FROM users WHERE role = 'pemilik' LIMIT 1").get()) return true;
     if (db.prepare('SELECT 1 FROM lisensi_terbit LIMIT 1').get()) return true;
   } catch (e) { /* tabel belum siap pada instalasi sangat lama — abaikan */ }
   return false;
@@ -168,144 +156,6 @@ function pastikanUjiCoba() {
   return ujiCoba();
 }
 
-/** Daftar lisensi terbit + hitungan hari tersisa. */
-function daftarTerbit(opsi = {}) {
-  const where = ['1=1']; const param = [];
-  if (opsi.q) {
-    where.push('(l.pemilik LIKE ? OR l.kode LIKE ? OR l.kontak LIKE ? OR l.email LIKE ?)');
-    const l = `%${opsi.q}%`; param.push(l, l, l, l);
-  }
-  if (opsi.status === 'aktif' || opsi.status === 'nonaktif') { where.push('l.status = ?'); param.push(opsi.status); }
-  const baris = db.prepare(`SELECT l.*, (SELECT COUNT(*) FROM lisensi_bayar b WHERE b.lisensi_id = l.id) AS jumlah_bayar,
-      (SELECT COALESCE(SUM(nominal),0) FROM lisensi_bayar b WHERE b.lisensi_id = l.id AND b.status = 'berhasil') AS total_dibayar
-    FROM lisensi_terbit l WHERE ${where.join(' AND ')} ORDER BY l.id DESC`).all(...param);
-  return baris.map((l) => ({ ...l, sisa_hari: selisihHari(l.sampai), terpasang: Boolean(l.sidik) }));
-}
-
-function ambilTerbit(id) {
-  return db.prepare('SELECT * FROM lisensi_terbit WHERE id = ?').get(Number(id)) || null;
-}
-
-function ambilKode(kode) {
-  return db.prepare('SELECT * FROM lisensi_terbit WHERE upper(kode) = upper(?)').get(String(kode || '').trim()) || null;
-}
-
-/** Terbitkan lisensi baru untuk seorang pembeli. Langsung aktif. */
-function terbitkan(data) {
-  const pemilik = String(data.pemilik || '').trim();
-  if (!pemilik) throw new Error('Nama pembeli wajib diisi');
-  const masaBulan = Math.max(1, Number(data.masa_bulan) || Number(set.ambil('lisensi_masa_bulan', 12)) || 12);
-  const mulai = String(data.mulai || tanggalHariIni()).slice(0, 10);
-  const sampai = String(data.sampai || '').slice(0, 10) || tambahHari(mulai, masaBulan * 30);
-  const kode = String(data.kode || '').trim().toUpperCase() || kodeLisensi();
-  if (ambilKode(kode)) throw new Error(`Kode ${kode} sudah dipakai`);
-  const info = db.prepare(`INSERT INTO lisensi_terbit
-      (kode, pemilik, kontak, email, paket, harga, masa_bulan, mulai, sampai, status, catatan)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'aktif', ?)`)
-    .run(kode, pemilik, String(data.kontak || '').trim() || null, String(data.email || '').trim() || null,
-      String(data.paket || 'Standar').trim(), h.angka(data.harga ?? set.ambil('lisensi_harga', 200000)),
-      masaBulan, mulai, sampai, String(data.catatan || '').trim() || null);
-  audit.sistem('LISENSI_TERBIT', `${kode} untuk ${pemilik} s/d ${sampai}`);
-  return ambilTerbit(info.lastInsertRowid);
-}
-
-/**
- * Perpanjang masa berlaku `bulan` bulan. Dihitung dari tanggal yang LEBIH AKHIR antara
- * "hari ini" dan "masa berlaku sekarang" supaya perpanjangan lebih awal tidak memotong sisa masa.
- */
-function perpanjang(id, bulan = null, { keterangan = '', user = null } = {}) {
-  const l = ambilTerbit(id);
-  if (!l) throw new Error('Lisensi tidak ditemukan');
-  const n = Math.max(1, Number(bulan) || Number(l.masa_bulan) || 12);
-  const dasar = (selisihHari(l.sampai) ?? 0) > 0 ? l.sampai : tanggalHariIni();
-  const sampai = tambahHari(dasar, n * 30);
-  db.prepare('UPDATE lisensi_terbit SET sampai = ?, status = ?, masa_bulan = ? WHERE id = ?')
-    .run(sampai, 'aktif', n, l.id);
-  const pesan = `Lisensi ${l.kode} (${l.pemilik}) diperpanjang ${n} bulan s/d ${sampai}. ${keterangan}`.trim();
-  audit.sistem('LISENSI_PERPANJANG', pesan);
-  if (user) audit.catat({ user }, 'LISENSI_PERPANJANG', pesan);
-  return ambilTerbit(l.id);
-}
-
-function setStatus(id, status) {
-  const l = ambilTerbit(id);
-  if (!l) throw new Error('Lisensi tidak ditemukan');
-  const baru = status === 'nonaktif' ? 'nonaktif' : 'aktif';
-  db.prepare('UPDATE lisensi_terbit SET status = ? WHERE id = ?').run(baru, l.id);
-  audit.sistem('LISENSI_STATUS', `${l.kode} → ${baru}`);
-  return ambilTerbit(l.id);
-}
-
-/** Lepas pengikatan instalasi (dipakai bila pembeli pindah server). */
-function lepasSidik(id, { user = null } = {}) {
-  const l = ambilTerbit(id);
-  if (!l) throw new Error('Lisensi tidak ditemukan');
-  db.prepare('UPDATE lisensi_terbit SET sidik = NULL WHERE id = ?').run(l.id);
-  audit.sistem('LISENSI_SIDIK_LEPAS', `${l.kode} dilepas dari instalasi ${l.sidik || '-'}`);
-  if (user) audit.catat({ user }, 'LISENSI_SIDIK_LEPAS', l.kode);
-  return ambilTerbit(l.id);
-}
-
-/** Ringkasan untuk panel pemilik. */
-function ringkasPemilik() {
-  const semua = daftarTerbit();
-  const aktif = semua.filter((l) => l.status === 'aktif' && (l.sisa_hari ?? -1) >= 0);
-  return {
-    total: semua.length,
-    aktif: aktif.length,
-    terpasang: semua.filter((l) => l.terpasang).length,
-    hampirHabis: semua.filter((l) => l.status === 'aktif' && l.sisa_hari !== null && l.sisa_hari >= 0 && l.sisa_hari <= 30).length,
-    habis: semua.filter((l) => (l.sisa_hari ?? 1) < 0).length,
-    pendapatan: Number(db.prepare("SELECT COALESCE(SUM(nominal),0) AS s FROM lisensi_bayar WHERE status = 'berhasil'").get().s || 0),
-    menunggu: Number(db.prepare("SELECT COUNT(*) AS n FROM lisensi_bayar WHERE status = 'menunggu'").get().n || 0),
-  };
-}
-
-/* ============================================ AKTIVASI / PEMERIKSAAN KODE */
-
-/**
- * Aktivasi/pemeriksaan dari sisi server lisensi (dipakai endpoint API).
- * Hanya menyentuh `sidik` & `terakhir_cek` — TIDAK mengubah masa berlaku.
- * @returns {{ok:boolean, pesan?:string, lisensi?:object}}
- */
-function periksaUntukAktivasi(kode, sidik, versi = '') {
-  const l = ambilKode(kode);
-  if (!l) return { ok: false, pesan: 'Kode lisensi tidak dikenali.' };
-  if (l.status !== 'aktif') return { ok: false, pesan: 'Lisensi ini sedang dinonaktifkan. Hubungi penjual.' };
-  const s = String(sidik || '').trim();
-  if (!s) return { ok: false, pesan: 'Sidik instalasi tidak dikirim.' };
-  if (l.sidik && l.sidik !== s) {
-    return { ok: false, pesan: 'Kode ini sudah dipakai di instalasi lain. Minta penjual melepas pengikatannya bila Anda pindah server.' };
-  }
-  db.prepare(`UPDATE lisensi_terbit SET sidik = ?, terakhir_cek = datetime('now','localtime'), versi_terpasang = ?
-      WHERE id = ?`).run(s, String(versi || '').slice(0, 20) || null, l.id);
-  const baru = ambilTerbit(l.id);
-  const sisa = selisihHari(baru.sampai);
-  return {
-    ok: true,
-    lisensi: baru,
-    aktif: (sisa ?? -1) >= 0 && baru.status === 'aktif',
-    sisa_hari: sisa,
-    pesan: sisa === null ? 'Masa berlaku tidak diisi.'
-      : (sisa < 0 ? 'Masa berlaku sudah berakhir — silakan perpanjang.' : `Aktif, sisa ${sisa} hari.`),
-  };
-}
-
-function balasanApi(hasil) {
-  if (!hasil.ok) return { ok: false, pesan: hasil.pesan };
-  return {
-    ok: true,
-    kode: hasil.lisensi.kode,
-    pemilik: hasil.lisensi.pemilik,
-    paket: hasil.lisensi.paket,
-    aktif: hasil.aktif,
-    sampai: hasil.lisensi.sampai,
-    sisa_hari: hasil.sisa_hari,
-    pesan: hasil.pesan,
-    tanda: tanda(hasil.lisensi.kode, hasil.lisensi.sampai, hasil.lisensi.sidik),
-  };
-}
-
 /* ============================================================ SISI PEMBELI */
 
 /**
@@ -317,12 +167,7 @@ function status() {
   const dasar = {
     mode: m, perluKunci: false, keadaan: 'mati', sisaHari: null, pesan: '', kode: '', sampai: '', uji: null,
   };
-  // Database PEMBELI terpusat (/t/<kode>): masa berlakunya dijaga `tenant.penjaga`, bukan lisensi
-  // instalasi. Jangan pernah menampilkan/mengunci berdasarkan lisensi instalasi penyedia.
-  if (typeof db.kodeAktif === 'function' && db.kodeAktif() !== 'utama') {
-    return { ...dasar, mode: 'mati', keadaan: 'terpusat', uji: null };
-  }
-  if (m === 'mati' || m === 'pemilik') return dasar;
+  if (m === 'mati') return dasar;
 
   // Instalasi MILIK PENJUAL SENDIRI dianggap berlisensi: tanpa bilah uji coba, tanpa kunci.
   if (milikSendiri()) {
@@ -507,9 +352,7 @@ module.exports = {
   tanggalHariIni, tambahHari, selisihHari,
   milikSendiri,
   ujiCoba, pastikanUjiCoba,
-  sidikApp, kunciLisensi, tanda, kodeLisensi,
-  daftarTerbit, ambilTerbit, ambilKode, terbitkan, perpanjang, setStatus, lepasSidik, ringkasPemilik,
-  periksaUntukAktivasi, balasanApi,
+  sidikApp, kunciLisensi,
   status, simpanHasil, hubungiServer, aktifkan,
   alamatServer, panggilServer, perpanjangLewatServer, statusTagihanServer,
 };

@@ -165,7 +165,7 @@ async function main() {
     const daftar = ['/pelanggan', '/paket', '/tagihan', '/pembayaran', '/pppoe', '/sesi', '/nas', '/voucher',
       '/profil-hotspot', '/kas', '/laporan', '/reseller', '/penjualan', '/pengguna', '/log', '/pengaturan?bagian=identitas',
       '/pengaturan?bagian=integrasi', '/akun', '/tagihan/1/cetak', '/voucher/cetak', '/pppoe/bandingkan',
-      '/lisensi', '/pemilik', '/lisensi-bayar',
+      '/lisensi',
       '/peta', '/acs', '/pembayaran-online', '/notifikasi',
       '/pengaturan?bagian=wa', '/pengaturan?bagian=bayar', '/pengaturan?bagian=acs'];
     for (const j of daftar) {
@@ -234,18 +234,21 @@ async function main() {
     await halaman.goto(`http://127.0.0.1:${PORT}/nas`);
     cek('halaman NAS menampilkan panel Sinkron API MikroTik', await halaman.locator('h2', { hasText: 'Sinkron API MikroTik' }).count() === 1);
 
-    console.log('\n3c. Halaman lisensi & panel pemilik');
+    console.log('\n3c. Halaman lisensi (sisi pembeli) — panel pemilik SUDAH DIHAPUS');
     await halaman.setViewportSize({ width: 1440, height: 950 });
     await halaman.goto(`http://127.0.0.1:${PORT}/lisensi`);
     cek('halaman Lisensi menampilkan mode & form aktivasi',
       await halaman.locator('#kode').count() === 1 && await halaman.locator('#mode').count() === 1);
-    cek('halaman Lisensi punya tombol ke panel pemilik', await halaman.locator('a[href$="/pemilik"]').count() >= 1);
-    await halaman.goto(`http://127.0.0.1:${PORT}/pemilik`);
-    cek('panel pemilik punya form terbitkan lisensi', await halaman.locator('form[action$="/pemilik/terbit"]').count() === 1);
-    cek('panel pemilik menampilkan 4 kartu ringkasan', await halaman.locator('.stat-kartu').count() === 4);
-    cek('panel pemilik menjelaskan cara kerja penjualan lisensi', /Cara Kerja Penjualan Lisensi/.test(await halaman.innerText('body')));
+    cek('TIDAK ada tombol ke panel pemilik', await halaman.locator('a[href$="/pemilik"]').count() === 0);
+    cek('mode "pemilik" tidak ada di pilihan', await halaman.locator('option[value=pemilik]').count() === 0);
+    cek('alamat server lisensi tidak ditampilkan ke pembeli',
+      !/https?:\/\/[a-z0-9.-]+\/lisensi-/i.test(await halaman.inputValue('#lisensi_url')));
+    const r404 = await halaman.goto(`http://127.0.0.1:${PORT}/pemilik`);
+    cek('halaman /pemilik sudah tidak ada (404)', r404.status() === 404, String(r404.status()));
     await halaman.goto(`http://127.0.0.1:${PORT}/lisensi-bayar`);
-    cek('halaman perpanjang menampilkan status & form bayar', await halaman.locator('form[action$="/lisensi-bayar/buat"]').count() === 1);
+    cek('perpanjangan tanpa server lisensi dialihkan ke halaman lisensi',
+      /\/lisensi$/.test(halaman.url()) || await halaman.locator('form[action$="/lisensi-bayar/buat"]').count() === 1,
+      halaman.url());
 
     console.log('\n4. Sel tabel sejajar judul kolom');
     await halaman.goto(`http://127.0.0.1:${PORT}/pelanggan`);

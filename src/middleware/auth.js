@@ -169,13 +169,9 @@ function requireLogin(req, res, next) {  if (!req.user) return res.redirect(`${r
 function requireRole(...roles) {
   return (req, res, next) => {
     if (!req.user) return res.redirect(`${req.BASE}/login`);
-    // Peran `pemilik` (penjual aplikasi) dan `admin` (pemilik instalasi) dianggap setara
-    // untuk halaman panel pemilik/lisensi, karena pada praktiknya satu orang bisa memegang
-    // keduanya (aplikasi penjual = server lisensi sekaligus dipakai usahanya sendiri).
-    const setara = roles.includes('admin') || roles.includes('pemilik');
-    const cocok = roles.includes(req.user.role)
-      || (setara && ['admin', 'pemilik'].includes(req.user.role));
-    if (!cocok) {
+    // Peran `pemilik` sudah TIDAK ADA (17 Des 2026 — penjualan lisensi pindah ke aplikasi
+    // `lisensi-7x4q`). Pemeriksaan peran sekarang sederhana: harus salah satu dari `roles`.
+    if (!roles.includes(req.user.role)) {
       audit.catat(req, 'AKSES_DITOLAK', `Mencoba membuka ${req.originalUrl}`);
       return res.status(403).render('403', { judul: 'Akses ditolak' });
     }

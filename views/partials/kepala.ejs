@@ -99,7 +99,7 @@
           </summary>
           <div class="menu-turun">
             <a href="<%= base %>/akun">👤 Profil saya</a>
-            <% if (['admin', 'pemilik'].includes(user.role)) { %><a href="<%= base %>/pengaturan">🛠️ Pengaturan</a><% } %>
+            <% if (user.role === 'admin') { %><a href="<%= base %>/pengaturan">🛠️ Pengaturan</a><% } %>
             <form method="post" action="<%= base %>/logout">
               <button type="submit" class="tautan-keluar">🚪 Keluar</button>
             </form>
@@ -113,7 +113,7 @@
   <main class="konten">
     <%/* Status lisensi ringkas di setiap halaman (bukan kartu besar): masa uji coba / hampir habis.
          `lisensi` dipasang middleware lisensi; di jalur pembeli (/t/<kode>) tidak ada → dijaga. */%>
-    <% if (typeof lisensi !== 'undefined' && lisensi && user && user.role !== 'pemilik'
+    <% if (typeof lisensi !== 'undefined' && lisensi && user
         && ['uji_coba', 'segera_berakhir', 'tenggang'].includes(lisensi.keadaan)) { %>
       <%
         const perhatian = lisensi.keadaan !== 'uji_coba';

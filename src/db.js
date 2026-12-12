@@ -163,6 +163,27 @@ function skemaHandle(h) {
   // pengguna jadi ter-logout dari sesinya sendiri hanya karena mengunjungi halaman pembeli lain.
   tambah('sessions', 'pembeli', 'TEXT');
   h.exec('CREATE INDEX IF NOT EXISTS idx_sesi_sumber_status ON sesi(sumber, status)');
+
+  // ---- 17 Des 2026: PERAN & PANEL `pemilik` DIHAPUS -------------------------------
+  // Permintaan user: "Hapus akunnya sama sekali supaya terpusat di aplikasi lisensi".
+  // Penjualan lisensi + pembeli terpusat sekarang hanya ada di aplikasi `lisensi-7x4q`.
+  //
+  // URUTAN PENTING (jangan dibalik): tandai instalasi sebagai MILIK SENDIRI **sebelum**
+  // akun `pemilik` dihapus. `Lisensi.milikSendiri()` dulu memakai keberadaan akun itu sebagai
+  // tanda server penjual; kalau akun dihapus lebih dulu, server kantor penjual bisa mendadak
+  // terkunci karena lisensi. Aman dijalankan berulang (idempoten).
+  try {
+    const adaPemilik = h.prepare("SELECT 1 FROM users WHERE role = 'pemilik' LIMIT 1").get();
+    if (adaPemilik) {
+      h.prepare("INSERT INTO pengaturan (kunci, nilai) VALUES ('lisensi_milik_sendiri', '1') "
+        + 'ON CONFLICT(kunci) DO UPDATE SET nilai = excluded.nilai').run();
+    }
+    // Mode `pemilik` (aplikasi ini jadi server lisensi) tidak ada lagi → 'mati' (tanpa kunci).
+    h.prepare("UPDATE pengaturan SET nilai = 'mati' WHERE kunci = 'lisensi_mode' AND nilai = 'pemilik'").run();
+    // Sesi milik akun tersebut dibersihkan lebih dulu, lalu akunnya dihapus.
+    h.prepare("DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE role = 'pemilik')").run();
+    h.prepare("DELETE FROM users WHERE role = 'pemilik'").run();
+  } catch (e) { /* tabel belum ada pada instalasi sangat lama — abaikan */ }
   return true;
 }
 

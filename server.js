@@ -46,13 +46,13 @@ try {
   process.exit(1);
 }
 
-// ---- Bootstrap database & pengaturan (termasuk seluruh database pembeli) ----
+// ---- Bootstrap database & pengaturan ----
 try {
   const ringkas = db.init();
   set.seed();
   if (ringkas && ringkas.pembeli) catatLog(`Database pembeli disiapkan: ${ringkas.pembeli}`);
   // Instalasi baru (bawaan mode `uji`) mencatat mulai masa uji coba SEKALI di sini, supaya
-  // hitungannya tetap walau aplikasi jarang dibuka. Instalasi `mati`/`pemilik` tidak tersentuh.
+  // hitungannya tetap walau aplikasi jarang dibuka. Instalasi `mati` tidak tersentuh.
   const Lisensi = require('./src/lib/lisensi');
   const uji = Lisensi.pastikanUjiCoba();
   if (uji && !uji.belumMulai) catatLog(`Lisensi mode ${Lisensi.mode()}: uji coba ${uji.hari} hari, mulai ${uji.mulai} s/d ${uji.akhir}`);
@@ -72,11 +72,11 @@ app.disable('x-powered-by');
 
 app.use(auth.cookieParser);
 
-// ---- Multi-pembeli (model terpusat) ----
-// Dikenali dari jalur /t/<kode>; URL dirapikan & seluruh permintaan dijalankan di dalam
-// konteks database pembeli. Permintaan tanpa /t/... tetap memakai database utama (perilaku lama).
-const tenant = require('./src/middleware/tenant');
-app.use(tenant.deteksi);
+// ---- Model terpusat (/t/<kode>) SUDAH DIHAPUS ----
+// Permintaan user 17 Des 2026: "Hapus SEMUA (jual lisensi + pembeli terpusat)" — setiap pembeli
+// sekarang memasang aplikasinya sendiri (git clone) dan lisensinya dikelola aplikasi TERPISAH
+// `lisensi-7x4q`. Jalur /t/<kode> tidak dilayani lagi; sisa berkas DB pembeli di data/pembeli/
+// sengaja TIDAK dihapus (data milik pengguna), hanya tidak dipakai.
 
 // Badan permintaan MENTAH disimpan untuk jalur callback gateway: tanda tangan Tripay dihitung
 // dari badan mentah, dan parser yang sudah membaca stream membuat badan aslinya hilang.
@@ -93,15 +93,9 @@ app.use(express.json({ limit: '4mb', verify: simpanMentah }));
 app.use(require('./src/routes/callback-bayar'));
 
 app.use(auth.sesi);
-// Di jalur pembeli: turunkan peran `pemilik`→`admin` & tolak /pemilik SEBELUM menu dibangun,
-// supaya akun pembeli tidak pernah menampilkan (atau bisa membuka) panel pemilik penyedia.
-app.use(tenant.netralkan);
 app.use(tampilan.globalsPublik);          // res.locals dasar (dipakai juga halaman publik)
 app.use(auth.globals);                    // menambah sesi/menu/badge
 app.use(auth.pasangFlash);
-// Penjaga masa berlaku PEMBELI (terpusat). Dijalankan setelah sesi supaya bisa menetralkan
-// peran `pemilik` di dalam database pembeli.
-app.use(tenant.penjaga);
 
 // Manifest PWA didaftarkan SEBELUM express.static supaya ikon mengikuti logo unggahan.
 app.get('/manifest.webmanifest', tampilan.manifestHandler);
@@ -109,21 +103,12 @@ app.get('/manifest.webmanifest', tampilan.manifestHandler);
 app.use(express.static(path.join(cfg.AKAR, 'public'), { maxAge: '7d', index: false }));
 
 // Penjaga lisensi: saat masa berlaku habis, login diblokir & hanya halaman "akun berakhir" tampil.
-app.use((req, res, next) => (req.tenant ? next() : require('./src/middleware/lisensi').penjagaLisensi(req, res, next)));
+app.use(require('./src/middleware/lisensi').penjagaLisensi);
 
 // ---- Rute ----
-// Alamat dasar aplikasi ini dipakai untuk URL callback gateway (menghormati subpath platform).
-app.use((req, res, next) => {
-  try {
-    const proto = req.headers['x-forwarded-proto'] || req.protocol || 'http';
-    const host = req.headers['x-forwarded-host'] || req.headers.host || `127.0.0.1:${PORT}`;
-    // Alamat callback gateway LISENSI milik penyedia: buang awalan pembeli (/t/<kode>) supaya
-    // webhook gateway masuk ke konteks utama, bukan konteks database pembeli.
-    const baseUtama = String(req.BASE || '').replace(String(req.baseTambahan || ''), '') || '';
-    require('./src/lib/gateway').setAlamatDasar(`${String(proto).split(',')[0].trim()}://${host}${baseUtama}`);
-  } catch (e) { /* diabaikan */ }
-  next();
-});
+// Catatan: callback gateway LISENSI (`/callback/tripay|duitku`) sudah TIDAK ada di aplikasi ini —
+// pembayaran lisensi ditangani server lisensi terpisah (`lisensi-7x4q`). Callback yang tersisa
+// hanya milik PEMBAYARAN PELANGGAN (`src/routes/callback-bayar.js`, dipasang di atas).
 
 app.use(require('./src/routes/auth'));
 app.use(require('./src/routes/dashboard'));

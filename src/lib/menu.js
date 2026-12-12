@@ -6,24 +6,9 @@ function menuUntuk(req, badge = {}) {
   const user = req.user || {};
   const b = base(req);
   const role = user.role || 'pelanggan';
-  // Di jalur pembeli (/t/<kode>) menu penyedia TIDAK boleh muncul (permintaan pemilik aplikasi):
-  // pemilik aplikasi mengelola pembeli dari aplikasinya sendiri, bukan dari akun pembeli.
-  const diPembeli = Boolean(req && req.tenant);
   const admin = role === 'admin';
   const operator = role === 'operator';
   const reseller = role === 'reseller';
-
-  // Peran "pemilik" (penjual aplikasi) hanya memakai panel pemilik, bukan data ISP.
-  // (Di jalur pembeli, peran ini sudah diturunkan menjadi `admin` oleh middleware tenant.)
-  if (role === 'pemilik' && !diPembeli) {
-    return [
-      { grup: 'Jual Aplikasi', item: [
-        { label: 'Panel Pemilik', ikon: '👑', url: `${b}/pemilik` },
-        { label: 'Lisensi Aplikasi Ini', ikon: '📄', url: `${b}/lisensi` },
-        { label: 'Profil Saya', ikon: '👤', url: `${b}/akun` },
-      ] },
-    ];
-  }
 
   const daftar = [];
   daftar.push({
@@ -80,9 +65,6 @@ function menuUntuk(req, badge = {}) {
   if (admin) adminGrup.push({ label: 'Log Aktivitas', ikon: '📋', url: `${b}/log` });
   if (admin) adminGrup.push({ label: 'Pengaturan', ikon: '🛠️', url: `${b}/pengaturan` });
   if (admin) adminGrup.push({ label: 'Lisensi', ikon: '📄', url: `${b}/lisensi` });
-  if (admin && !diPembeli) {
-    adminGrup.push({ label: 'Panel Pemilik', ikon: '👑', url: `${b}/pemilik`, badge: badge.lisensiHampirHabis });
-  }
   if (adminGrup.length) daftar.push({ grup: 'Administrasi', item: adminGrup });
 
   daftar.push({
@@ -114,7 +96,6 @@ const INFO_TAB_HP = {
   '/voucher': { label: 'Voucher', ikon: 'voucher' },
   '/saldo': { label: 'Saldo', ikon: 'saldo' },
   '/akun': { label: 'Akun', ikon: 'akun' },
-  '/pemilik': { label: 'Pemilik', ikon: 'mahkota' },
 };
 
 /** Urutan tab per peran (maksimal 5, seperti contoh). */
@@ -122,7 +103,6 @@ const URUTAN_TAB_HP = {
   admin: ['/dashboard', '/pelanggan', '/tagihan', '/kas', '/pengaturan'],
   operator: ['/dashboard', '/pelanggan', '/tagihan', '/sesi', '/akun'],
   reseller: ['/dashboard', '/pelanggan', '/tagihan', '/saldo', '/akun'],
-  pemilik: ['/dashboard', '/pemilik', '/akun'],
 };
 /** Cadangan bila peran tidak dikenal (mis. peran baru kelak). */
 const URUTAN_CADANGAN = ['/dashboard', '/pelanggan', '/tagihan', '/kas', '/laporan',
@@ -135,7 +115,7 @@ const URUTAN_CADANGAN = ['/dashboard', '/pelanggan', '/tagihan', '/kas', '/lapor
  *   2. `views/dashboard/index-hp.ejs` — untuk menyembunyikan menu yang sudah ada di bilah
  *      bawah (supaya tidak dobel).
  * @param {Array} grup   `menuUntuk()` — menu yang boleh dibuka peran tersebut
- * @param {string} role  'admin' | 'operator' | 'reseller' | 'pemilik' | ...
+ * @param {string} role  'admin' | 'operator' | 'reseller' | 'pelanggan'
  */
 function tabHp(grup, role) {
   // Peta jalur menu → URL lengkapnya (URL menu sudah berawalan base/platform + /t/<kode>).

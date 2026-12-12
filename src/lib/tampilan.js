@@ -76,8 +76,9 @@ function hitungBase(req) {
   let base = req.headers['x-public-base-path'] || '';
   if (Array.isArray(base)) base = base[0] || '';
   base = String(base).replace(/\/+$/, '');
-  const tambahan = String(req.baseTambahan || '').replace(/\/+$/, '');
-  return base + tambahan;
+  // Catatan: awalan pembeli terpusat (/t/<kode>) sudah dihapus 17 Des 2026 (model terpusat
+  // diganti: setiap pembeli memasang aplikasinya sendiri). Tidak ada tambahan awalan apa pun.
+  return base;
 }
 
 // Locals minimum untuk halaman yang bisa dibuka tanpa login.

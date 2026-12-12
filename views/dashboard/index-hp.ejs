@@ -60,7 +60,7 @@
       </summary>
       <div class="hp-akun-menu">
         <a href="<%= base %>/akun">👤 Profil Saya</a>
-        <% if (['admin', 'pemilik'].includes(user.role)) { %>
+        <% if (user.role === 'admin') { %>
           <a href="<%= base %>/pengaturan">🛠️ Pengaturan</a>
         <% } %>
         <form method="post" action="<%= base %>/logout">

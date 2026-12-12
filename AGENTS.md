@@ -602,7 +602,47 @@ Yang dikerjakan & jangan diulang:
   `/lisensi-bayar`, tagihan dibuat lewat API, status "menunggu" → "berhasil" setelah penjual menandai
   lunas. Jalankan bersama uji lain (`test:semua` sudah memasukkannya).
 
-## MODEL TERPUSAT — banyak pembeli, data terpisah (SELESAI 30 Sep 2026)
+## PANEL PEMILIK + MODEL TERPUSAT DIHAPUS (17 Des 2026) — BACA INI SEBELUM MENAMBAH FITUR LISENSI
+
+Permintaan user: **"Hapus SEMUA (jual lisensi + pembeli terpusat)"** dan **"hapus akun `pemilik`
+sama sekali supaya terpusat di aplikasi lisensi"**. Aplikasi ini sekarang **hanya sisi pembeli**:
+setiap pembeli memasang sendiri lewat `git clone`, dan penerbitan/perpanjangan lisensi dikelola
+aplikasi terpisah `lisensi-7x4q` (lihat bagian "SERVER LISENSI TERPISAH" di atas).
+
+Yang DIHAPUS (jangan dihidupkan kembali tanpa bertanya):
+- `views/lisensi/pemilik.ejs` + seluruh rute `/pemilik*` (terbit, perpanjang, status, lepas sidik,
+  dan **pembeli terpusat** `/pemilik/pembeli*`). `GET /pemilik` sekarang 404.
+- Menu **Panel Pemilik** (sidebar, beranda HP, tombol di halaman Lisensi) dan tab HP `pemilik`.
+- Peran **`pemilik`**: dari `ROLE` di `src/routes/pengguna.js`, dari `requireRole` (`admin`↔`pemilik`
+  tidak lagi setara), dari `menu.js`, dari view mana pun. Form pengguna menolak/menurunkan peran itu.
+- Mode lisensi **`pemilik`** (aplikasi ini jadi server lisensi): `MODE` di `src/lib/lisensi.js`
+  sekarang `['uji','mati','pembeli']`. Nilai lama `'pemilik'` diperlakukan `'mati'` (tanpa kunci).
+- Sisi penjual di `src/lib/lisensi.js` (`terbitkan`, `perpanjang`, `setStatus`, `lepasSidik`,
+  `daftarTerbit`, `ambilKode`, `ringkasPemilik`, `periksaUntukAktivasi`, `balasanApi`, `tanda`,
+  `kodeLisensi`) **dan** seluruh berkas `src/lib/gateway.js` (gateway lisensi) — sudah tidak ada.
+- Rute penjualan lokal: `/lisensi-bayar/buat` (cabang lokal), `/lisensi-bayar/lunas`,
+  `/callback/tripay|duitku` (lisensi), fungsi `selesaikan()`, dan view `lisensi/bayar.ejs`.
+  `/lisensi-bayar` kini **hanya** halaman pembeli (+ API server-ke-server); bila `lisensi_url`
+  kosong atau mode bukan `pembeli` → dialihkan ke `/lisensi` dengan pesan "diatur penjual".
+- **Model terpusat `/t/<kode>`**: `src/middleware/tenant.js` dihapus, mount di `server.js` hilang,
+  `hitungBase()` tidak menambahkan awalan pembeli lagi. `/t/<kode>/...` sekarang 404. Berkas DB
+  lama di `data/pembeli/` **sengaja tidak dihapus** (data pengguna) — hanya tidak dipakai.
+
+Migrasi WAJIB (ada di `skemaHandle()` `src/db.js`, idempoten, URUTAN JANGAN DIBALIK):
+1. bila ada akun `role='pemilik'` → tulis `lisensi_milik_sendiri='1'` (supaya server kantor penjual
+   tidak mendadak terkunci karena `milikSendiri()` tidak lagi memakai akun itu sebagai tanda),
+2. `lisensi_mode='pemilik'` → `'mati'`,
+3. hapus sesi + akun ber-peran `pemilik`.
+Dijaga `test/uji-coba.js` bagian **6 & 6b** (404 `/pemilik`, menu hilang, peran pemilik tak bisa
+dibuat, akun lama terhapus, instalasi tetap terbuka).
+
+Uji yang DIHAPUS bersama fiturnya: `test/lisensi.js` (model dua aplikasi sisi penjual),
+`test/terpusat.js`, `test/tenant-perpanjang.js`. Penggantinya: `test/lisensi-server.js`
+(aplikasi pembeli ↔ `lisensi-7x4q`). Tabel `lisensi_terbit`, `lisensi_bayar`, `pembeli`, dan kolom
+`sessions.pembeli` **dibiarkan** di skema/database lama (menghapus tabel SQLite berisiko) tetapi
+tidak dipakai lagi — jangan menulis kode baru yang membacanya tanpa alasan jelas.
+
+## MODEL TERPUSAT — banyak pembeli, data terpisah (30 Sep 2026 — **DIHAPUS 17 Des 2026**, lihat bagian di atas; disimpan hanya sebagai catatan sejarah)
 Permintaan user: pembeli yang tidak mau pasang sendiri memakai aplikasi terpusat milik penjual, dan
 **datanya tidak boleh tercampur**; login tetap diblokir saat masa berlaku habis.
 

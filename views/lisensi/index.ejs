@@ -1,34 +1,22 @@
 <%- include('../partials/kepala') %>
+<%/* HALAMAN LISENSI SISI PEMBELI (permintaan user 17 Des 2026:
+     "hapus SEMUA panel pemilik … sisakan lisensi pembeli saja").
+     Penjualan lisensi, pembeli terpusat, dan peran `pemilik` sudah dipindah ke aplikasi
+     SERVER LISENSI TERPISAH (`lisensi-7x4q`). Halaman ini hanya mengurus instalasi ini:
+     status masa berlaku, aktivasi kode, dan mode lisensi.
+     Alamat server lisensi SENGAJA tidak ditampilkan (hanya pemilik yang tahu). */%>
 <div class="kepala-halaman">
   <div>
     <h1>Lisensi Aplikasi</h1>
-    <p>Masa berlaku, aktivasi kode, dan pengaturan mode lisensi instalasi ini.</p>
+    <p>Masa berlaku, aktivasi kode, dan mode lisensi instalasi ini.</p>
   </div>
   <div class="aksi-kepala">
-    <% if (user && ['admin', 'pemilik'].includes(user.role)) { %>
-      <a class="btn btn-utama" href="<%= base %>/pemilik">👑 Panel Pemilik (jual lisensi)</a>
-    <% } %>
     <a class="btn" href="<%= base %>/lisensi-bayar">💳 Perpanjang</a>
   </div>
 </div>
 
-<% if (typeof tenant !== 'undefined' && tenant) { %>
-  <div class="pesan pesan-sukses"><span>ℹ️</span>
-    Akun ini dikelola <b>terpusat</b> oleh penyedia aplikasi (data Anda tersimpan terpisah di server penyedia).
-    <% if (typeof tenantStatus !== 'undefined' && tenantStatus) { %>
-      Masa berlaku akun: <b><%= tenantStatus.sampai || '-' %></b>
-      <% if (tenantStatus.sisa !== null) { %>(sisa <b><%= tenantStatus.sisa %> hari</b>)<% } %>.
-    <% } %>
-    Perpanjangan bisa dilakukan sendiri lewat tombol di bawah; password admin diatur penyedia.
-  </div>
-  <div class="form-aksi" style="margin-bottom:14px">
-    <a class="btn btn-utama" href="<%= base %>/lisensi-bayar">💳 Perpanjang akun (per tahun)</a>
-    <a class="btn" href="<%= base %>/dashboard">‹ Dashboard</a>
-  </div>
-<% } %>
 <div class="chip-baris">
-  <span class="chip">Mode <b><%= (typeof tenant !== 'undefined' && tenant) ? 'terpusat'
-    : (typeof milikSendiri !== 'undefined' && milikSendiri ? 'tanpa uji coba (milik sendiri)'
+  <span class="chip">Mode <b><%= (typeof milikSendiri !== 'undefined' && milikSendiri ? 'tanpa uji coba (milik sendiri)'
       : (lisensi.mode === 'mati' ? 'tanpa lisensi' : lisensi.mode === 'uji' ? 'uji coba' : lisensi.mode)) %></b></span>
   <span class="chip">Keadaan <b><%= lisensi.keadaan %></b></span>
   <% if (lisensi.uji && lisensi.mode === 'uji') { %>
@@ -36,15 +24,7 @@
   <% } %>
   <% if (lisensi.sampai) { %><span class="chip">Berlaku sampai <b><%= lisensi.sampai %></b></span><% } %>
   <% if (lisensi.sisaHari !== null && lisensi.mode !== 'uji') { %><span class="chip">Sisa <b><%= lisensi.sisaHari %> hari</b></span><% } %>
-  <% if (!(typeof tenant !== 'undefined' && tenant)) { %>
-    <%/* Alamat server lisensi hanya ditampilkan untuk PERAN `pemilik` (pemilik aplikasi).
-         Pembeli cukup melihat bahwa alamatnya sudah diatur penjual — permintaan user
-         17 Des 2026: "hanya pemilik yang tahu alamat webnya". */%>
-    <% if (user && user.role === 'pemilik') { %>
-      <span class="chip">Server lisensi <b><%= set.lisensi_url || '(belum diisi)' %></b></span>
-      <span class="chip">Payment gateway <b><%= gatewaySiap ? 'siap (' + gatewayJenis + ')' : 'belum siap' %></b></span>
-    <% } %>
-  <% } %>
+  <span class="chip">Pembayaran online <b><%= set.bayar_aktif === '1' ? 'siap (' + (set.bayar_penyedia || 'manual') + ')' : 'belum aktif' %></b></span>
 </div>
 
 <% if (lisensi.pesan) { %>
@@ -63,8 +43,8 @@
           <input type="text" id="kode" name="kode" value="<%= set.lisensi_kode || '' %>" placeholder="LIS-XXXX-XXXX-XXXX" required>
           <small>Masukkan kode yang Anda terima setelah membeli aplikasi.</small>
         </div>
-        <%/* Isian alamat TIDAK diisi nilai tersimpan: alamat server lisensi tidak ditampilkan
-             kepada pembeli (hanya pemilik yang tahu). Kosong = alamat tersimpan dipakai. */%>
+        <%/* Isian alamat TIDAK diisi nilai tersimpan: alamat server lisensi tidak ditampilkan.
+             Kosong = alamat tersimpan dipakai apa adanya (lihat src/routes/lisensi.js). */%>
         <div class="form-baris">
           <label for="server">Alamat server lisensi (hanya bila penjual memberikannya)</label>
           <input type="text" id="server" name="server" value="" placeholder="biarkan kosong">
@@ -77,7 +57,7 @@
       </form>
       <div class="petunjuk antar-blok">
         <b>Sidik instalasi ini:</b> <code><%= sidik %></code><br>
-        Kode lisensi akan diikat ke sidik ini, jadi satu kode hanya berlaku untuk satu instalasi
+        Kode lisensi diikat ke sidik ini, jadi satu kode hanya berlaku untuk satu instalasi
         (bila Anda pindah server, minta penjual melepas pengikatannya lebih dulu).
       </div>
       <form class="form-aksi antar-blok" method="post" action="<%= base %>/lisensi/cek-sekarang">
@@ -89,24 +69,22 @@
   <section class="kartu">
     <div class="kepala-kartu"><h2>Mode &amp; Pengaturan Lisensi</h2></div>
     <div class="isi-kartu">
-      <% if (user && user.role === 'admin' && !(typeof tenant !== 'undefined' && tenant)) { %>
+      <% if (user && user.role === 'admin') { %>
         <form class="form" method="post" action="<%= base %>/lisensi/simpan">
           <div class="form-baris">
             <label for="mode">Mode aplikasi ini</label>
             <select id="mode" name="mode">
               <%/* Pilihan disorot dari MODE TERSIMPAN (set.lisensi_mode), bukan dari
                    `lisensi.mode`: pada instalasi milik sendiri status() melaporkan 'pemilik'
-                   walau mode tersimpannya masih 'uji' — kalau memakai lisensi.mode, pilihan
-                   yang tampil tidak sesuai isi database. */%>
+                   (tanpa kunci) walau mode tersimpannya masih 'uji'. */%>
               <% const modeTersimpan = String(set.lisensi_mode || 'mati'); %>
               <option value="uji" <%= modeTersimpan === 'uji' ? 'selected' : '' %>>Uji coba — berjalan X hari, lalu terkunci sampai kode lisensi dimasukkan (BAWAAN instalasi baru)</option>
               <option value="mati" <%= modeTersimpan === 'mati' ? 'selected' : '' %>>Tanpa lisensi (bebas, tidak dikunci — hanya untuk instalasi penjual)</option>
-              <option value="pemilik" <%= modeTersimpan === 'pemilik' ? 'selected' : '' %>>Pemilik — aplikasi ini jadi SERVER LISENSI (jual ke pembeli)</option>
               <option value="pembeli" <%= modeTersimpan === 'pembeli' ? 'selected' : '' %>>Pembeli — instalasi ini berlisensi &amp; bisa terkunci</option>
             </select>
             <small>Instalasi hasil <code>git clone</code> berjalan di mode <b>Uji coba</b>: bisa dipakai beberapa hari,
-              lalu terkunci dan menuntut kode lisensi dari penjual. Aplikasi penjual sendiri sebaiknya
-              <b>Tanpa lisensi</b> atau <b>Pemilik</b>.</small>
+              lalu terkunci dan menuntut kode lisensi dari penjual. Server kantor penjual sebaiknya
+              <b>Tanpa lisensi</b> atau centang “milik saya sendiri” di bawah.</small>
           </div>
           <div class="form-baris">
             <label style="display:flex;gap:9px;align-items:flex-start;font-weight:400">
@@ -123,7 +101,7 @@
               <label for="uji_hari">Masa uji coba (hari)</label>
               <input type="number" id="uji_hari" name="uji_hari" min="1" max="365"
                      value="<%= set.lisensi_uji_hari || 14 %>">
-              <small>Dipakai saat mode <b>Uji coba</b>. Mulai dihitung otomatis pada saat aplikasi pertama dijalankan.</small>
+              <small>Dipakai saat mode <b>Uji coba</b>. Mulai dihitung otomatis saat aplikasi pertama dijalankan.</small>
             </div>
             <div class="form-baris">
               <label>Mulai uji coba</label>
@@ -134,26 +112,17 @@
               </label>
             </div>
           </div>
-          <%/* Khusus PEMILIK: alamat server lisensi (aplikasi `lisensi-7x4q`). Untuk peran lain
-               kolom ini tidak menampilkan nilainya, dan mengosongkannya TIDAK menghapus alamat
-               tersimpan (lihat src/routes/lisensi.js). */%>
           <div class="form-baris">
             <label for="lisensi_url">Alamat server lisensi</label>
-            <input type="text" id="lisensi_url" name="lisensi_url"
-                   value="<%= user && user.role === 'pemilik' ? (set.lisensi_url || '') : '' %>"
-                   placeholder="<%= set.lisensi_url ? '(sudah diatur — biarkan kosong)' : 'https://…' %>">
-            <small>Alamat aplikasi <b>server lisensi</b> milik penjual. Pada instalasi pembeli alamat ini
-              sudah tersimpan dan sengaja tidak ditampilkan; kosongkan saja.</small>
-            <% if (user && user.role === 'pemilik') { %>
-              <label style="display:flex;gap:8px;align-items:center;font-weight:400;margin-top:6px">
-                <input type="checkbox" name="lisensi_url_kosong" value="1" style="width:auto"> Hapus alamat tersimpan
-              </label>
-            <% } %>
+            <input type="text" id="lisensi_url" name="lisensi_url" value="" placeholder="biarkan kosong">
+            <small>Alamat SERVER LISENSI milik penjual sudah tersimpan di aplikasi ini dan sengaja
+              tidak ditampilkan. Isi kolom ini hanya bila penjual mengirim alamat baru.</small>
           </div>
           <div class="form-tiga">
             <div class="form-baris">
               <label for="harga">Harga lisensi (Rp/tahun)</label>
               <input type="text" id="harga" name="harga" value="<%= set.lisensi_harga || 200000 %>">
+              <small>Ditampilkan di halaman perpanjangan.</small>
             </div>
             <div class="form-baris">
               <label for="masa_bulan">Masa berlaku (bulan)</label>
@@ -167,33 +136,10 @@
           </div>
           <div class="form-aksi"><button class="btn btn-utama" type="submit">💾 Simpan</button></div>
         </form>
-      <% } else if (!(typeof tenant !== 'undefined' && tenant)) { %>
-        <p class="huruf-kecil">Hanya admin yang bisa mengubah pengaturan lisensi.</p>
       <% } else { %>
-        <p class="huruf-kecil">Pengaturan lisensi diatur penyedia pada aplikasi pusat.</p>
+        <p class="huruf-kecil">Hanya admin yang bisa mengubah pengaturan lisensi.</p>
       <% } %>
     </div>
   </section>
 </div>
-
-<section class="kartu antar-blok">
-  <div class="kepala-kartu"><h2>Catatan Lisensi</h2><span class="huruf-kecil"><%= catatan.length %> catatan</span></div>
-  <div class="bungkus-tabel">
-    <table class="tabel">
-      <thead><tr><th>Pemilik</th><th>Kode</th><th>Paket</th><th>Berlaku sampai</th><th>Catatan</th></tr></thead>
-      <tbody>
-        <% if (!catatan.length) { %><tr><td colspan="5" class="kosong">Belum ada catatan. Lisensi resmi dikelola di panel pemilik.</td></tr><% } %>
-        <% catatan.forEach(function (l) { %>
-          <tr>
-            <td><b><%= l.pemilik || '-' %></b></td>
-            <td class="kecil"><%= l.kode || '-' %></td>
-            <td><%= l.paket || '-' %></td>
-            <td><%= l.berlaku_sampai ? h.tanggalLabel(l.berlaku_sampai) : '-' %></td>
-            <td class="kecil"><%= l.catatan || '-' %></td>
-          </tr>
-        <% }); %>
-      </tbody>
-    </table>
-  </div>
-</section>
 <%- include('../partials/kaki') %>

@@ -9,8 +9,8 @@
  *    + aktivasi yang terbuka
  *  - aktivasi GAGAL tidak boleh memindahkan mode (supaya salah ketik tidak langsung mengunci)
  *  - setelah lisensi aktif (mode `pembeli`) aplikasi terbuka kembali
- *  - mode `mati`/`pemilik` (instalasi penjual) TIDAK pernah terkunci
- *  - database pembeli terpusat (/t/<kode>) tidak ikut terkunci oleh lisensi instalasi
+ *  - mode `mati` (instalasi penjual) TIDAK pernah terkunci
+ *  - mode & peran `pemilik` sudah DIHAPUS (17 Des 2026) — nilai lama tidak mengunci apa pun
  *
  * Database di folder sementara — TIDAK menyentuh data/billing.db.
  */
@@ -157,9 +157,12 @@ async function main() {
     cek('dijalankan ulang (mode mati)', await mulai());
     cek('/login terbuka walau uji coba jauh lewat', (await minta('/login')).status !== 402);
     await henti();
+    // Mode `pemilik` lama (aplikasi ini jadi server lisensi) sudah tidak ada. Nilai tersimpan
+    // 'pemilik' harus diperlakukan seperti 'mati' → tidak mengunci apa pun (migrasi juga
+    // mengubahnya menjadi 'mati'; lihat src/db.js).
     setPengaturan({ lisensi_mode: 'pemilik' });
-    cek('dijalankan ulang (mode pemilik)', await mulai());
-    cek('/login terbuka di mode pemilik', (await minta('/login')).status !== 402);
+    cek('dijalankan ulang (mode pemilik lama)', await mulai());
+    cek('/login terbuka walau mode tersimpan masih "pemilik"', (await minta('/login')).status !== 402);
 
     console.log('\n5b. Instalasi MILIK PENJUAL SENDIRI: uji coba tidak berlaku (14 Des 2026)');
     // Keluhan pemilik aplikasi: "kenapa pemilik masih ada tampilan uji coba?" — instalasi
@@ -184,30 +187,46 @@ async function main() {
     cek('dijalankan ulang (sakelar dimatikan)', await mulai());
     cek('uji coba kembali mengunci bila sakelar dimatikan', (await minta('/login')).status === 402);
 
-    console.log('\n6. Pembeli terpusat (/t/<kode>) tidak ikut terkunci lisensi instalasi');
-    await henti();
-    setPengaturan({ lisensi_mode: 'uji', lisensi_uji_mulai: tanggal(-30) });
-    cek('dijalankan ulang (uji coba habis)', await mulai());
-    // Buat pembeli terpusat lewat panel pemilik — tapi panel butuh login, sedangkan instalasi
-    // sedang terkunci. Karena itu pembeli dibuat langsung di database utama (seperti yang
-    // dilakukan panel) memakai modul aplikasi, lalu dimigrasi oleh db.init saat boot berikutnya.
+    console.log('\n6. Peran & panel `pemilik` SUDAH DIHAPUS (17 Des 2026)');
     await henti();
     setPengaturan({ lisensi_mode: 'mati' });
     await mulai();
     cookie = '';
     await minta('/login', { form: { identitas: 'admin@uji.test', sandi: 'rahasia123' } });
-    res = await minta('/pemilik/pembeli', {
-      form: { nama: 'ISP Pembeli', kode: 'ujicoba', admin_email: 'pembeli@uji.test', admin_sandi: 'rahasia123', masa_bulan: '12' },
+    cek('halaman /pemilik sudah tidak ada (404)', (await minta('/pemilik')).status === 404);
+    cek('menu Panel Pemilik tidak tampil di beranda', !/Panel Pemilik/.test(await (await minta('/dashboard')).text()));
+    const lisensiHtml = await (await minta('/lisensi')).text();
+    cek('tombol "Panel Pemilik" hilang dari halaman lisensi', !/Panel Pemilik/.test(lisensiHtml));
+    cek('mode "pemilik" tidak bisa dipilih lagi', !/value="pemilik"/.test(lisensiHtml));
+    res = await minta('/pengguna/simpan', {
+      form: { nama: 'AkunPemilik', email: 'pemilik@uji.test', role: 'pemilik', sandi: 'rahasia123' },
     });
-    cek('pembeli terpusat dibuat', res.status === 302 && fs.existsSync(path.join(DIR, 'pembeli', 'ujicoba.db')),
-      `${res.status} ${fs.readdirSync(DIR).join(',')}`);
+    const htmlPengguna = await (await minta('/pengguna')).text();
+    cek('peran "pemilik" tidak bisa dibuat lewat form pengguna',
+      !/role="pemilik"|>\s*pemilik\s*</i.test(htmlPengguna), `status ${res.status}`);
+
+    console.log('\n6b. Migrasi: akun `pemilik` dihapus & instalasi ditandai milik sendiri');
+    // Skenario nyata: server kantor penjual dulu punya akun ber-peran `pemilik`. Setelah update,
+    // akun itu dihapus TAPI instalasi harus tetap bebas kunci (lisensi_milik_sendiri = '1'
+    // dipasang migrasi SEBELUM akunnya dihapus).
     await henti();
-    setPengaturan({ lisensi_mode: 'uji', lisensi_uji_mulai: tanggal(-30) });
-    cek('dijalankan ulang (uji coba habis, ada pembeli)', await mulai());
-    res = await minta('/t/ujicoba/login');
-    cek('pembeli terpusat TIDAK ikut terkunci', res.status === 200, String(res.status));
-    res = await minta('/login');
-    cek('instalasi penyedia tetap terkunci', res.status === 402, String(res.status));
+    const D = require('better-sqlite3');
+    const dbx = new D(DB);
+    dbx.prepare("INSERT INTO users (nama, email, no_wa, password, role, status) VALUES (?, ?, ?, ?, 'pemilik', 'aktif')")
+      .run('Pemilik Lama', 'lama@uji.test', '081299999999', 'x');
+    dbx.prepare("UPDATE pengaturan SET nilai = 'pemilik' WHERE kunci = 'lisensi_mode'").run();
+    dbx.prepare("UPDATE pengaturan SET nilai = '0' WHERE kunci = 'lisensi_milik_sendiri'").run();
+    dbx.close();
+    cek('dijalankan ulang (migrasi berjalan)', await mulai());
+    const cekDb = new D(DB, { readonly: true });
+    cek('akun ber-peran pemilik dihapus migrasi',
+      Number(cekDb.prepare("SELECT COUNT(*) n FROM users WHERE role = 'pemilik'").get().n) === 0);
+    cek('instalasi ditandai milik sendiri SEBELUM akun dihapus',
+      String(cekDb.prepare("SELECT nilai FROM pengaturan WHERE kunci = 'lisensi_milik_sendiri'").get().nilai) === '1');
+    cek('mode tersimpan "pemilik" diubah menjadi "mati"',
+      String(cekDb.prepare("SELECT nilai FROM pengaturan WHERE kunci = 'lisensi_mode'").get().nilai) === 'mati');
+    cekDb.close();
+    cek('instalasi tetap terbuka setelah migrasi', (await minta('/login')).status !== 402);
 
     console.log(`\nHasil: ${lulus} lulus, ${gagal} gagal`);
   } finally {

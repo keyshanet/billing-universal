@@ -9,7 +9,8 @@ const { requireLogin, requireRole } = require('../middleware/auth');
 
 const router = express.Router();
 
-const ROLE = ['admin', 'operator', 'reseller', 'pelanggan', 'pemilik'];
+// Peran `pemilik` dihapus 17 Des 2026 (penjualan lisensi pindah ke aplikasi `lisensi-7x4q`).
+const ROLE = ['admin', 'operator', 'reseller', 'pelanggan'];
 
 /** Hapus semua sesi login satu pengguna (sesi dipusatkan di database utama). */
 function hapusSesiPengguna(req, userId) {
