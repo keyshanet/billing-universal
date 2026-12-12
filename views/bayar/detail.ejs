@@ -37,10 +37,30 @@
     </div>
   <% } else { %>
     <form method="post" action="<%= base %>/bayar/t/<%= token %>/buat" style="margin-top:14px">
+      <% if (konfig.penyedia === 'duitku' && metode && metode.length) { %>
+        <div class="form-baris">
+          <label for="metode">Pilih metode pembayaran</label>
+          <select id="metode" name="metode" required>
+            <% metode.forEach(function (m) { %>
+              <option value="<%= m.kode %>"><%= m.nama %> (<%= m.kode %>)</option>
+            <% }); %>
+          </select>
+          <small>Pilih metode yang Anda inginkan — QRIS, virtual account bank, atau e-wallet.
+            Anda akan diarahkan ke halaman pembayaran Duitku untuk menyelesaikannya.</small>
+        </div>
+      <% } %>
       <button class="btn btn-utama" type="submit" style="width:100%;justify-content:center">
         💳 Bayar online <%= konfig.penyedia === 'manual' ? '(transfer + unggah bukti)' : '' %>
+        <%= konfig.penyedia === 'duitku' && !(metode && metode.length) ? '(pilihan metode di halaman Duitku)' : '' %>
       </button>
     </form>
+    <% if (konfig.penyedia === 'duitku' && !(metode && metode.length)) { %>
+      <div class="petunjuk antar-blok huruf-kecil">
+        Daftar metode belum bisa dibaca dari Duitku (kredensial/mode belum lengkap di Pengaturan,
+        atau server Duitku tidak terjangkau). Pembayaran tetap bisa dilanjutkan dengan metode
+        bawaan akun Anda; bila gagal, hubungi admin.
+      </div>
+    <% } %>
     <% if (konfig.penyedia === 'manual' && konfig.instruksi) { %>
       <div class="petunjuk antar-blok"><%= konfig.instruksi %></div>
     <% } %>

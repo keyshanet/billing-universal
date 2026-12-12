@@ -1,11 +1,24 @@
 'use strict';
 /**
- * PEMBAYARAN ONLINE TAGIHAN PELANGGAN — terpisah dari gateway lisensi (`gateway.js`).
+ * PEMBAYARAN ONLINE TAGIHAN PELANGGAN — SATU-SATUNYA gateway pembayaran di aplikasi ini.
+ * (Gateway untuk perpanjangan LISENSI sudah dihapus 18 Des 2026; pembayaran lisensi dikelola
+ * aplikasi terpisah `lisensi-7x4q` milik penjual.)
  *
  * Penyedia (Pengaturan → Pembayaran Online):
  *   manual   — pelanggan transfer, mengunggah bukti, admin memverifikasi (tidak butuh akun gateway)
+ *   duitku   — halaman pembayaran Duitku: pelanggan memilih sendiri metodenya (QRIS/VA/e-wallet).
+ *              Buat transaksi  : POST {dasar}/merchant/v2/inquiry
+ *                                signature V2 = HMAC_SHA256(merchantCode+merchantOrderId+amount+email+paymentMethod, apiKey)
+ *              Daftar metode   : POST {dasar}/merchant/paymentmethod/getpaymentmethod
+ *                                signature     = HMAC_SHA256(merchantcode+amount+datetime, apiKey)
+ *              Callback        : signature = HMAC_SHA256(merchantCode+amount+merchantOrderId, apiKey)
+ *                                (formula V1 lama = MD5(merchantCode+amount+merchantOrderId+apiKey) tetap diterima
+ *                                 supaya akun yang belum pindah versi tidak gagal — keduanya butuh API key)
  *   tripay   — buat transaksi + callback bertanda tangan HMAC-SHA256 (raw body)
  *   midtrans — Snap + notifikasi bertanda tangan SHA512(order_id+status_code+gross_amount+ServerKey)
+ *
+ * KEJUJURAN: keempat penyedia baru diuji dengan server TIRUAN (tanda tangan dihitung ulang di
+ * luar aplikasi), BELUM dengan kredensial asli.
  *
  * ATURAN:
  *  - Uang hanya "masuk" lewat `selesaikan()`; fungsi itu idempoten (`status` dicek dulu)
@@ -19,7 +32,7 @@ const set = require('./settings');
 const h = require('./helpers');
 const audit = require('./audit');
 
-const PENYEDIA = ['manual', 'tripay', 'midtrans'];
+const PENYEDIA = ['manual', 'duitku', 'tripay', 'midtrans'];
 
 function konfig() {
   const s = set.semua();
@@ -31,6 +44,7 @@ function konfig() {
     merchant: String(s.bayar_merchant || '').trim(),
     apiKey: String(s.bayar_api_key || '').trim(),
     privateKey: String(s.bayar_private_key || '').trim(),
+    metode: String(s.bayar_metode || '').trim(),     // metode bawaan Duitku (kosong = QRIS)
     instruksi: String(s.bayar_instruksi || '').trim(),
   };
 }
@@ -39,6 +53,7 @@ function siap() {
   const k = konfig();
   if (!k.aktif) return false;
   if (k.penyedia === 'manual') return true;
+  if (k.penyedia === 'duitku') return Boolean(k.merchant && k.apiKey);
   if (k.penyedia === 'tripay') return Boolean(k.merchant && k.apiKey && k.privateKey);
   if (k.penyedia === 'midtrans') return Boolean(k.apiKey);
   return false;
@@ -57,6 +72,147 @@ function buatManual({ tagihanId, pelangganId, nominal, keterangan = '' }) {
       VALUES (?, ?, ?, 'manual', ?, 'menunggu', ?)`)
     .run(Number(tagihanId), Number(pelangganId), kode, h.angka(nominal), keterangan || null);
   return { ok: true, kode, penyedia: 'manual', tautan: null, pesan: 'Silakan transfer lalu unggah bukti pembayaran.' };
+}
+
+/* ------------------------------------------------------------------ duitku */
+
+function dasarDuitku(k) {
+  // Alamat API Duitku. Bisa ditimpa lewat env `DUITKU_API_URL` HANYA untuk pengujian/lokal
+  // (uji memakai server Duitku tiruan). Ini bukan fitur antarmuka — jangan ditampilkan.
+  const timpa = String(process.env.DUITKU_API_URL || '').trim().replace(/\/+$/, '');
+  if (timpa) return timpa;
+  return k.mode === 'production'
+    ? 'https://passport.duitku.com/webapi/api'
+    : 'https://sandbox.duitku.com/webapi/api';
+}
+
+function waktuDuitku(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+/** Tanda tangan "get payment method": HMAC_SHA256(merchantcode+amount+datetime, apiKey). */
+function duitkuTandaMetode(k, amount, datetime) {
+  return crypto.createHmac('sha256', k.apiKey).update(`${k.merchant}${amount}${datetime}`).digest('hex');
+}
+
+/** Tanda tangan transaksi V2: HMAC_SHA256(merchantCode+orderId+amount+email+paymentMethod, apiKey). */
+function duitkuTandaInquiry(k, orderId, amount, email, metode) {
+  return crypto.createHmac('sha256', k.apiKey).update(`${k.merchant}${orderId}${amount}${email}${metode}`).digest('hex');
+}
+
+/** Tanda tangan callback V2: HMAC_SHA256(merchantCode+amount+merchantOrderId, apiKey). */
+function duitkuTandaCallback(k, merchantCode, amount, orderId) {
+  return crypto.createHmac('sha256', k.apiKey).update(`${merchantCode}${amount}${orderId}`).digest('hex');
+}
+
+/** Tanda tangan callback V1 (lama, MD5) — masih dipakai sebagian akun Duitku. */
+function duitkuTandaCallbackLama(k, merchantCode, amount, orderId) {
+  return crypto.createHash('md5').update(`${merchantCode}${amount}${orderId}${k.apiKey}`).digest('hex');
+}
+
+const cacheMetode = { waktu: 0, daftar: [] };
+
+/**
+ * Daftar metode pembayaran Duitku yang AKTIF untuk akun ini (di-cache 10 menit).
+ * Kosong = gagal/kredensial belum diisi — pemanggil harus tetap bisa jalan (pakai metode bawaan).
+ * @returns {Promise<Array<{kode:string, nama:string, gambar:string, biaya:string}>>}
+ */
+async function metodeDuitku({ paksa = false } = {}) {
+  const k = konfig();
+  if (k.penyedia !== 'duitku' || !k.merchant || !k.apiKey) return [];
+  if (!paksa && Date.now() - cacheMetode.waktu < 10 * 60000 && cacheMetode.daftar.length) return cacheMetode.daftar;
+  const datetime = waktuDuitku();
+  const jumlah = 10000;   // nominal contoh: Duitku memakai ini untuk menghitung biaya
+  try {
+    const res = await fetch(`${dasarDuitku(k)}/merchant/paymentmethod/getpaymentmethod`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        merchantcode: k.merchant, amount: jumlah, datetime,
+        signature: duitkuTandaMetode(k, jumlah, datetime),
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
+    const jawab = await res.json().catch(() => null);
+    const daftar = (jawab && Array.isArray(jawab.paymentFee) ? jawab.paymentFee : [])
+      .map((m) => ({
+        kode: String(m.paymentMethod || '').toUpperCase(),
+        nama: String(m.paymentName || m.paymentMethod || '').trim(),
+        gambar: String(m.paymentImage || '').trim(),
+        biaya: String(m.totalFee || '0'),
+      }))
+      .filter((m) => m.kode);
+    if (daftar.length) cacheMetode.waktu = Date.now();
+    cacheMetode.daftar = daftar;
+    return daftar;
+  } catch (e) {
+    return cacheMetode.daftar;
+  }
+}
+
+/** Alamat email untuk Duitku (wajib). Diambil dari data pelanggan, lalu email admin. */
+function emailPembayar(pelanggan) {
+  const email = String((pelanggan && pelanggan.email) || '').trim();
+  if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return email;
+  const admin = String(set.ambil('email_admin', '') || '').trim();
+  if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(admin)) return admin;
+  return 'pelanggan@billing-lokal.id';
+}
+
+/**
+ * Buat transaksi Duitku (halaman pembayaran Duitku).
+ * @param {object} o
+ * @param {string} o.kode      merchantOrderId (kode internal, unik)
+ * @param {number} o.nominal
+ * @param {object} o.pelanggan
+ * @param {string} o.keterangan
+ * @param {string} o.publik     alamat publik aplikasi (tanpa garis miring akhir)
+ * @param {string} o.metode     kode metode Duitku (mis. QRIS/VA)
+ * @param {string} o.kembali    jalur halaman kembali setelah bayar
+ */
+async function buatDuitku({ kode, nominal, pelanggan, keterangan, publik, metode, kembali }) {
+  const k = konfig();
+  const email = emailPembayar(pelanggan);
+  const jumlah = h.angka(nominal);
+  const metodePakai = String(metode || k.metode || 'QRIS').trim().toUpperCase();
+  const badan = {
+    merchantCode: k.merchant,
+    paymentAmount: jumlah,
+    paymentMethod: metodePakai,
+    merchantOrderId: kode,
+    productDetails: (keterangan || 'Tagihan internet').slice(0, 250),
+    email,
+    phoneNumber: String((pelanggan && pelanggan.no_wa) || '').replace(/[^0-9+]/g, ''),
+    customerVaName: String((pelanggan && pelanggan.nama) || 'Pelanggan').slice(0, 20),
+    itemDetails: [{ name: (keterangan || 'Tagihan internet').slice(0, 50), price: jumlah, quantity: 1 }],
+    callbackUrl: `${publik}/callback/bayar/duitku`,
+    returnUrl: `${publik}${kembali || '/bayar'}`,
+    expiryPeriod: 60 * 24,        // menit (24 jam)
+    signatureVersion: '2',
+    signature: duitkuTandaInquiry(k, kode, jumlah, email, metodePakai),
+  };
+  try {
+    const res = await fetch(`${dasarDuitku(k)}/merchant/v2/inquiry`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(badan),
+      signal: AbortSignal.timeout(20000),
+    });
+    const jawab = await res.json().catch(() => null);
+    if (!jawab || String(jawab.statusCode || '') !== '00' || !jawab.paymentUrl) {
+      return {
+        ok: false,
+        pesan: `Duitku menolak: ${(jawab && (jawab.statusMessage || jawab.Message)) || 'sebab tidak disebutkan'}`,
+      };
+    }
+    return {
+      ok: true, penyedia: 'duitku', ref: jawab.reference || null, tautan: jawab.paymentUrl,
+      metode: metodePakai, pesan: 'Transaksi dibuat. Lanjutkan pembayaran di halaman Duitku.',
+    };
+  } catch (e) {
+    return { ok: false, pesan: `Duitku tidak terjangkau: ${e.message}` };
+  }
 }
 
 /* ------------------------------------------------------------------- tripay */
@@ -137,7 +293,7 @@ async function buatMidtrans({ kode, nominal, pelanggan, keterangan }) {
  * Buat transaksi pembayaran online untuk satu tagihan.
  * @returns {Promise<{ok:boolean, kode?:string, tautan?:string, pesan:string}>}
  */
-async function buatTransaksi({ tagihan, pelanggan, nominal = null }) {
+async function buatTransaksi({ tagihan, pelanggan, nominal = null, publik = '', metode = '', kembali = '' }) {
   const k = konfig();
   if (!k.aktif) return { ok: false, pesan: 'Pembayaran online belum diaktifkan admin.' };
   const jumlah = h.angka(nominal || tagihan.sisa || tagihan.nominal);
@@ -145,9 +301,24 @@ async function buatTransaksi({ tagihan, pelanggan, nominal = null }) {
   if (k.penyedia === 'manual') return buatManual({ tagihanId: tagihan.id, pelangganId: pelanggan.id, nominal: jumlah });
 
   const kode = kodeBaru();
-  const info = k.penyedia === 'tripay'
-    ? await buatTripay({ kode, nominal: jumlah, pelanggan, keterangan: `Tagihan ${tagihan.bulan}` })
-    : await buatMidtrans({ kode, nominal: jumlah, pelanggan, keterangan: `Tagihan ${tagihan.bulan}` });
+  const keterangan = `Tagihan ${tagihan.bulan}`;
+  let info;
+  if (k.penyedia === 'duitku') {
+    // Duitku butuh alamat publik (callback & halaman kembali). Tanpa alamat publik yang benar
+    // callback tidak akan pernah sampai; lebih baik menolak dengan pesan jelas.
+    const alamat = String(publik || '').replace(/\/+$/, '');
+    if (!/^https?:\/\//i.test(alamat)) {
+      return { ok: false, pesan: 'Alamat publik aplikasi tidak diketahui, jadi pembayaran Duitku tidak bisa dibuat. Hubungi admin.' };
+    }
+    info = await buatDuitku({
+      kode, nominal: jumlah, pelanggan, keterangan, publik: alamat,
+      metode: String(metode || '').trim(), kembali,
+    });
+  } else if (k.penyedia === 'tripay') {
+    info = await buatTripay({ kode, nominal: jumlah, pelanggan, keterangan });
+  } else {
+    info = await buatMidtrans({ kode, nominal: jumlah, pelanggan, keterangan });
+  }
   if (!info.ok) return { ok: false, pesan: info.pesan };
   db.prepare(`INSERT INTO bayar_online (tagihan_id, pelanggan_id, kode, penyedia, ref, nominal, status, tautan_bayar)
       VALUES (?, ?, ?, ?, ?, ?, 'menunggu', ?)`)
@@ -175,6 +346,29 @@ function verifikasiCallback(penyedia, body, mentah, headers = {}) {
     return {
       ok: true, ref: String((body && body.reference) || ''), kode: String((body && body.merchant_ref) || ''),
       berhasil: status === 'PAID', nominal: Number(body && (body.total_amount || body.amount)) || null, status,
+    };
+  }
+  if (penyedia === 'duitku') {
+    const b = body || {};
+    if (!k.merchant || !k.apiKey) return { ok: false, pesan: 'Kredensial Duitku belum lengkap.' };
+    const merchantCode = String(b.merchantCode || '');
+    const orderId = String(b.merchantOrderId || '');
+    const amountMentah = String(b.amount === undefined ? '' : b.amount);
+    const tanda = String(b.signature || '').trim().toLowerCase();
+    if (!tanda || !orderId || !amountMentah) return { ok: false, pesan: 'Callback Duitku tidak lengkap.' };
+    const harap = duitkuTandaCallback(k, merchantCode, amountMentah, orderId);
+    const harapLama = duitkuTandaCallbackLama(k, merchantCode, amountMentah, orderId);
+    const cocok = (uji) => uji.length === tanda.length
+      && crypto.timingSafeEqual(Buffer.from(uji), Buffer.from(tanda));
+    if (!cocok(harap) && !cocok(harapLama)) {
+      return { ok: false, pesan: 'Tanda tangan callback Duitku tidak sah.' };
+    }
+    if (merchantCode !== k.merchant) return { ok: false, pesan: 'Merchant code callback Duitku tidak cocok.' };
+    const hasil = String(b.resultCode || '');
+    return {
+      ok: true, pesan: `Callback Duitku ${hasil || 'diterima'}.`,
+      ref: String(b.reference || ''), kode: orderId,
+      berhasil: hasil === '00', nominal: Number(amountMentah) || null, status: hasil,
     };
   }
   if (penyedia === 'midtrans') {
@@ -253,4 +447,7 @@ function tandaiBatal(kode, keterangan = '') {
 module.exports = {
   PENYEDIA, konfig, siap, buatTransaksi, verifikasiCallback, selesaikan, tandaiBatal,
   kodeBaru, tripayTanda, midtransTanda,
+  // Duitku (dipakai juga oleh uji untuk menghitung ulang tanda tangan)
+  dasarDuitku, waktuDuitku, metodeDuitku, emailPembayar,
+  duitkuTandaMetode, duitkuTandaInquiry, duitkuTandaCallback, duitkuTandaCallbackLama,
 };

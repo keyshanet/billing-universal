@@ -10,6 +10,7 @@ const BASE = '/billing-universal';
 const DIR = path.join(os.tmpdir(), `bu-base-${Date.now()}`);
 fs.mkdirSync(DIR, { recursive: true });
 const DB = path.join(DIR, 'billing.db');
+const { beriLisensi } = require('./bantu');
 let cookie = '';
 let gagal = 0;
 function cek(nama, kondisi, extra = '') {
@@ -27,6 +28,7 @@ async function minta(jalur, opsi = {}) {
   return res;
 }
 (async () => {
+  beriLisensi(DB);
   const anak = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT: String(PORT), DB_PATH: DB, MEDIA_LOKAL: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
   try {
     for (let i = 0; i < 40; i++) { try { await fetch(`http://127.0.0.1:${PORT}/login`, { headers: { 'x-public-base-path': BASE } }); break; } catch (e) { await new Promise((r) => setTimeout(r, 200)); } }

@@ -20,14 +20,12 @@
   </div>
 
   <div style="text-align:center">
-    <div style="font-size:2.6rem"><%= lisensi.keadaan === 'uji_berakhir' ? '⌛' : '⏳' %></div>
-    <h1><%= lisensi.keadaan === 'uji_berakhir' ? 'Masa uji coba berakhir' : 'Masa berlaku aplikasi berakhir' %></h1>
+    <div style="font-size:2.6rem">⏳</div>
+    <h1><%= lisensi.keadaan === 'belum_aktif' ? 'Aplikasi belum diaktifkan' : 'Masa berlaku aplikasi berakhir' %></h1>
     <p class="huruf-kecil">
       <%= lisensi.keadaan === 'belum_aktif'
-        ? 'Instalasi ini belum diaktifkan.'
-        : lisensi.keadaan === 'uji_berakhir'
-          ? 'Masa uji coba instalasi ini sudah habis. Masukkan kode lisensi dari penjual untuk melanjutkan.'
-          : 'Masa berlaku berakhir' + (lisensi.sampai ? ' pada ' + lisensi.sampai : '') + '.' %>
+        ? 'Instalasi ini belum punya kode lisensi. Masukkan kode dari penjual untuk mulai memakai aplikasi.'
+        : 'Masa berlaku berakhir' + (lisensi.sampai ? ' pada ' + lisensi.sampai : '') + '.' %>
       <b>Data Anda aman dan tidak dihapus</b> — aplikasi hanya terkunci sementara sampai diperpanjang.
     </p>
   </div>
@@ -37,9 +35,9 @@
   <% } %>
 
   <dl class="rincian" style="margin-top:14px">
-    <div class="rincian-baris"><dt>Status</dt><dd><%= lisensi.keadaan === 'belum_aktif' ? 'belum aktif' : lisensi.keadaan === 'uji_berakhir' ? 'uji coba berakhir' : 'berakhir' %></dd></div>
+    <div class="rincian-baris"><dt>Status</dt><dd><%= lisensi.keadaan === 'belum_aktif' ? 'belum aktif' : 'berakhir' %></dd></div>
     <div class="rincian-baris"><dt>Kode lisensi</dt><dd><%= lisensi.kode || '(belum diisi)' %></dd></div>
-    <div class="rincian-baris"><dt>Berlaku sampai</dt><dd><%= lisensi.sampai || (lisensi.uji && lisensi.uji.akhir ? lisensi.uji.akhir + ' (uji coba)' : '-') %></dd></div>
+    <div class="rincian-baris"><dt>Berlaku sampai</dt><dd><%= lisensi.sampai || '-' %></dd></div>
     <% if (lisensi.sisaHari !== null) { %>
       <div class="rincian-baris"><dt>Selisih</dt><dd><%= Math.abs(lisensi.sisaHari) %> hari <%= lisensi.sisaHari < 0 ? 'yang lalu' : 'lagi' %></dd></div>
     <% } %>
@@ -51,17 +49,6 @@
     <div class="form-baris">
       <label for="kode">Kode lisensi dari penjual</label>
       <input type="text" id="kode" name="kode" value="<%= lisensi.kode || '' %>" placeholder="LIS-XXXX-XXXX-XXXX" required>
-    </div>
-    <%/* Alamat server lisensi SENGAJA tidak ditampilkan (permintaan user 17 Des 2026:
-         "hanya pemilik yang tahu alamat webnya"). Alamat sudah tersimpan di aplikasi, jadi
-         pembeli cukup memasukkan KODE. Isian ini hanya untuk mengisi alamat BARU yang
-         diberikan penjual — kosong = alamat yang tersimpan dipakai apa adanya. */%>
-    <div class="form-baris">
-      <label for="server">Alamat server lisensi (hanya bila penjual memberikannya)</label>
-      <input type="text" id="server" name="server" value=""
-             placeholder="biarkan kosong">
-      <small>Alamat server lisensi tidak ditampilkan di sini. Biarkan kosong kecuali penjual
-        mengirimkan alamat baru.</small>
     </div>
     <div class="form-aksi">
       <button class="btn btn-utama" type="submit">🔑 Aktifkan sekarang</button>

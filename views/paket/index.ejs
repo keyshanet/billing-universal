@@ -4,7 +4,7 @@
     <% if (router) { %>Profil PPP di router: <b><%= router.aktif ? 'sinkron AKTIF' : 'sinkron mati' %></b> · sumber <%= router.sumber %>.<% } %></p></div>
   <% if (router && user.role === 'admin') { %>
     <div class="aksi-kepala">
-      <a class="btn" href="<%= base %>/pengaturan?bagian=integrasi">⚙️ Atur sinkron router</a>
+      <a class="btn" href="<%= base %>/nas#sinkron">⚙️ Atur sinkron router</a>
       <form method="post" action="<%= base %>/paket/sinkron-router" style="display:inline"
             data-konfirmasi="Buat/samakan semua Paket Internet menjadi profil PPP di router?">
         <button class="btn btn-utama" type="submit">🔄 Sinkronkan Paket ke Router</button>

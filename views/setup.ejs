@@ -21,13 +21,11 @@
   </div>
   <h1>Buat akun admin pertama</h1>
   <p class="huruf-kecil">Halaman ini hanya muncul saat aplikasi belum punya pengguna. Setelah akun dibuat, halaman ini menutup sendiri.</p>
-  <% if (set.lisensi_mode === 'uji') { %>
-    <div class="pesan pesan-galat"><span>🧪</span>
-      Instalasi ini berjalan dalam <b>masa uji coba <%= set.lisensi_uji_hari || 14 %> hari</b>.
-      Setelah itu aplikasi terkunci sampai Anda memasukkan kode lisensi dari penjual
-      (halaman <b>Lisensi</b>, bisa dibuka tanpa login).
-    </div>
-  <% } %>
+  <div class="pesan pesan-galat"><span>🔑</span>
+    Aplikasi ini <b>wajib berlisensi</b> (tidak ada lagi masa uji coba). Bila halaman ini masih
+    terbuka, lisensi sudah aktif. Kalau suatu saat aplikasi terkunci, masukkan kode lisensi dari
+    penjual di halaman <b>Lisensi</b> (bisa dibuka tanpa login).
+  </div>
   <% if (galat) { %><div class="pesan pesan-galat"><span>⚠️</span><%= galat %></div><% } %>
   <form class="form" method="post" action="<%= base %>/setup">
     <div class="form-baris">

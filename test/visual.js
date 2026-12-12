@@ -9,6 +9,7 @@ const PORT = Number(process.env.PORT || 3993);
 const DIR = path.join(os.tmpdir(), `bu-visual-${Date.now()}`);
 fs.mkdirSync(DIR, { recursive: true });
 const DB = path.join(DIR, 'billing.db');
+const { beriLisensi } = require('./bantu');
 let cookie = '';
 let lulus = 0; let gagal = 0;
 
@@ -52,7 +53,8 @@ async function semaiData() {
   await minta('/profil-hotspot/simpan', { form: { nama: 'Tanpa Batas 25.000', harga: '25000', kecepatan: '10M/10M', masa_aktif: 'tanpa batas', shared_users: '0', aktif: '1' } });
   await minta('/voucher/generate', { form: { profil_id: '1', jumlah: '12', panjang: '8', batch: 'UJI' } });
   await minta('/nas/simpan', { form: { nama: 'Router Pusat', host: '192.168.88.1', tipe: 'mikrotik', username: 'admin', aktif: '1' } });
-  const tokenHtml = await (await minta('/pengaturan?bagian=integrasi')).text();
+  // Token laporan sesi pindah ke Pengaturan → Sistem (tab Integrasi dihapus 18 Des 2026).
+  const tokenHtml = await (await minta('/pengaturan?bagian=sistem')).text();
   const token = (tokenHtml.match(/<code>([a-f0-9]{32})<\/code>/) || [])[1];
   await fetch(`http://127.0.0.1:${PORT}/api/sesi/lapor`, {
     method: 'POST',
@@ -84,6 +86,7 @@ async function semaiData() {
 }
 
 async function main() {
+  beriLisensi(DB);
   const anak = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
     env: { ...process.env, PORT: String(PORT), DB_PATH: DB }, stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -164,7 +167,7 @@ async function main() {
     console.log('\n3. Halaman lain di 390px (tidak melebar)');
     const daftar = ['/pelanggan', '/paket', '/tagihan', '/pembayaran', '/pppoe', '/sesi', '/nas', '/voucher',
       '/profil-hotspot', '/kas', '/laporan', '/reseller', '/penjualan', '/pengguna', '/log', '/pengaturan?bagian=identitas',
-      '/pengaturan?bagian=integrasi', '/akun', '/tagihan/1/cetak', '/voucher/cetak', '/pppoe/bandingkan',
+      '/akun', '/tagihan/1/cetak', '/voucher/cetak', '/pppoe/bandingkan',
       '/lisensi',
       '/peta', '/acs', '/pembayaran-online', '/notifikasi',
       '/pengaturan?bagian=wa', '/pengaturan?bagian=bayar', '/pengaturan?bagian=acs'];
@@ -183,35 +186,48 @@ async function main() {
     cek('halaman publik /bayar tidak melebar (390px)', overflowPublik <= 1, `${overflowPublik}px`);
     cek('halaman publik /bayar memuat CSS', await halaman.locator('link[rel=stylesheet]').count() >= 1);
 
-    console.log('\n3b. Halaman integrasi router');
+    console.log('\n3b. Halaman NAS / Sinkron router');
     await halaman.setViewportSize({ width: 1440, height: 950 });
-    await halaman.goto(`http://127.0.0.1:${PORT}/pengaturan?bagian=integrasi`);
-    const kartuRouter = await halaman.locator('h2', { hasText: 'Sinkron ke Router MikroTik' }).count();
-    cek('kartu Sinkron ke Router ada di Pengaturan → Integrasi', kartuRouter === 1);
-    cek('saklar sinkron tulis tersedia', await halaman.locator('input[name=router_sinkron_aktif]').count() === 1);
-    cek('saklar tarik sesi otomatis tersedia', await halaman.locator('input[name=router_sesi_otomatis]').count() === 1);
-    cek('isian jeda & tenggang tersedia',
+    // Permintaan user 18 Des 2026: "di pengaturan aplikasi universal menu integrasi hapus saja
+    // karna sudah ada nas". Tab Integrasi DIHAPUS; setelan sinkron + token laporan sesi
+    // dipindah ke kartu "Sinkron API MikroTik" di halaman NAS.
+    await halaman.goto(`http://127.0.0.1:${PORT}/pengaturan` + '?bagian=integrasi');
+    cek('tautan lama ?bagian=integrasi dialihkan ke halaman NAS',
+      /\/nas$/.test(halaman.url()), halaman.url());
+    await halaman.goto(`http://127.0.0.1:${PORT}/pengaturan`);
+    const tabPengaturan = (await halaman.locator('.tab-baris a').allInnerTexts()).join('|');
+    cek('tab "Integrasi" sudah DIHAPUS dari Pengaturan', !/Integrasi/.test(tabPengaturan), tabPengaturan);
+    await halaman.goto(`http://127.0.0.1:${PORT}/nas`);
+    cek('kartu Sinkron API MikroTik ada di halaman NAS',
+      await halaman.locator('h2', { hasText: 'Sinkron API MikroTik' }).count() === 1);
+    cek('saklar sinkron tulis tersedia di NAS', await halaman.locator('input[name=router_sinkron_aktif]').count() === 1);
+    cek('saklar tarik sesi otomatis tersedia di NAS', await halaman.locator('input[name=router_sesi_otomatis]').count() === 1);
+    cek('isian jeda & tenggang tersedia di NAS',
       await halaman.locator('#router_sesi_interval').count() === 1 && await halaman.locator('#router_sesi_basi_menit').count() === 1);
+    cek('pilihan NAS untuk sinkron tersedia', await halaman.locator('#mikrotik_nas_id').count() === 1);
     const aksiRouter = await halaman.evaluate(() => [...document.querySelectorAll('form[action]')]
       .map((f) => f.getAttribute('action'))
-      .filter((a) => /\/(router-uji|router-sinkron|router-tarik-sesi)$/.test(a)));
+      .filter((a) => /(\/pppoe\/uji-router|\/pengaturan\/router-uji|\/pengaturan\/router-sinkron|\/pengaturan\/router-tarik-sesi)$/.test(a)));
     cek('tombol uji koneksi / sinkron / sinkron paksa / tarik sesi ada (4)',
-      aksiRouter.length === 4 && aksiRouter.some((a) => a.endsWith('/router-uji'))
+      aksiRouter.length === 4 && aksiRouter.some((a) => a.endsWith('/uji-router'))
       && aksiRouter.some((a) => a.endsWith('/router-tarik-sesi')), JSON.stringify(aksiRouter));
-    // Permintaan user 17 Des 2026: kartu Payment Gateway PINDAH ke tab Pembayaran Online
-    // dengan judul "Pembayaran Online – Perpanjangan Lisensi"; kartu Cadangan & Pemeliharaan
-    // dihapus dari tab Sistem.
-    cek('tab Integrasi TIDAK lagi memuat kartu Payment Gateway',
+
+    cek('kartu Payment Gateway tidak ada di NAS',
       await halaman.locator('h2', { hasText: 'Payment Gateway' }).count() === 0);
-    cek('token API laporan sesi tetap ada di tab Integrasi',
-      await halaman.locator('h2', { hasText: 'Token API Laporan Sesi' }).count() === 1);
     await halaman.goto(`http://127.0.0.1:${PORT}/pengaturan?bagian=bayar`);
-    cek('kartu "Pembayaran Online – Perpanjangan Lisensi" ada di tab Pembayaran Online',
-      await halaman.locator('h2', { hasText: 'Pembayaran Online – Perpanjangan Lisensi' }).count() === 1);
-    cek('isian gateway lisensi ikut pindah (merchant/API/private key)',
-      await halaman.locator('#gateway_merchant, #gateway_api_key, #gateway_private_key').count() === 3);
-    cek('kartu gateway lisensi memberi keterangan agar tidak tertukar dengan pembayaran pelanggan',
-      /hanya.*lisensi aplikasi/i.test(await halaman.locator('body').innerText()));
+    // Permintaan user 18 Des 2026: gateway PERPANJANGAN LISENSI dihapus dari aplikasi ini
+    // (pembayaran lisensi dikelola aplikasi terpisah `lisensi-7x4q`); Duitku ditambahkan
+    // untuk pembayaran PELANGGAN.
+    cek('kartu "Pembayaran Online – Perpanjangan Lisensi" sudah DIHAPUS',
+      await halaman.locator('h2', { hasText: 'Perpanjangan Lisensi' }).count() === 0);
+    cek('isian gateway lisensi (gateway_*) sudah tidak ada',
+      await halaman.locator('#gateway_merchant, #gateway_api_key, #gateway_private_key').count() === 0);
+    cek('kartu Pembayaran Online Pelanggan tetap ada',
+      await halaman.locator('h2', { hasText: 'Pembayaran Online Pelanggan' }).count() === 1);
+    cek('Duitku tersedia sebagai penyedia pembayaran pelanggan',
+      await halaman.locator('#bayar_penyedia option[value=duitku]').count() === 1);
+    cek('URL callback Duitku ditampilkan',
+      /callback\/bayar\/duitku/.test(await halaman.locator('body').innerText()));
     await halaman.goto(`http://127.0.0.1:${PORT}/pengaturan?bagian=sistem`);
     cek('kartu "Cadangan & Pemeliharaan" DIHAPUS dari tab Sistem',
       await halaman.locator('h2', { hasText: 'Cadangan & Pemeliharaan' }).count() === 0);
@@ -237,12 +253,16 @@ async function main() {
     console.log('\n3c. Halaman lisensi (sisi pembeli) — panel pemilik SUDAH DIHAPUS');
     await halaman.setViewportSize({ width: 1440, height: 950 });
     await halaman.goto(`http://127.0.0.1:${PORT}/lisensi`);
-    cek('halaman Lisensi menampilkan mode & form aktivasi',
-      await halaman.locator('#kode').count() === 1 && await halaman.locator('#mode').count() === 1);
+    // Permintaan user 18 Des 2026: "di menu lisensi cukup kode lisensi saja" — mode &
+    // pengaturan lisensi (mode/uji coba/harga/tenggang/alamat server) sudah dihapus.
+    cek('halaman Lisensi hanya meminta kode lisensi', await halaman.locator('#kode').count() === 1);
+    cek('tidak ada pilihan mode aplikasi', await halaman.locator('#mode, select[name=mode]').count() === 0);
+    cek('tidak ada isian uji coba/harga/tenggang/alamat server',
+      await halaman.locator('#uji_hari, #harga, #tenggang, #lisensi_url, input[name=milik_sendiri]').count() === 0);
     cek('TIDAK ada tombol ke panel pemilik', await halaman.locator('a[href$="/pemilik"]').count() === 0);
-    cek('mode "pemilik" tidak ada di pilihan', await halaman.locator('option[value=pemilik]').count() === 0);
-    cek('alamat server lisensi tidak ditampilkan ke pembeli',
-      !/https?:\/\/[a-z0-9.-]+\/lisensi-/i.test(await halaman.inputValue('#lisensi_url')));
+    const teksLisensi = await halaman.locator('body').innerText();
+    cek('halaman lisensi tidak menyebut alamat server lisensi',
+      !/https?:\/\/[a-z0-9.-]+\/(lisensi-|billing-universal)/i.test(teksLisensi), teksLisensi.slice(0, 200));
     const r404 = await halaman.goto(`http://127.0.0.1:${PORT}/pemilik`);
     cek('halaman /pemilik sudah tidak ada (404)', r404.status() === 404, String(r404.status()));
     await halaman.goto(`http://127.0.0.1:${PORT}/lisensi-bayar`);

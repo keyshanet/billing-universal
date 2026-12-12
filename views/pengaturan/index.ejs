@@ -8,7 +8,6 @@
   <a href="<%= base %>/pengaturan?bagian=identitas" class="<%= bagian === 'identitas' ? 'aktif' : '' %>">🎨 Identitas &amp; Tampilan</a>
   <a href="<%= base %>/pengaturan?bagian=billing" class="<%= bagian === 'billing' ? 'aktif' : '' %>">🧾 Billing</a>
   <a href="<%= base %>/pengaturan?bagian=pembayaran" class="<%= bagian === 'pembayaran' ? 'aktif' : '' %>">💵 Pembayaran</a>
-  <a href="<%= base %>/pengaturan?bagian=integrasi" class="<%= bagian === 'integrasi' ? 'aktif' : '' %>">🔌 Integrasi</a>
   <a href="<%= base %>/pengaturan?bagian=wa" class="<%= bagian === 'wa' ? 'aktif' : '' %>">💬 WhatsApp</a>
   <a href="<%= base %>/pengaturan?bagian=bayar" class="<%= bagian === 'bayar' ? 'aktif' : '' %>">💳 Pembayaran Online</a>
   <a href="<%= base %>/pengaturan?bagian=acs" class="<%= bagian === 'acs' ? 'aktif' : '' %>">📶 ACS</a>
@@ -168,148 +167,6 @@
   </section>
 <% } %>
 
-<% if (bagian === 'integrasi') { %>
-  <div class="grid grid-2">
-    <section class="kartu">
-      <div class="kepala-kartu"><h2>Kredensial API MikroTik</h2></div>
-      <div class="isi-kartu">
-        <form class="form" method="post" action="<%= base %>/pengaturan/simpan">
-          <input type="hidden" name="bagian" value="integrasi">
-          <div class="form-tiga">
-            <div class="form-baris"><label for="mikrotik_host">Host MikroTik</label><input type="text" id="mikrotik_host" name="mikrotik_host" value="<%= s.mikrotik_host %>"></div>
-            <div class="form-baris"><label for="mikrotik_port">Port API</label><input type="text" id="mikrotik_port" name="mikrotik_port" value="<%= s.mikrotik_port %>"></div>
-            <div class="form-baris"><label for="mikrotik_user">User API</label><input type="text" id="mikrotik_user" name="mikrotik_user" value="<%= s.mikrotik_user %>"></div>
-          </div>
-          <div class="form-baris">
-            <label for="mikrotik_password">Password API</label>
-            <input type="text" id="mikrotik_password" name="mikrotik_password" value="<%= s.mikrotik_password %>">
-          </div>
-          <div class="form-aksi"><button class="btn btn-utama" type="submit">💾 Simpan Integrasi</button></div>
-        </form>
-        <div class="petunjuk antar-blok">
-          <b>Menghubungkan pelanggan memakai API MikroTik (RouterOS, port 8728).</b>
-          Isian di sini adalah kredensial <b>cadangan</b>; yang dipakai lebih dulu adalah data
-          perangkat di menu <a href="<%= base %>/nas">NAS / Router</a>.
-          Sinkronisasi menulis PPP secret &amp; profil PPP ke router dan menarik status online/offline
-          dari <code>/ppp/active</code>. Skrip lapor manual
-          (<code>POST <%= base %>/api/sesi/lapor</code>) tetap didukung sebagai jalur cadangan.
-        </div>
-      </div>
-    </section>
-
-    <section class="kartu">
-      <div class="kepala-kartu">
-        <h2>Sinkron ke Router MikroTik</h2>
-        <span class="badge <%= router.keadaan === 'aktif' ? 'badge-hijau' : (router.keadaan === 'bermasalah' ? 'badge-merah' : (router.keadaan === 'peringatan' || router.keadaan === 'belum_pernah' ? 'badge-kuning' : 'badge-abu')) %>">
-          <%= router.keadaan === 'aktif' ? 'terhubung' : (router.keadaan === 'bermasalah' ? 'bermasalah' : (router.keadaan === 'peringatan' ? 'periksa' : (router.keadaan === 'belum_pernah' ? 'belum pernah' : 'mati'))) %>
-        </span>
-      </div>
-      <div class="isi-kartu">
-        <dl class="rincian">
-          <div class="rincian-baris"><dt>Sumber kredensial</dt><dd><%= router.sumber %></dd></div>
-          <div class="rincian-baris"><dt>Alamat API</dt><dd><%= router.host ? router.host + ':' + router.port : '(belum diisi)' %></dd></div>
-          <div class="rincian-baris"><dt>Sinkron tulis (aplikasi → router)</dt><dd><%= router.aktif ? 'AKTIF' : 'mati' %></dd></div>
-          <div class="rincian-baris"><dt>Tarik sesi online dari router</dt><dd><%= router.tarikSesi ? 'AKTIF tiap ' + router.jeda + ' menit' : 'mati' %></dd></div>
-          <div class="rincian-baris"><dt>Sesi aktif dari router</dt><dd><%= router.sesiRouter %></dd></div>
-          <div class="rincian-baris"><dt>Sinkron terakhir berhasil</dt><dd><%= router.terakhirSukses || '(belum pernah)' %></dd></div>
-        </dl>
-        <% if (router.gagal) { %>
-          <div class="pesan pesan-galat" style="margin:12px 0 0"><span>⚠️</span>
-            Galat terakhir (<%= router.gagalBeruntun %>× beruntun): <%= router.gagal %>
-          </div>
-        <% } else if (router.hasil) { %>
-          <div class="pesan pesan-sukses" style="margin:12px 0 0"><span>✅</span><%= router.hasil %></div>
-        <% } %>
-
-        <form class="form antar-blok" method="post" action="<%= base %>/pengaturan/simpan">
-          <input type="hidden" name="bagian" value="router">
-          <label style="display:flex;gap:9px;align-items:flex-start;font-weight:600">
-            <input type="checkbox" name="router_sinkron_aktif" value="1" style="width:auto;margin-top:3px"
-                   <%= String(s.router_sinkron_aktif) === '1' ? 'checked' : '' %>>
-            <span>Buat/samakan akun PPPoE &amp; Paket Internet ke <b>PPP secret</b> dan <b>profil PPP</b> di router
-              <span class="huruf-kecil">(satu arah: aplikasi → router. Mengubah akun di aplikasi langsung ikut mengubah secret di router.)</span></span>
-          </label>
-          <label style="display:flex;gap:9px;align-items:flex-start;font-weight:600">
-            <input type="checkbox" name="router_sesi_otomatis" value="1" style="width:auto;margin-top:3px"
-                   <%= String(s.router_sesi_otomatis) === '1' ? 'checked' : '' %>>
-            <span>Ambil status <b>online/offline pelanggan</b> langsung dari router (tanpa skrip lapor)
-              <span class="huruf-kecil">Membaca /ppp/active secara berkala, lalu membuka/menutup data sesi otomatis.)</span></span>
-          </label>
-          <div class="form-tiga">
-            <div class="form-baris">
-              <label for="router_sesi_interval">Jeda penarikan (menit)</label>
-              <input type="number" id="router_sesi_interval" name="router_sesi_interval" min="1" max="60"
-                     value="<%= s.router_sesi_interval %>">
-              <small>Bawaan 2 menit. Jangan terlalu rapat agar router ringan.</small>
-            </div>
-            <div class="form-baris">
-              <label for="router_sesi_basi_menit">Tenggang sesi beku (menit)</label>
-              <input type="number" id="router_sesi_basi_menit" name="router_sesi_basi_menit" min="0" max="1440"
-                     value="<%= s.router_sesi_basi_menit %>">
-              <small>0 = penjaga dimatikan. Sesi yang datanya beku lebih lama dari ini akan ditutup.</small>
-            </div>
-            <div class="form-baris">
-              <label for="mikrotik_nas_id">NAS / Router untuk sinkron</label>
-              <select id="mikrotik_nas_id" name="mikrotik_nas_id">
-                <option value="">— cocokkan otomatis —</option>
-                <% nasList.forEach(function (n) { %>
-                  <option value="<%= n.id %>" <%= String(s.mikrotik_nas_id) === String(n.id) ? 'selected' : '' %>><%= n.nama %><%= n.host ? ' (' + n.host + ')' : '' %></option>
-                <% }); %>
-              </select>
-              <small>Kredensial (user/password API) diambil dari data NAS ini.</small>
-            </div>
-          </div>
-          <div class="form-aksi">
-            <button class="btn btn-utama" type="submit">💾 Simpan Pengaturan Router</button>
-          </div>
-        </form>
-
-        <div class="form-aksi antar-blok">
-          <form method="post" action="<%= base %>/pengaturan/router-uji" style="display:inline">
-            <button class="btn" type="submit">🔌 Uji koneksi API router</button>
-          </form>
-          <form method="post" action="<%= base %>/pengaturan/router-sinkron" style="display:inline"
-                data-konfirmasi="Buat/samakan SEMUA paket (profil PPP) dan SEMUA akun PPPoE (secret) ke router?">
-            <button class="btn" type="submit">🔄 Sinkronkan Semua ke Router</button>
-          </form>
-          <form method="post" action="<%= base %>/pengaturan/router-sinkron" style="display:inline"
-                data-konfirmasi="Sinkron PAKSA: menimpa nilai di router (password &amp; profil) dengan data aplikasi?">
-            <input type="hidden" name="paksa" value="1">
-            <button class="btn" type="submit">⤵️ Sinkron paksa (timpa router)</button>
-          </form>
-          <form method="post" action="<%= base %>/pengaturan/router-tarik-sesi" style="display:inline">
-            <button class="btn" type="submit">📡 Tarik sesi sekarang</button>
-          </form>
-        </div>
-
-        <div class="petunjuk antar-blok">
-          <b>Cara kerjanya:</b> kredensial API diambil dari data NAS/Router (menu NAS / Router), bukan disimpan
-          dua kali di sini. Akun PPPoE yang dibuat atau diubah di aplikasi otomatis ditulis ke
-          <code>/ppp/secret</code> (username, password, profil, komentar) dan Paket Internet menjadi
-          <code>/ppp/profile</code> (nama profil = nama paket, rate limit dari kolom kecepatan).
-          Menghapus akun di aplikasi menawarkan pula penghapusan secret-nya di router.
-        </div>
-      </div>
-    </section>
-
-    <section class="kartu">
-      <div class="kepala-kartu"><h2>Token API Laporan Sesi</h2></div>
-      <div class="isi-kartu">
-        <div class="petunjuk">
-          Dipakai skrip/router untuk mengirim laporan sesi online lewat
-          <code>POST <%= base %>/api/sesi/lapor</code> (jalur cadangan bila API MikroTik tidak dipakai).
-        </div>
-        <div class="form-aksi antar-blok">
-          <code><%= s.api_token || '(belum dibuat)' %></code>
-          <form method="post" action="<%= base %>/pengaturan/token-baru" style="display:inline">
-            <button class="btn btn-kecil" type="submit">Buat token baru</button>
-          </form>
-        </div>
-      </div>
-    </section>
-  </div>
-<% } %>
-
 <% if (bagian === 'wa') { %>
   <div class="grid grid-2">
     <section class="kartu">
@@ -425,6 +282,7 @@
             <label for="bayar_penyedia">Penyedia</label>
             <select id="bayar_penyedia" name="bayar_penyedia">
               <option value="manual" <%= s.bayar_penyedia === 'manual' ? 'selected' : '' %>>Manual — transfer + unggah bukti, admin memverifikasi</option>
+              <option value="duitku" <%= s.bayar_penyedia === 'duitku' ? 'selected' : '' %>>Duitku — halaman pembayaran (pelanggan pilih sendiri: QRIS/VA/dll)</option>
               <option value="tripay" <%= s.bayar_penyedia === 'tripay' ? 'selected' : '' %>>Tripay</option>
               <option value="midtrans" <%= s.bayar_penyedia === 'midtrans' ? 'selected' : '' %>>Midtrans (Snap)</option>
             </select>
@@ -438,11 +296,11 @@
           </div>
           <div class="form-dua">
             <div class="form-baris">
-              <label for="bayar_merchant">Merchant code (Tripay)</label>
+              <label for="bayar_merchant">Merchant code (Tripay/Duitku)</label>
               <input type="text" id="bayar_merchant" name="bayar_merchant" value="<%= s.bayar_merchant || '' %>">
             </div>
             <div class="form-baris">
-              <label for="bayar_api_key">API key / Server key</label>
+              <label for="bayar_api_key">API key Duitku / API key Tripay / Server key Midtrans</label>
               <input type="text" id="bayar_api_key" name="bayar_api_key" placeholder="<%= s.bayar_api_key ? 'sudah diisi' : '' %>">
             </div>
           </div>
@@ -452,6 +310,13 @@
             <label style="display:flex;gap:8px;align-items:center;font-weight:400;margin-top:6px">
               <input type="checkbox" name="bayar_kunci_kosong" value="1" style="width:auto"> Hapus semua kunci di atas
             </label>
+          </div>
+          <div class="form-baris">
+            <label for="bayar_metode">Metode yang diminta ke Duitku</label>
+            <input type="text" id="bayar_metode" name="bayar_metode" value="<%= s.bayar_metode || 'QRIS' %>" placeholder="QRIS">
+            <small>Kode metode Duitku (mis. <code>QRIS</code>, <code>VC</code>, <code>BR</code>). Dikosongkan
+              berarti pelanggan memilih sendiri metodenya di halaman pembayaran Duitku — cara ini paling
+              aman karena pelanggan melihat semua pilihan yang aktif di akun Anda.</small>
           </div>
           <div class="form-baris">
             <label for="bayar_instruksi">Instruksi pembayaran manual</label>
@@ -468,6 +333,7 @@
           callback tanpa tanda tangan sah ditolak.</p>
         <dl class="rincian">
           <div class="rincian-baris"><dt>Tripay</dt><dd><code>POST /callback/bayar/tripay</code></dd></div>
+          <div class="rincian-baris"><dt>Duitku</dt><dd><code>POST /callback/bayar/duitku</code></dd></div>
           <div class="rincian-baris"><dt>Midtrans</dt><dd><code>POST /callback/bayar/midtrans</code></dd></div>
         </dl>
         <div class="petunjuk antar-blok">
@@ -475,62 +341,12 @@
           Verifikasi bukti oleh admin: <a href="<%= base %>/pembayaran-online">Pembayaran Online</a>
         </div>
         <div class="petunjuk antar-blok huruf-kecil">
-          <b>Jujur:</b> Tripay &amp; Midtrans baru diuji dengan server tiruan (tanda tangan dihitung ulang),
-          belum dengan kredensial asli. Gunakan mode sandbox lebih dulu.
+          <b>Jujur:</b> Duitku, Tripay &amp; Midtrans baru diuji dengan server tiruan (tanda tangan
+          dihitung ulang), belum dengan kredensial asli. Gunakan mode sandbox lebih dulu.
         </div>
       </div>
     </section>
 
-    <%/* Payment Gateway untuk LISENSI dipindah ke sini (permintaan user 17 Des 2026:
-         "di pengaturan integrasi bagian payment gateway pindah ke pembayaran online supaya
-          tidak bingung, ganti judul dengan payment gateway").
-         Formnya TETAP mengirim `bagian=integrasi` karena kunci `gateway_*` disimpan oleh
-         handler bagian integrasi (BAGIAN.integrasi di src/routes/pengaturan.js). */%>
-    <section class="kartu">
-      <div class="kepala-kartu"><h2>Pembayaran Online – Perpanjangan Lisensi</h2></div>
-      <div class="isi-kartu">
-        <p class="huruf-kecil" style="margin:0 0 12px">
-          Gateway ini <b>hanya</b> untuk pembayaran <b>lisensi aplikasi</b> (pembeli membayar ke penjual).
-          Pembayaran pelanggan Anda diatur di kartu atas halaman ini.
-        </p>
-        <form class="form" method="post" action="<%= base %>/pengaturan/simpan">
-          <input type="hidden" name="bagian" value="integrasi">
-          <div class="form-tiga">
-            <div class="form-baris">
-              <label for="gateway_aktif">Status</label>
-              <select id="gateway_aktif" name="gateway_aktif">
-                <option value="0" <%= String(s.gateway_aktif) === '0' ? 'selected' : '' %>>Nonaktif (pembayaran manual)</option>
-                <option value="1" <%= String(s.gateway_aktif) === '1' ? 'selected' : '' %>>Aktif</option>
-              </select>
-            </div>
-            <div class="form-baris">
-              <label for="gateway_jenis">Penyedia</label>
-              <select id="gateway_jenis" name="gateway_jenis">
-                <% ['tripay', 'duitku', 'manual'].forEach(function (g) { %>
-                  <option value="<%= g %>" <%= s.gateway_jenis === g ? 'selected' : '' %>><%= g %></option>
-                <% }); %>
-              </select>
-            </div>
-            <div class="form-baris">
-              <label for="gateway_mode">Mode</label>
-              <select id="gateway_mode" name="gateway_mode">
-                <option value="sandbox" <%= s.gateway_mode === 'sandbox' ? 'selected' : '' %>>Sandbox</option>
-                <option value="production" <%= s.gateway_mode === 'production' ? 'selected' : '' %>>Production</option>
-              </select>
-            </div>
-          </div>
-          <div class="form-baris"><label for="gateway_merchant">Merchant code</label><input type="text" id="gateway_merchant" name="gateway_merchant" value="<%= s.gateway_merchant %>"></div>
-          <div class="form-baris"><label for="gateway_api_key">API key</label><input type="text" id="gateway_api_key" name="gateway_api_key" value="<%= s.gateway_api_key %>"></div>
-          <div class="form-baris"><label for="gateway_private_key">Private key</label><input type="text" id="gateway_private_key" name="gateway_private_key" value="<%= s.gateway_private_key %>"></div>
-          <div class="form-baris"><label for="gateway_url">URL endpoint (opsional)</label><input type="text" id="gateway_url" name="gateway_url" value="<%= s.gateway_url %>"></div>
-          <div class="form-aksi"><button class="btn btn-utama" type="submit">💾 Simpan Payment Gateway</button></div>
-        </form>
-        <div class="petunjuk antar-blok">
-          Saat gateway lisensi nonaktif, perpanjangan dicatat manual oleh penjual.
-          Halaman perpanjangan: <a href="<%= base %>/lisensi-bayar">Perpanjang lisensi</a>.
-        </div>
-      </div>
-    </section>
   </div>
 <% } %>
 
@@ -638,6 +454,18 @@
           <div class="rincian-baris"><dt>Jumlah voucher</dt><dd><%= jumlah.voucher %></dd></div>
           <div class="rincian-baris"><dt>Baris log aktivitas</dt><dd><%= jumlah.log %></dd></div>
         </dl>
+        <%/* Token laporan sesi (jalur cadangan tanpa API MikroTik). Dulu ada di tab Integrasi
+             yang DIHAPUS 18 Des 2026; jangan dihilangkan — endpoint `/api/sesi/lapor` masih
+             dipakai skrip/router. Ditempatkan di sini supaya tidak menambah tab/menu baru. */%>
+        <div class="petunjuk antar-blok huruf-kecil">
+          <b>Token API laporan sesi</b> (cadangan, bila tidak memakai API MikroTik):
+          <code><%= s.api_token || '(belum dibuat)' %></code>
+          <form method="post" action="<%= base %>/pengaturan/token-baru" style="display:inline">
+            <button class="btn btn-kecil" type="submit">Buat token baru</button>
+          </form>
+          <div>Dipakai skrip/router: <code>POST <%= base %>/api/sesi/lapor</code> dengan header
+            <code>x-api-token</code>.</div>
+        </div>
       </div>
     </section>
     <%/* Kartu "Cadangan & Pemeliharaan" DIHAPUS (permintaan user 17 Des 2026:

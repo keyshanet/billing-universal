@@ -126,7 +126,7 @@ Masuk sebagai admin → **Pengaturan**:
 | Identitas & Tampilan | Nama aplikasi, slogan, logo, warna utama, nama/alamat perusahaan, WhatsApp & email admin, teks footer |
 | Billing | Awalan nomor invoice & kode member, jatuh tempo bawaan, denda & PPN (acuan) |
 | Pembayaran | Rekening/QRIS dan petunjuk pembayaran (tampil di invoice & portal pelanggan) |
-| Integrasi | Kredensial API MikroTik, payment gateway, token API laporan sesi |
+| NAS / Router | Kredensial API MikroTik + setelan sinkron (tulis secret/profil, tarik sesi, jeda); token API laporan sesi ada di Pengaturan → Sistem |
 | Template Pesan | Isi pesan tagihan/pembayaran/voucher yang dipakai tombol WhatsApp |
 | Sistem | Informasi versi, ukuran database, jumlah data, cara cadangan |
 
@@ -141,7 +141,7 @@ Aplikasi login sendiri ke router lewat **API RouterOS (port 8728)** — tanpa sk
 1. **NAS / Router** → tambah perangkat (host/IP, port 8728, user & password API) — pengguna API
    di router perlu policy `api,read,write,test`.
 2. Tekan **🔌 Uji koneksi & login API** untuk memastikan aplikasi benar-benar bisa masuk.
-3. **Pengaturan → Integrasi → Sinkron ke Router MikroTik**: nyalakan
+3. **NAS / Router → Sinkron API MikroTik**: nyalakan
    *"Buat/samakan akun PPPoE & Paket Internet ke router"* (satu arah: aplikasi → router) dan
    *"Ambil status online/offline pelanggan langsung dari router"*.
 4. Tekan **🔄 Sinkronkan Semua ke Router** sekali untuk membuat seluruh PPP secret & profil PPP
@@ -161,7 +161,7 @@ Setelah itu:
 Panduan rinci termasuk pemecahan masalah: **docs/INTEGRASI-MIKROTIK.md**.
 
 Bila router tidak memakai MikroTik (atau API tidak bisa dibuka), status sesi tetap bisa diisi lewat
-jalur cadangan: skrip lapor `POST /api/sesi/lapor` dengan token API dari Pengaturan → Integrasi,
+jalur cadangan: skrip lapor `POST /api/sesi/lapor` dengan token API dari Pengaturan → Sistem,
 atau pencatatan manual di menu **Sesi**.
 
 ---
@@ -221,7 +221,7 @@ sudo systemctl start billing
 | Halaman terbuka tanpa gaya (CSS) | Proksi tidak meneruskan permintaan aset; pastikan seluruh jalur diproksikan ke satu port |
 | Login gagal padahal password benar | Password bersifat peka huruf besar/kecil; gunakan tombol 👁 untuk memeriksa isian, atau minta admin mereset dari menu Pengguna |
 | Angka online selalu 0 | Sinkron router belum dinyalakan (bagian 6), kredensial API salah, atau router tidak membuka port 8728 (uji dari server: `nc -vz IP-ROUTER 8728`) |
-| Akun dibuat di aplikasi tetapi tidak ada di router | Saklar *sinkron tulis* mati, atau sinkron gagal — lihat pesan galat di Pengaturan → Integrasi dan tekan 🔌 Uji koneksi |
+| Akun dibuat di aplikasi tetapi tidak ada di router | Saklar *sinkron tulis* mati, atau sinkron gagal — lihat pesan galat di NAS / Router dan tekan 🔌 Uji koneksi |
 | Semua pelanggan tiba-tiba tampak offline | Penarikan gagal berkali-kali (router mati) melewati tenggang sesi beku. Cek pesan galat; pulih otomatis begitu router terjangkau. Sesi lama sengaja tidak langsung ditutup |
 | Pelanggan tidak bisa mengakses portal | Tambahkan akun pengguna dengan peran `pelanggan` dan email yang sama dengan data member |
 | Data hilang setelah ganti server | Folder `data/` belum ikut disalin |

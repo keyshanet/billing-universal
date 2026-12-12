@@ -9,6 +9,7 @@ const os = require('os');
 
 const PORT = Number(process.env.PORT || 3999);
 const DIR = path.join(os.tmpdir(), `bu-uji-${Date.now()}`);
+const { beriLisensi } = require('./bantu');
 const DB = path.join(DIR, 'billing.db');
 fs.mkdirSync(DIR, { recursive: true });
 
@@ -85,6 +86,9 @@ function dbUji() {
 }
 
 async function main() {
+  // Aplikasi WAJIB berlisensi (mode uji coba sudah dihapus 18 Des 2026): beri lisensi aktif
+  // lebih dulu, kalau tidak seluruh halaman akan dijawab 402 oleh penjaga lisensi.
+  beriLisensi(DB);
   const anak = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
     env: { ...process.env, PORT: String(PORT), DB_PATH: DB, MEDIA_LOKAL: '1' },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -284,10 +288,11 @@ async function main() {
     }
 
     console.log('\n6. API laporan sesi & pengaturan');
-    res = await minta('/pengaturan?bagian=integrasi');
+    // Token laporan sesi sekarang di Pengaturan → Sistem (tab Integrasi dihapus 18 Des 2026).
+    res = await minta('/pengaturan?bagian=sistem');
     html = await teks(res);
     const token = (html.match(/<code>([a-f0-9]{32})<\/code>/) || [])[1];
-    cek('token API tersedia di pengaturan', Boolean(token));
+    cek('token API tersedia di Pengaturan → Sistem', Boolean(token));
     res = await minta('/api/sesi/lapor', { json: { sesi: [{ username: 'budi01', ip: '10.10.0.2', rx: 1000, tx: 2000, uptime: 60 }] }, headers: { 'x-api-token': token } });
     const jawab = await res.json();
     cek('lapor sesi diterima', res.status === 200 && jawab.ok && jawab.baru === 1, JSON.stringify(jawab));

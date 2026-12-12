@@ -1,5 +1,6 @@
 'use strict';
-// Pengaturan aplikasi: identitas/branding, billing, pembayaran, integrasi, template pesan.
+// Pengaturan aplikasi: identitas/branding, billing, pembayaran, WhatsApp, bayar online, ACS,
+// template pesan, sistem. Bagian "integrasi" sudah DIHAPUS (18 Des 2026) — pindah ke /nas.
 // Semua isian di sini BISA diubah pemilik aplikasi (pembeli) tanpa menyentuh kode.
 const express = require('express');
 const multer = require('multer');
@@ -27,16 +28,17 @@ const BAGIAN = {
   billing: ['mata_uang', 'prefix_invoice', 'prefix_pelanggan', 'jatuh_tempo_default', 'denda_persen',
     'ppn_persen', 'tagihan_otomatis_hari'],
   pembayaran: ['info_pembayaran', 'rekening'],
-  integrasi: ['mikrotik_host', 'mikrotik_port', 'mikrotik_user', 'mikrotik_password', 'mikrotik_nas_id',
-    'gateway_aktif', 'gateway_jenis', 'gateway_mode', 'gateway_merchant', 'gateway_api_key',
-    'gateway_private_key', 'gateway_url'],
+  // Bagian `integrasi` TIDAK ADA lagi (18 Des 2026): kredensial perangkat ada di kartu NAS,
+  // setelan sinkron di bagian `router` (form-nya di /nas), dan `gateway_*` (lisensi) sudah
+  // dihapus. Kunci `mikrotik_host/port/user/password` hanya dibaca sebagai cadangan lama —
+  // jangan dihidupkan kembali sebagai isian di Pengaturan.
   router: ['router_sinkron_aktif', 'router_sesi_otomatis', 'router_sesi_interval', 'router_sesi_basi_menit',
     'mikrotik_nas_id'],
   template: ['pesan_tagihan', 'pesan_pembayaran', 'pesan_voucher', 'login_catatan', 'payung_hukum'],
   wa: ['wa_otomatis_aktif', 'wa_penyedia', 'wa_api_url', 'wa_token', 'wa_pengirim',
     'wa_otomatis_tagihan', 'wa_otomatis_bayar', 'wa_otomatis_pengingat', 'wa_pengingat_hari', 'wa_jam_kirim'],
   bayar: ['bayar_aktif', 'bayar_penyedia', 'bayar_mode', 'bayar_merchant', 'bayar_api_key',
-    'bayar_private_key', 'bayar_instruksi'],
+    'bayar_private_key', 'bayar_metode', 'bayar_instruksi'],
   acs: ['acs_aktif', 'acs_url', 'acs_user', 'acs_password', 'acs_timeout'],
 };
 
@@ -46,7 +48,6 @@ const CENTANG = {
   wa: ['wa_otomatis_aktif', 'wa_otomatis_tagihan', 'wa_otomatis_bayar', 'wa_otomatis_pengingat'],
   bayar: ['bayar_aktif'],
   acs: ['acs_aktif'],
-  integrasi: ['gateway_aktif'],
   router: ['router_sinkron_aktif', 'router_sesi_otomatis'],
 };
 
@@ -61,8 +62,7 @@ function ambilBagian(bagian, body) {
   const kunci = BAGIAN[bagian];
   if (!kunci) return {};
   const hasil = {};
-  const rahasia = ['mikrotik_password', 'gateway_api_key', 'gateway_private_key',
-    'wa_token', 'bayar_api_key', 'bayar_private_key', 'acs_password'];
+  const rahasia = ['mikrotik_password', 'wa_token', 'bayar_api_key', 'bayar_private_key', 'acs_password'];
   for (const k of kunci) {
     if (!Object.prototype.hasOwnProperty.call(body, k)) continue;
     const nilai = String(body[k] ?? '').trim();
@@ -76,11 +76,16 @@ function ambilBagian(bagian, body) {
 }
 
 router.get('/pengaturan', requireLogin, requireRole('admin'), (req, res) => {
-  const bagian = ['identitas', 'billing', 'pembayaran', 'integrasi', 'wa', 'bayar', 'acs', 'template', 'sistem']
+  // CATATAN (18 Des 2026): bagian "integrasi" DIHAPUS dari daftar tab (permintaan user:
+  // "menu integrasi hapus saja karna sudah ada nas"). Setelan sinkron router + token laporan
+  // sesi sekarang ada di halaman NAS (`/nas`). Tautan lama `?bagian=integrasi` diarahkan ke sana.
+  if (String(req.query.bagian || '') === 'integrasi') {
+    return res.redirect(`${req.BASE}/nas`);
+  }
+  const bagian = ['identitas', 'billing', 'pembayaran', 'wa', 'bayar', 'acs', 'template', 'sistem']
     .includes(req.query.bagian) ? req.query.bagian : 'identitas';
   const salinan = { ...set.semua() };
-  for (const k of ['mikrotik_password', 'gateway_api_key', 'gateway_private_key',
-    'wa_token', 'bayar_api_key', 'bayar_private_key', 'acs_password']) {
+  for (const k of ['mikrotik_password', 'wa_token', 'bayar_api_key', 'bayar_private_key', 'acs_password']) {
     if (salinan[k]) salinan[k] = tersamar(salinan[k]);
   }
   res.render('pengaturan/index', {
@@ -192,24 +197,16 @@ router.post('/pengaturan/simpan', requireLogin, requireRole('admin'), (req, res)
       return res.redirect(`${req.BASE}/pengaturan?bagian=${bagian}`);
     }
   }
-  if (bagian === 'integrasi') {
-    for (const k of ['mikrotik_port']) {
-      if (data[k] && (Number(data[k]) < 1 || Number(data[k]) > 65535)) {
-        req.flashSimpan('galat', `Port ${k} tidak valid.`);
-        return res.redirect(`${req.BASE}/pengaturan?bagian=${bagian}`);
-      }
-    }
-  }
   if (bagian === 'router') {
     const jeda = Number(data.router_sesi_interval);
     if (!Number.isFinite(jeda) || jeda < 1 || jeda > 60) {
       req.flashSimpan('galat', 'Jeda penarikan sesi harus antara 1 dan 60 menit.');
-      return res.redirect(`${req.BASE}/pengaturan?bagian=integrasi`);
+      return res.redirect(`${req.BASE}/nas`);
     }
     const basi = Number(data.router_sesi_basi_menit);
     if (!Number.isFinite(basi) || basi < 0 || basi > 1440) {
       req.flashSimpan('galat', 'Tenggang sesi basi harus 0–1440 menit (0 = penjaga dimatikan).');
-      return res.redirect(`${req.BASE}/pengaturan?bagian=integrasi`);
+      return res.redirect(`${req.BASE}/nas`);
     }
     // Checkbox tidak terkirim saat tidak dicentang → set eksplisit 0/1.
     data.router_sinkron_aktif = req.body.router_sinkron_aktif ? '1' : '0';
@@ -286,7 +283,7 @@ router.post('/pengaturan/router-uji', requireLogin, requireRole('admin'), async 
     audit.catat(req, 'ROUTER_UJI_GAGAL', e.message);
     req.flashSimpan('galat', `Uji koneksi gagal: ${e.message}`);
   }
-  res.redirect(`${req.BASE}/pengaturan?bagian=integrasi`);
+  res.redirect(`${req.BASE}/nas`);
 });
 
 // ---- Tarik sesi sekarang (tanpa menunggu penjadwal) ----
@@ -294,7 +291,7 @@ router.post('/pengaturan/router-tarik-sesi', requireLogin, requireRole('admin'),
   const hasil = await RouterSync.tarikSesi({ user: req.user, catatLog: true });
   req.flashSimpan(hasil.ok ? 'sukses' : 'galat',
     hasil.ok ? hasil.pesan : `Penarikan sesi gagal: ${hasil.pesan}`);
-  res.redirect(`${req.BASE}/pengaturan?bagian=integrasi`);
+  res.redirect(`${req.BASE}/nas`);
 });
 
 // ---- Sinkronkan semua paket & akun ke router ----
@@ -307,7 +304,7 @@ router.post('/pengaturan/router-sinkron', requireLogin, requireRole('admin'), as
     if (hasil.ringkas.gagal.length) pesan += ` Gagal: ${hasil.ringkas.gagal.slice(0, 2).join('; ')}`;
     req.flashSimpan(hasil.ringkas.gagal.length ? 'galat' : 'sukses', pesan);
   }
-  res.redirect(`${req.BASE}/pengaturan?bagian=integrasi`);
+  res.redirect(`${req.BASE}/nas`);
 });
 
 router.post('/pengaturan/token-baru', requireLogin, requireRole('admin'), (req, res) => {
@@ -315,7 +312,7 @@ router.post('/pengaturan/token-baru', requireLogin, requireRole('admin'), (req, 
   set.simpan({ api_token: token });
   audit.catat(req, 'TOKEN_API_BARU', 'Token API diganti');
   req.flashSimpan('sukses', `Token API baru dibuat: ${token} (salin sekarang, tidak akan ditampilkan lagi di halaman ini).`);
-  res.redirect(`${req.BASE}/pengaturan?bagian=integrasi`);
+  res.redirect(`${req.BASE}/nas`);
 });
 
 module.exports = router;

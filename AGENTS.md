@@ -642,6 +642,101 @@ Uji yang DIHAPUS bersama fiturnya: `test/lisensi.js` (model dua aplikasi sisi pe
 `sessions.pembeli` **dibiarkan** di skema/database lama (menghapus tabel SQLite berisiko) tetapi
 tidak dipakai lagi — jangan menulis kode baru yang membacanya tanpa alasan jelas.
 
+## MODE LISENSI DIHAPUS + DUITKU UNTUK PELANGGAN (18 Des 2026)
+
+Permintaan user (4 poin):
+1. **"mode dan pengaturan lisensi hapus karena aplikasi fokus hanya untuk pembeli dan mode
+   aplikasi wajib ke pembeli"** + **"di menu lisensi cukup kode lisensi saja"**.
+2. **"di pembayaran online perpanjangan lisensi hapus dan tambahkan duitku di pembayaran
+   pelanggan"**.
+3. **"alamat server lisensi saya sudah instal di lokal dan harus menuju ke server lisensi lokal"**.
+
+### 1. Mode & pengaturan lisensi DIHAPUS — selalu `pembeli`
+- `src/lib/lisensi.js` ditulis ulang: `MODE`, `mode()`, `milikSendiri()`, `ujiCoba()`,
+  `pastikanUjiCoba()` **hilang**. `status()` hanya punya keadaan `belum_aktif`, `aktif`,
+  `segera_berakhir`, `tenggang`, `berakhir`. **Tidak ada uji coba dan tidak ada pengecualian**
+  (pilihan user: "ikut aturan pembeli — wajib kode lisensi, terkunci sebelum kode dimasukkan").
+- Migrasi `skemaHandle()` (`src/db.js`) memaksa `lisensi_mode='pembeli'` untuk SEMUA nilai lama
+  (`uji`/`mati`/`pemilik`) dan menghapus pengaruh `lisensi_milik_sendiri` (diset `'0'`).
+  **Konsekuensi yang disengaja: server kantor penjual + instalasi platform ikut terkunci sampai
+  kode lisensi dimasukkan.** Jangan "melunakkan" ini tanpa bertanya.
+- Instalasi baru: terkunci sejak boot. Yang tetap terbuka (daftar `BEBAS` di
+  `src/middleware/lisensi.js`): `/setup`, `/lisensi*`, `/lisensi-berakhir`, `/bayar`, statis,
+  `/logout`. `/login` TETAP terkunci (permintaan lama, jangan diubah).
+- `views/lisensi/index.ejs` + `views/lisensi/berakhir.ejs` **hanya** meminta KODE. Isian mode,
+  masa uji coba, harga, masa bulan, tenggang, "milik saya sendiri", dan alamat server lisensi
+  DIHAPUS dari kedua halaman. `views/setup.ejs` juga tidak lagi menyebut masa uji coba.
+- `POST /lisensi/simpan` **dipertahankan hanya untuk sisi server/dukungan** (menunjuk
+  `lisensi_url`, `harga`, `masa_bulan`, `tenggang`; `mode` selalu dipaksa `pembeli`). Jangan
+  menghidupkan kembali kartu pengaturannya di UI.
+- `views/partials/kepala.ejs`: bilah lisensi hanya untuk `segera_berakhir`/`tenggang`.
+- `server.js` tidak lagi memanggil `pastikanUjiCoba()`; hanya mencatat status kode lisensi ke
+  `data/aplikasi.log`.
+
+### 2. Kartu Payment Gateway lisensi DIHAPUS, Duitku masuk ke pembayaran PELANGGAN
+- Kartu "Pembayaran Online – Perpanjangan Lisensi" di Pengaturan → Pembayaran Online dihapus
+  beserta kunci `gateway_*` (dari `settings.DEFAULT`, `BAGIAN`/`CENTANG`/`rahasia` di
+  `src/routes/pengaturan.js`, dan `statistik.statusIntegrasi()`).
+  **Panel "Payment Gateway" di beranda sekarang membaca `bayar_*` + `GB.siap()`** (gateway
+  pembayaran PELANGGAN), bukan `gateway_*` lagi. Jangan menambahkan kembali `gateway_*`.
+- Duitku ditambahkan di `src/lib/gateway-bayar.js` (`PENYEDIA = ['manual','duitku','tripay','midtrans']`):
+  * `GET metode` → `POST {dasar}/merchant/paymentmethod/getpaymentmethod`, tanda tangan
+    `HMAC_SHA256(merchantcode+amount+datetime, apiKey)`; hasil di-cache 10 menit (`metodeDuitku()`).
+  * transaksi → `POST {dasar}/merchant/v2/inquiry`, `signatureVersion:'2'`, tanda tangan
+    `HMAC_SHA256(merchantCode+merchantOrderId+paymentAmount+email+paymentMethod, apiKey)`;
+    jawaban `paymentUrl` dipakai untuk mengalihkan pelanggan (halaman pembayaran Duitku).
+  * callback `POST /callback/bayar/duitku` (form-urlencoded) diverifikasi
+    `HMAC_SHA256(merchantCode+amount+merchantOrderId, apiKey)`; formula V1 lama
+    `MD5(merchantCode+amount+merchantOrderId+apiKey)` **juga diterima** (keduanya butuh API key),
+    nomor `amount` dipakai APA ADANYA (string) saat menghitung tanda tangan.
+  * Duitku butuh alamat publik untuk `callbackUrl`/`returnUrl` → `alamatPublik(req)` =
+    `protokol://host` + `req.BASE`. Tanpa alamat publik, transaksi ditolak dengan pesan jelas
+    (jangan membuat transaksi yang callback-nya pasti tidak sampai).
+  * `DUITKU_API_URL` (env) menimpa alamat API — **hanya untuk uji/lokal** (uji memakai server
+    Duitku tiruan), bukan fitur antarmuka.
+- Halaman `/bayar/t/:token` menampilkan **pilihan metode** Duitku (dari `metodeDuitku()`);
+  metode kiriman pelanggan divalidasi (kode ≤8 karakter alfanumerik DAN harus ada di daftar
+  aktif) sebelum dikirim ke gateway — jangan pernah meneruskan teks bebas pelanggan.
+  `bayar_metode` di Pengaturan = metode bawaan bila daftar gagal dibaca.
+- **Uji wajib tetap lulus:** `test/fitur-baru.js` bagian **5b** (server Duitku tiruan menghitung
+  ulang tanda tangan; pilihan metode, inquiry, callback sah/palsu, signature V1 MD5).
+
+### 3b. Tab Pengaturan → Integrasi DIHAPUS (18 Des 2026)
+Permintaan user: **"di pengaturan aplikasi universal menu integrasi hapus saja karna sudah ada nas"**.
+- Tab `integrasi` dihapus dari `views/pengaturan/index.ejs` + daftar `bagian` di
+  `src/routes/pengaturan.js` (tautan lama `?bagian=integrasi` DIALIHKAN ke `/nas`).
+  `BAGIAN.integrasi` juga dihapus, jadi isian `mikrotik_host/port/user/password` tidak bisa
+  disimpan lagi dari UI (kunci lama tetap dibaca `router-sync` sebagai cadangan).
+- **Kredensial perangkat** tetap di kartu NAS (`/nas`, sumber utama `router-sync`).
+- **Setelan sinkron** (`router_sinkron_aktif`, `router_sesi_otomatis`, jeda, tenggang,
+  `mikrotik_nas_id`, tombol uji/sinkron/sinkron paksa/tarik sesi) DIPINDAH ke kartu
+  **"Sinkron API MikroTik"** di `/nas` (anchor `#sinkron`). Form-nya TETAP mengirim
+  `bagian=router` — jangan diubah ke `bagian=nas`, kunci `router_*` disimpan handler `router`.
+- **Token API laporan sesi** (`/api/sesi/lapor`) dipindah ke **Pengaturan → Sistem**
+  (kartu Informasi Sistem) — JANGAN ditaruh di halaman NAS: bagian "Lapor Sesi" di NAS sudah
+  dihapus atas permintaan user 16 Des 2026 (`test/hp.js` menjaganya).
+- Tombol pintasan di beranda/Paket/Sesi/PPPoE diarahkan ke `/nas#sinkron`.
+- Uji: `test/visual.js` bagian **3b** (tab Integrasi tidak ada, setelan/tombol ada di NAS,
+  `?bagian=integrasi` dialihkan), `test/smoke.js` + `test/visual.js` mengambil token dari
+  `/pengaturan?bagian=sistem`.
+
+### 3. Alamat server lisensi = server lokal penjual
+- Alamat TIDAK bisa diubah dari UI dan tidak pernah dikirim ke browser. Sumber tunggal:
+  `src/config.js` → `URL_LISENSI` = **`https://lisensi.keyshanet.my.id`** (server lisensi lokal
+  penjual; env `LISENSI_URL` menimpanya), dipakai `settings.DEFAULT.lisensi_url`.
+- Migrasi `src/db.js` mengganti nilai yang PERSIS sama dengan `URL_LISENSI_LAMA`
+  (alamat platform lama) menjadi `URL_LISENSI`. Alamat yang diisi sendiri (mis. IP LAN) TIDAK
+  pernah ditimpa.
+
+### 4. Uji: aplikasi kini TERKUNCI tanpa kode
+Semua uji yang menyalakan aplikasi harus memberi lisensi lebih dulu — helper
+**`test/bantu.js`** (`beriLisensi(dbFile)`, menolak path di luar /tmp) menulis kode + masa berlaku
+setahun ke database uji SEBELUM server dinyalakan. Dipakai `smoke`, `visual`, `hp`, `fitur-baru`,
+`subpath`, `router`. `test/uji-coba.js` ditulis ulang (37 cek) menguji: terkunci by default,
+halaman lisensi hanya kode, aktivasi gagal tidak membuka, aktivasi berhasil membuka, migrasi
+`uji/mati/pemilik` → `pembeli`, penggantian alamat server lisensi, `/pemilik` 404.
+`test/lisensi-server.js` tetap 23 cek (aktivasi + perpanjangan server-ke-server).
+
 ## MODEL TERPUSAT — banyak pembeli, data terpisah (30 Sep 2026 — **DIHAPUS 17 Des 2026**, lihat bagian di atas; disimpan hanya sebagai catatan sejarah)
 Permintaan user: pembeli yang tidak mau pasang sendiri memakai aplikasi terpusat milik penjual, dan
 **datanya tidak boleh tercampur**; login tetap diblokir saat masa berlaku habis.

@@ -167,23 +167,33 @@ function skemaHandle(h) {
   // ---- 17 Des 2026: PERAN & PANEL `pemilik` DIHAPUS -------------------------------
   // Permintaan user: "Hapus akunnya sama sekali supaya terpusat di aplikasi lisensi".
   // Penjualan lisensi + pembeli terpusat sekarang hanya ada di aplikasi `lisensi-7x4q`.
-  //
-  // URUTAN PENTING (jangan dibalik): tandai instalasi sebagai MILIK SENDIRI **sebelum**
-  // akun `pemilik` dihapus. `Lisensi.milikSendiri()` dulu memakai keberadaan akun itu sebagai
-  // tanda server penjual; kalau akun dihapus lebih dulu, server kantor penjual bisa mendadak
-  // terkunci karena lisensi. Aman dijalankan berulang (idempoten).
+  // Aman dijalankan berulang (idempoten).
   try {
-    const adaPemilik = h.prepare("SELECT 1 FROM users WHERE role = 'pemilik' LIMIT 1").get();
-    if (adaPemilik) {
-      h.prepare("INSERT INTO pengaturan (kunci, nilai) VALUES ('lisensi_milik_sendiri', '1') "
-        + 'ON CONFLICT(kunci) DO UPDATE SET nilai = excluded.nilai').run();
-    }
-    // Mode `pemilik` (aplikasi ini jadi server lisensi) tidak ada lagi → 'mati' (tanpa kunci).
-    h.prepare("UPDATE pengaturan SET nilai = 'mati' WHERE kunci = 'lisensi_mode' AND nilai = 'pemilik'").run();
     // Sesi milik akun tersebut dibersihkan lebih dulu, lalu akunnya dihapus.
     h.prepare("DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE role = 'pemilik')").run();
     h.prepare("DELETE FROM users WHERE role = 'pemilik'").run();
   } catch (e) { /* tabel belum ada pada instalasi sangat lama — abaikan */ }
+
+  // ---- 18 Des 2026: MODE LISENSI DIHAPUS — SELALU `pembeli` -------------------------
+  // Permintaan user: "mode dan pengaturan lisensi hapus karena aplikasi fokus hanya untuk
+  // pembeli dan mode aplikasi wajib ke pembeli". Tidak ada lagi mode `uji` (uji coba), `mati`
+  // (tanpa kunci), maupun `pemilik`; sakelar "milik saya sendiri" juga dihapus. Instalasi
+  // LAMA yang nilainya masih mode lama akan langsung menuntut kode lisensi — ini memang
+  // yang diminta (aturan pembeli berlaku untuk semua instalasi, termasuk server penjual).
+  try {
+    h.prepare("UPDATE pengaturan SET nilai = 'pembeli' WHERE kunci = 'lisensi_mode' AND nilai <> 'pembeli'").run();
+    // Penanda lama yang sudah tidak dipakai (jangan dibaca kode baru).
+    h.prepare("UPDATE pengaturan SET nilai = '0' WHERE kunci = 'lisensi_milik_sendiri'").run();
+    // ALAMAT SERVER LISENSI: penjual punya server lisensi sendiri di jaringannya. Hanya nilai
+    // yang PERSIS sama dengan alamat bawaan versi LAMA yang diganti — alamat yang diisi sendiri
+    // oleh penjual/pembeli tidak pernah ditimpa.
+    const lama = require('./config').URL_LISENSI_LAMA || [];
+    const baru = require('./config').URL_LISENSI;
+    if (lama.length && baru) {
+      const ganti = h.prepare('UPDATE pengaturan SET nilai = ? WHERE kunci = ? AND nilai = ?');
+      for (const alamat of lama) ganti.run(baru, 'lisensi_url', alamat);
+    }
+  } catch (e) { /* tabel pengaturan belum ada — abaikan */ }
   return true;
 }
 

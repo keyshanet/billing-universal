@@ -9,7 +9,9 @@
  * "SERVER LISENSI TERPISAH".
  *
  * Yang tersisa di sini hanya kebutuhan instalasi pembeli:
- *   1. halaman `/lisensi` — status masa berlaku, aktivasi kode, mode lisensi;
+ *   1. halaman `/lisensi` — HANYA kode lisensi + status masa berlaku (permintaan user
+ *      18 Des 2026: "di menu lisensi cukup kode lisensi saja"; mode & pengaturan lisensi
+ *      dihapus karena aplikasi selalu mode `pembeli`);
  *   2. `/lisensi/aktifkan` + `/lisensi/cek-sekarang` — bicara ke server lisensi;
  *   3. halaman terkunci `/lisensi-berakhir` (dipakai penjaga lisensi);
  *   4. `/lisensi-bayar` — perpanjangan LOKAL. Browser pembeli TIDAK pernah diarahkan ke
@@ -33,41 +35,27 @@ router.get('/lisensi', (req, res) => {
   res.render('lisensi/index', {
     judul: 'Lisensi Aplikasi',
     lisensi: Lisensi.status(),
-    milikSendiri: Lisensi.milikSendiri(),
-    sidik: Lisensi.sidikApp(),
-    gatewaySiap: require('../lib/gateway-bayar').siap(),
-    gatewayJenis: require('../lib/gateway-bayar').konfig().penyedia,
   });
 });
 
-// Simpan pengaturan lisensi instalasi ini (mode, alamat server, uji coba) — khusus admin.
-router.post('/lisensi/simpan', requireLogin, requireRole('admin'), async (req, res) => {
-  const mode = String(req.body.mode || 'mati');
-  if (!Lisensi.MODE.includes(mode)) {
-    req.flashSimpan('galat', 'Mode lisensi tidak dikenali.');
-    return res.redirect(`${req.BASE}/lisensi`);
-  }
-  const isi = {
-    lisensi_mode: mode,
-    // Instalasi milik penjual sendiri: uji coba & kunci lisensi tidak berlaku (lihat
-    // `Lisensi.milikSendiri()`). Tanpa ini, server kantor penjual ikut menampilkan uji coba.
-    lisensi_milik_sendiri: String(req.body.milik_sendiri || '') === '1' ? '1' : '0',
-    // Alamat server lisensi TIDAK ditampilkan ke pembeli, jadi kolom itu biasanya dikirim
-    // kosong: kosong = jangan ubah (jangan sampai alamat yang sudah benar ikut terhapus).
-    ...(String(req.body.lisensi_url || '').trim()
-      ? { lisensi_url: String(req.body.lisensi_url).trim().replace(/\/+$/, '') }
-      : {}),
-    lisensi_harga: String(h.angka(req.body.harga) || 200000),
-    lisensi_masa_bulan: String(Math.max(1, Number(req.body.masa_bulan) || 12)),
-    lisensi_tenggang_hari: String(Math.max(0, Number(req.body.tenggang) || 0)),
-    lisensi_uji_hari: String(Math.max(1, Math.min(365, Number(req.body.uji_hari) || 14))),
-  };
-  // Tombol "mulai ulang uji coba" (sengaja terpisah & dicatat) — dipakai penjual saat menguji
-  // alur pembeli. Jangan mengosongkan tanggal uji pada setiap penyimpanan biasa.
-  if (String(req.body.uji_reset || '') === '1') isi.lisensi_uji_mulai = '';
+/**
+ * Simpan pengaturan lisensi (TIDAK ADA lagi di antarmuka sejak 18 Des 2026).
+ *
+ * Rute ini dipertahankan HANYA untuk pemasangan/dukungan sisi server (mis. penjual menunjuk
+ * alamat server lisensi saat memasang aplikasi untuk pembeli, atau skrip uji). Yang boleh
+ * berubah hanya alamat server + keterangan harga/masa perpanjangan; MODE selalu `pembeli`.
+ * JANGAN menghidupkan kembali pilihan mode/uji coba di halaman Lisensi.
+ */
+router.post('/lisensi/simpan', requireLogin, requireRole('admin'), (req, res) => {
+  const isi = { lisensi_mode: 'pembeli' };
+  const alamat = String(req.body.lisensi_url || '').trim().replace(/\/+$/, '');
+  if (alamat) isi.lisensi_url = alamat;
+  if (req.body.harga !== undefined) isi.lisensi_harga = String(h.angka(req.body.harga) || 200000);
+  if (req.body.masa_bulan !== undefined) isi.lisensi_masa_bulan = String(Math.max(1, Number(req.body.masa_bulan) || 12));
+  if (req.body.tenggang !== undefined) isi.lisensi_tenggang_hari = String(Math.max(0, Number(req.body.tenggang) || 0));
   set.simpan(isi);
-  require('../lib/audit').catat(req, 'LISENSI_PENGATURAN', `mode ${mode}${isi.lisensi_uji_mulai === '' ? ' (uji coba dimulai ulang)' : ''}`);
-  req.flashSimpan('sukses', `Pengaturan lisensi disimpan (mode: ${mode}).`);
+  require('../lib/audit').catat(req, 'LISENSI_PENGATURAN', 'pengaturan sisi server diperbarui');
+  req.flashSimpan('sukses', 'Pengaturan lisensi sisi server disimpan.');
   res.redirect(`${req.BASE}/lisensi`);
 });
 
@@ -107,7 +95,7 @@ router.get('/lisensi-berakhir', (req, res) => {
  * server lisensi lewat API server-ke-server lalu pembeli hanya melihat tautan gateway.
  */
 function pakaiServerLisensi() {
-  if (Lisensi.mode() !== 'pembeli') return false;     // penjual / tanpa lisensi / uji coba
+  // Mode aplikasi SELALU `pembeli` (18 Des 2026) — cukup pastikan alamat server lisensi ada.
   return Boolean(Lisensi.alamatServer());
 }
 
@@ -164,7 +152,6 @@ router.get('/lisensi-bayar/selesai', async (req, res) => {
 
 /** Pemeriksaan berkala lisensi instalasi ini (dipakai server.js). */
 async function cekBerkala() {
-  if (Lisensi.mode() !== 'pembeli') return { ok: false, pesan: 'Bukan instalasi berlisensi.' };
   const st = Lisensi.status();
   const perlu = st.keadaan === 'berakhir' || st.keadaan === 'tidak_terjangkau' || st.keadaan === 'belum_aktif'
     || (st.sisaHari !== null && st.sisaHari <= 7)

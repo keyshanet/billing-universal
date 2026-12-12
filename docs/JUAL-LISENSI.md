@@ -62,16 +62,16 @@ git clone https://github.com/<akun-anda>/<repo>.git /opt/billing
 cd /opt/billing && npm install --omit=dev && PORT=3005 npm start
 ```
 
-Setelah admin pertama dibuat, aplikasi berjalan di **mode Uji coba** (bawaan **14 hari**;
-ubah di **Lisensi → Masa uji coba (hari)**). Selama masa uji aplikasi bisa dipakai penuh dan
-menampilkan bilah kecil "sisa N hari" di setiap halaman. Setelah habis, aplikasi
-**terkunci sendiri** sampai kode lisensi dimasukkan — dan aktivasi bisa dilakukan dari
-halaman terkunci itu tanpa login.
+Sejak 18 Des 2026 **mode uji coba dihapus**: aplikasi selalu berjalan sebagai instalasi
+**pembeli** yang wajib berlisensi. Instalasi baru langsung terkunci (HTTP 402) dan baru bisa
+dipakai setelah kode lisensi dimasukkan. Halaman `/setup` tetap terbuka supaya admin pertama
+bisa dibuat lebih dulu.
 
-Alamat server lisensi **sudah terisi otomatis** (alamat server lisensi penjual, yaitu aplikasi
-`lisensi-7x4q`) dan **sengaja tidak ditampilkan** di aplikasi pembeli. Pembeli hanya perlu
-menempelkan kode. Bila aktivasi gagal (kode salah/internet mati), mode **tidak berubah** dan
-masa uji tetap berjalan — pembeli tidak langsung kehilangan akses.
+Aktivasi: buka halaman **Lisensi** (bisa tanpa login) → tempel **kode lisensi**. Hanya itu
+isiannya — mode aplikasi, masa uji coba, harga, dan alamat server lisensi tidak lagi muncul di
+antarmuka. Alamat server lisensi diatur di aplikasi (bawaan di `src/config.js`
+`URL_LISENSI`, bisa ditimpa env `LISENSI_URL` saat pemasangan) dan **tidak pernah dikirim ke
+browser**. Bila aktivasi gagal, aplikasi tetap terkunci sampai kode benar-benar diterima.
 
 Pembaruan aplikasi untuk pembeli: **Pengaturan → Sistem → Pembaruan Aplikasi** →
 **Cek pembaruan** → **Perbarui sekarang** (`git pull --ff-only` + `npm install --omit=dev`

@@ -26,6 +26,8 @@ const path = require('path');
 const { chromium } = require('playwright');
 
 const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'bu-hp-'));
+const { beriLisensi } = require('./bantu');
+beriLisensi(path.join(DIR, 'b.db'));
 const PORT = Number(process.env.PORT_HP || 3984);
 
 const UA_HP = 'Mozilla/5.0 (Linux; Android 13; SM-A125F) AppleWebKit/537.36 (KHTML, like Gecko) '

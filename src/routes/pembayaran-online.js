@@ -9,6 +9,9 @@
  *   1. Pelanggan membuka /bayar → mencari tagihannya (nomor invoice / kode / nomor WA).
  *   2. Halaman tagihan → "Bayar online" (manual: transfer + unggah bukti; gateway: tautan).
  *   3. Pembayaran manual diverifikasi admin di /pembayaran-online; gateway lewat callback.
+ *      Khusus Duitku, pelanggan MEMILIH SENDIRI metodenya (QRIS/VA/e-wallet) di halaman
+ *      tagihan: daftar metode aktif diminta ke Duitku (`GB.metodeDuitku()`), lalu kode metode
+ *      yang dipilih dikirim saat membuat transaksi.
  *   4. Semua jalur memanggil `gateway-bayar.selesaikan()` → `tagihan.bayar()` (satu jalur uang).
  */
 const express = require('express');
@@ -44,6 +47,17 @@ function bacaToken(token) {
   if (!m) return null;
   if (tokenTagihan(m[1]) !== String(token)) return null;
   return Number(m[1]);
+}
+
+/**
+ * Alamat publik aplikasi untuk satu permintaan (tanpa garis miring akhir).
+ * Duitku membutuhkan URL callback & URL kembali yang bisa dijangkau dari internet; alamat
+ * ini dibentuk dari host permintaan + awalan subpath platform (`req.BASE`), jadi tetap benar
+ * di alamat platform maupun domain sendiri.
+ */
+function alamatPublik(req) {
+  const dasar = `${req.protocol}://${req.get('host') || ''}`;
+  return `${dasar}${req.BASE || ''}`.replace(/\/+$/, '');
 }
 
 function tagihanPublik(id) {
@@ -83,14 +97,18 @@ router.get('/bayar', (req, res) => {
   });
 });
 
-router.get('/bayar/t/:token', (req, res) => {
+router.get('/bayar/t/:token', async (req, res) => {
   const id = bacaToken(req.params.token);
   const t = id ? tagihanPublik(id) : null;
   if (!t) return res.status(404).render('bayar/tidak-ada', { judul: 'Tagihan tidak ditemukan' });
   const transaksi = db.prepare("SELECT * FROM bayar_online WHERE tagihan_id = ? ORDER BY id DESC LIMIT 5").all(t.id);
+  const konfig = GB.konfig();
+  // Duitku: tampilkan daftar metode AKTIF milik akun ini supaya pelanggan memilih sendiri.
+  // Gagal membaca daftar bukan alasan menutup halaman — tombol bayar tetap ada (metode bawaan).
+  const metode = konfig.penyedia === 'duitku' && GB.siap() ? await GB.metodeDuitku() : [];
   res.render('bayar/detail', {
     judul: `Tagihan ${t.nomor || t.bulan}`, t, transaksi,
-    konfig: GB.konfig(), aktif: GB.siap(), token: req.params.token,
+    konfig, aktif: GB.siap(), token: req.params.token, metode,
     pesan: String(req.query.pesan || '').slice(0, 300),
   });
 });
@@ -104,11 +122,28 @@ router.post('/bayar/t/:token/buat', async (req, res) => {
     return res.redirect(`${kembali}?pesan=${encodeURIComponent('Tagihan ini sudah lunas.')}`);
   }
   const pel = db.prepare('SELECT * FROM pelanggan WHERE id = ?').get(t.pelanggan_id);
-  const hasil = await GB.buatTransaksi({ tagihan: t, pelanggan: pel });
+  const konfig = GB.konfig();
+  // Metode Duitku yang dipilih pelanggan DIVALIDASI dulu: hanya kode pendek alfanumerik, dan
+  // bila daftar metode aktif sudah terbaca, pilihannya harus ada di daftar itu. Jangan pernah
+  // mengirim teks bebas dari pelanggan ke API gateway.
+  let metode = '';
+  if (konfig.penyedia === 'duitku') {
+    const pilih = String(req.body.metode || '').trim().toUpperCase();
+    const daftar = await GB.metodeDuitku();
+    if (pilih && /^[A-Z0-9]{1,8}$/.test(pilih) && (!daftar.length || daftar.some((m) => m.kode === pilih))) {
+      metode = pilih;
+    } else if (daftar.length) {
+      return res.redirect(`${kembali}?pesan=${encodeURIComponent('Silakan pilih metode pembayaran lebih dulu.')}`);
+    }
+  }
+  const hasil = await GB.buatTransaksi({
+    tagihan: t, pelanggan: pel, metode, publik: alamatPublik(req),
+    kembali: `/bayar/t/${encodeURIComponent(req.params.token)}`,
+  });
   if (!hasil.ok) {
     return res.redirect(`${kembali}?pesan=${encodeURIComponent(hasil.pesan)}`);
   }
-  audit.sistem('BAYAR_ONLINE_BUAT', `${t.nomor || t.bulan} (${pel.nama}) ${hasil.penyedia} ${hasil.kode}`);
+  audit.sistem('BAYAR_ONLINE_BUAT', `${t.nomor || t.bulan} (${pel.nama}) ${hasil.penyedia} ${hasil.kode}${metode ? ' ' + metode : ''}`);
   if (hasil.tautan) return res.redirect(hasil.tautan);
   return res.redirect(`${kembali}?pesan=${encodeURIComponent('Silakan transfer, lalu unggah bukti pembayaran di halaman ini.')}`);
 });

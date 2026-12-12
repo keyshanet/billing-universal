@@ -51,11 +51,10 @@ try {
   const ringkas = db.init();
   set.seed();
   if (ringkas && ringkas.pembeli) catatLog(`Database pembeli disiapkan: ${ringkas.pembeli}`);
-  // Instalasi baru (bawaan mode `uji`) mencatat mulai masa uji coba SEKALI di sini, supaya
-  // hitungannya tetap walau aplikasi jarang dibuka. Instalasi `mati` tidak tersentuh.
-  const Lisensi = require('./src/lib/lisensi');
-  const uji = Lisensi.pastikanUjiCoba();
-  if (uji && !uji.belumMulai) catatLog(`Lisensi mode ${Lisensi.mode()}: uji coba ${uji.hari} hari, mulai ${uji.mulai} s/d ${uji.akhir}`);
+  // CATATAN: mode lisensi sudah DIHAPUS (18 Des 2026) — aplikasi selalu berjalan di mode
+  // `pembeli` dan langsung terkunci sampai kode lisensi dimasukkan. Tidak ada lagi pencatatan
+  // mulai masa uji coba di sini.
+  catatLog(`Lisensi: mode pembeli, ${String(set.ambil('lisensi_kode', '') || '').trim() ? 'kode terisi' : 'BELUM ada kode (aplikasi terkunci sampai kode dimasukkan)'}`);
 } catch (e) {
   catatLog(`GAGAL MENYIAPKAN DATABASE: ${e && e.stack ? e.stack : e}`);
   process.exit(1);

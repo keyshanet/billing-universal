@@ -30,7 +30,8 @@ integrasi semuanya bisa diubah oleh pemilik aplikasi dari halaman **Pengaturan**
 | Keuangan | Kas/buku besar (masuk & keluar), rekap kategori, laporan harian/bulanan, export CSV |
 | Pengguna | Admin, operator, reseller, pelanggan — hak akses per peran |
 | Log Aktivitas | Catatan semua tindakan penting + IP |
-| Pengaturan | Identitas & tampilan (logo/warna/nama), billing, pembayaran, integrasi, template pesan, info sistem |
+| Pengaturan | Identitas & tampilan (logo/warna/nama), billing, pembayaran, WhatsApp, bayar online, ACS, template pesan, sistem |
+| NAS / Router | Daftar perangkat + setelan sinkron API MikroTik (tulis secret/profil, tarik sesi, jeda) + token laporan sesi di Pengaturan → Sistem |
 | Lisensi | Masa berlaku tahunan, aktivasi kode, halaman "akun berakhir" saat habis, perpanjangan otomatis lewat payment gateway |
 | Panel Pemilik | Terbitkan lisensi per pembeli, buat akun pembeli **terpusat** (database terpisah), pantau masa berlaku & pemasangan, perpanjang/nonaktifkan, catat pembayaran |
 
@@ -52,8 +53,10 @@ npm start          # port bawaan 3005, bisa diubah: PORT=8080 npm start
 
 Buka `http://IP-SERVER:3005/setup` untuk membuat akun admin pertama.
 
-**Pemasangan dari GitHub (disarankan):** instalasi baru berjalan dalam **masa uji coba**
-(bawaan 14 hari) dan wajib memasukkan **kode lisensi** dari penjual untuk terus dipakai.
+**Pemasangan dari GitHub (disarankan):** aplikasi ini **wajib berlisensi** — tidak ada lagi
+masa uji coba. Instalasi baru langsung menampilkan halaman **Lisensi** dan aplikasi baru bisa
+dipakai setelah **kode lisensi** dari penjual dimasukkan (halaman `/setup` tetap bisa dibuka
+untuk membuat admin pertama).
 Pembaruan berikutnya cukup satu klik di **Pengaturan → Sistem → Pembaruan Aplikasi**
 (`git pull` + `npm install` otomatis; database di `data/` tidak pernah tersentuh).
 Panduan: **[docs/PASANG-GITHUB.md](docs/PASANG-GITHUB.md)**.
@@ -92,10 +95,10 @@ npm run test:lisensi  # lisensi & perpanjangan (dua aplikasi: server lisensi + i
 npm run test:visual   # uji tampilan dengan browser sungguhan
 npm run test:subpath  # memastikan link/aset benar saat dipasang di subfolder
 npm run test:semua    # semuanya
-npm run test:fitur    # WhatsApp, bayar online + callback Tripay, peta, ACS (server tiruan)
+npm run test:fitur    # WhatsApp, bayar online (manual/Duitku/Tripay) + callback, peta, ACS
 npm run test:tenant   # multi-tenant: 2 akun di 1 server, kunci per akun, perpanjangan per tahun
 npm run test:hp       # tampilan HP gaya aplikasi (hp.css terpisah, web tidak berubah)
-npm run test:uji      # mode uji coba lisensi (terkunci otomatis setelah masa uji)
+npm run test:uji      # lisensi wajib: terkunci tanpa kode, terbuka setelah kode aktif
 npm run test:pembaruan # pembaruan dari Git (git pull) memakai repo sungguhan
 npm run ikon          # buat ulang ikon aplikasi
 ```
@@ -142,7 +145,7 @@ Panduan langkah demi langkah: **[docs/JUAL-LISENSI.md](docs/JUAL-LISENSI.md)**.
 - **Integrasi MikroTik sudah aktif lewat API RouterOS (port 8728):** akun PPPoE yang dibuat/diubah
   di aplikasi otomatis ditulis sebagai PPP secret di router (username, password, profil, komentar),
   Paket Internet menjadi profil PPP + rate limit, dan status online/offline pelanggan ditarik
-  berkala dari `/ppp/active`. Nyalakan di **Pengaturan → Integrasi**. Rincian & pemecahan masalah:
+  berkala dari `/ppp/active`. Nyalakan di **NAS / Router → Sinkron API MikroTik**. Rincian & pemecahan masalah:
   `docs/INTEGRASI-MIKROTIK.md`.
 - Jalur cadangan tanpa API tetap ada: `POST /api/sesi/lapor` (token) atau pencatatan sesi manual.
 - **Multi-tenant (satu server, banyak akun) sudah tersedia** — tidak perlu memasang aplikasi di

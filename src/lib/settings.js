@@ -61,11 +61,12 @@ const DEFAULT = {
   wa_terakhir_pengingat: '',
   // ---- Bayar online pelanggan (tagihan) ----
   bayar_aktif: '0',
-  bayar_penyedia: 'manual',             // manual | tripay | midtrans
+  bayar_penyedia: 'manual',             // manual | tripay | duitku | midtrans
   bayar_mode: 'sandbox',
-  bayar_merchant: '',
-  bayar_api_key: '',
-  bayar_private_key: '',
+  bayar_merchant: '',                   // merchant code (Tripay & Duitku)
+  bayar_api_key: '',                    // API key Tripay / API key Duitku / server key Midtrans
+  bayar_private_key: '',                // private key Tripay
+  bayar_metode: 'QRIS',                 // metode bawaan yang diminta ke Duitku (pelanggan tetap bisa pilih di halaman Duitku)
   bayar_instruksi: 'Transfer sesuai nominal tagihan ke rekening yang tertera, lalu unggah bukti pembayaran di halaman ini.',
   // ---- ACS (GenieACS) ----
   acs_aktif: '0',
@@ -74,33 +75,18 @@ const DEFAULT = {
   acs_password: '',
   acs_timeout: '8000',
   acs_terakhir: '',
-  gateway_aktif: '0',
-  gateway_jenis: 'tripay',              // tripay | duitku | manual
-  gateway_mode: 'sandbox',
-  gateway_merchant: '',
-  gateway_api_key: '',
-  gateway_private_key: '',
-  gateway_url: '',
-  // Lisensi aplikasi (jual tahunan ke pembeli)
-  // BAWAAN `uji`: instalasi baru (mis. hasil `git clone` dari GitHub) langsung berjalan dalam
-  // masa uji coba, lalu terkunci sendiri dan menuntut kode lisensi. Instalasi lama/instalasi
-  // penjual sudah menyimpan nilainya sendiri di database (`mati`/`pemilik`) sehingga TIDAK
-  // terpengaruh perubahan bawaan ini.
-  lisensi_mode: 'uji',                  // uji | mati | pemilik (server lisensi) | pembeli (berlisensi)
-  lisensi_kode: '',                     // kode aktivasi instalasi ini
-  lisensi_url: 'https://amir88.vibecoder.co.id/lisensi-7x4q',
-                                        // alamat SERVER LISENSI TERPISAH milik penjual (aplikasi
-                                        // `lisensi-7x4q`). Alamat ini SENGAJA tidak ditampilkan di
-                                        // antarmuka pembeli (permintaan user 17 Des 2026: "hanya
-                                        // pemilik yang tahu alamat webnya"); perpanjangan dilakukan
-                                        // lewat API server-ke-server (`Lisensi.perpanjangLewatServer`).
-                                        // Pembeli cukup memasukkan KODE lisensi.
-  lisensi_uji_hari: '14',               // lama masa uji coba (hari) sebelum instalasi terkunci
-  lisensi_uji_mulai: '',                // tanggal mulai uji coba (diisi otomatis saat pertama dijalankan)
-  // '1' = instalasi MILIK PENJUAL SENDIRI: uji coba & kunci lisensi tidak berlaku di sini
-  // (lihat `Lisensi.milikSendiri()`). Diisi lewat centang di halaman Lisensi; juga otomatis
-  // dianggap '1' bila ada akun ber-peran `pemilik` atau sudah ada lisensi yang diterbitkan.
-  lisensi_milik_sendiri: '0',
+  // ---- Lisensi aplikasi (instalasi ini WAJIB berlisensi) ----
+  // Sejak 17 Des 2026 aplikasi ini HANYA sisi pembeli: mode selalu `pembeli`, tidak ada lagi
+  // mode uji coba / tanpa lisensi / milik sendiri, dan pengaturannya tidak ditampilkan di
+  // antarmuka (halaman Lisensi hanya meminta KODE). Instalasi baru langsung terkunci sampai
+  // kode lisensi dari penjual dimasukkan.
+  lisensi_mode: 'pembeli',              // selalu 'pembeli' (dipaksa migrasi `src/db.js`)
+  lisensi_kode: '',                     // kode aktivasi instalasi ini (satu-satunya isian di halaman Lisensi)
+  lisensi_url: require('../config').URL_LISENSI,
+                                        // alamat SERVER LISENSI milik penjual. TIDAK ditampilkan di
+                                        // antarmuka dan tidak pernah dikirim ke browser; alamat ini
+                                        // diatur lewat kode/LISENSI_URL, bukan UI. Perpanjangan
+                                        // memakai API server-ke-server (`Lisensi.perpanjangLewatServer`).
   lisensi_berlaku_sampai: '',           // hasil cek terakhir dari server lisensi
   lisensi_cek_terakhir: '',
   lisensi_nama_pembeli: '',
@@ -111,6 +97,7 @@ const DEFAULT = {
   pembaruan_komit_terbaru: '',          // komit terbaru di server (hasil "Periksa Update")
   pembaruan_ketinggalan: '',            // jumlah komit yang belum terpasang
   pembaruan_perlu_mulai_ulang: '0',     // '1' = kode sudah diperbarui, aplikasi perlu dijalankan ulang
+  // Keterangan halaman perpanjangan + masa tenggang. TIDAK bisa diubah dari antarmuka lagi.
   lisensi_harga: '200000',
   lisensi_masa_bulan: '12',
   lisensi_tenggang_hari: '7',           // masa tenggang bila server lisensi tidak terjangkau

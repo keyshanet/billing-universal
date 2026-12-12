@@ -16,9 +16,18 @@ const Database = require('better-sqlite3');
 
 const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'bu-fitur-'));
 const DB = path.join(DIR, 'uji.db');
+// DB_PATH juga dipakai PROSES UJI ini sendiri saat menghitung token halaman bayar
+// (`tokenTagihan` memakai kunci dari database yang sama). Tanpa ini, modul aplikasi yang
+// di-require dari uji akan membuka data/billing.db yang sebenarnya.
+process.env.DB_PATH = DB;
+const { beriLisensi } = require('./bantu');
+beriLisensi(DB);
 const PORT = Number(process.env.PORT_FITUR || 3996);
 const PORT_WA = Number(process.env.PORT_WA_UJI || 3994);
 const PORT_ACS = Number(process.env.PORT_ACS_UJI || 3995);
+const PORT_DUITKU = Number(process.env.PORT_DUITKU_UJI || 3993);
+// Aplikasi memakai alamat API Duitku ini (uji memakai server Duitku tiruan).
+process.env.DUITKU_API_URL = `http://127.0.0.1:${PORT_DUITKU}`;
 
 let lulus = 0; let gagal = 0;
 function cek(nama, kondisi, tambahan = '') {
@@ -31,6 +40,8 @@ const waMasuk = [];
 let waServer = null;
 const acsTugas = [];
 let acsServer = null;
+const duitkuMasuk = [];
+let duitkuServer = null;
 
 function badan(req) {
   return new Promise((resolve) => {
@@ -82,6 +93,56 @@ function mulaiAcs() {
     res.end('{}');
   });
   return new Promise((r) => acsServer.listen(PORT_ACS, '127.0.0.1', r));
+}
+
+/**
+ * Duitku tiruan: /merchant/paymentmethod/getpaymentmethod & /merchant/v2/inquiry.
+ * Tanda tangan dihitung ULANG di sini (di luar aplikasi) supaya rumus HMAC-SHA256 benar-benar
+ * diuji — bukan sekadar "server menjawab apa saja".
+ */
+function mulaiDuitku() {
+  duitkuServer = http.createServer(async (req, res) => {
+    const isi = await badan(req);
+    let json = null;
+    try { json = JSON.parse(isi); } catch (e) { /* diabaikan */ }
+    duitkuMasuk.push({ url: req.url, body: json });
+    res.setHeader('content-type', 'application/json');
+    if (req.url === '/merchant/paymentmethod/getpaymentmethod') {
+      const harap = crypto.createHmac('sha256', 'DK-API-UJI')
+        .update(`${json.merchantcode}${json.amount}${json.datetime}`).digest('hex');
+      if (String(json.signature || '') !== harap) {
+        res.statusCode = 400;
+        return res.end(JSON.stringify({ responseCode: '02', responseMessage: 'Wrong Signature' }));
+      }
+      return res.end(JSON.stringify({
+        responseCode: '00',
+        responseMessage: 'SUCCESS',
+        paymentFee: [
+          { paymentMethod: 'QRIS', paymentName: 'QRIS', paymentImage: 'https://img/qris.png', totalFee: '0' },
+          { paymentMethod: 'VA', paymentName: 'MAYBANK VA', paymentImage: 'https://img/va.png', totalFee: '0' },
+        ],
+      }));
+    }
+    if (req.url === '/merchant/v2/inquiry') {
+      const harap = crypto.createHmac('sha256', 'DK-API-UJI')
+        .update(`${json.merchantCode}${json.merchantOrderId}${json.paymentAmount}${json.email}${json.paymentMethod}`)
+        .digest('hex');
+      if (String(json.signature || '') !== harap || String(json.signatureVersion) !== '2') {
+        res.statusCode = 400;
+        return res.end(JSON.stringify({ statusCode: '02', statusMessage: 'Wrong Signature' }));
+      }
+      return res.end(JSON.stringify({
+        merchantCode: json.merchantCode,
+        reference: `DKREF-${json.merchantOrderId}`,
+        paymentUrl: `http://127.0.0.1:${PORT_DUITKU}/topup/topupdirectv2.aspx?ref=${json.merchantOrderId}`,
+        statusCode: '00',
+        statusMessage: 'SUCCESS',
+      }));
+    }
+    res.statusCode = 404;
+    res.end('{}');
+  });
+  return new Promise((r) => duitkuServer.listen(PORT_DUITKU, '127.0.0.1', r));
 }
 
 /* --------------------------------------------------------------- aplikasi */
@@ -255,6 +316,74 @@ async function main() {
     cek('tagihan tidak berubah oleh callback palsu', tghCb2.status === 'lunas' && Number(tghCb2.dibayar) === Number(tghBaru.nominal),
       `${tghCb2.status} ${tghCb2.dibayar}`);
 
+    console.log('5b. Pembayaran Duitku (pelanggan pilih metode sendiri)');
+    await mulaiDuitku();
+    await minta('/pengaturan/simpan', {
+      form: {
+        bagian: 'bayar', bayar_aktif: '1', bayar_penyedia: 'duitku',
+        bayar_merchant: 'D0001', bayar_api_key: 'DK-API-UJI', bayar_mode: 'sandbox', bayar_metode: 'QRIS',
+      },
+    });
+    // Tagihan baru untuk pembayaran Duitku.
+    await minta('/tagihan/generate', { form: { bulan: '2099-02' } });
+    const tghDk = bacaDB((d) => d.prepare('SELECT * FROM tagihan WHERE pelanggan_id = ? AND bulan = ?').get(pel.id, '2099-02'));
+    cek('tagihan uji Duitku tersedia', Boolean(tghDk) && Number(tghDk.dibayar) === 0);
+    const tokenDk = require('../src/routes/pembayaran-online').tokenTagihan(tghDk.id);
+    r = await minta(`/bayar/t/${tokenDk}`);
+    cek('halaman tagihan menampilkan pilihan metode Duitku',
+      /name="metode"/.test(r.teks) && /QRIS/.test(r.teks) && /MAYBANK VA/.test(r.teks), r.teks.slice(0, 200));
+    cek('daftar metode diminta dengan tanda tangan yang benar',
+      duitkuMasuk.some((m) => m.url === '/merchant/paymentmethod/getpaymentmethod'), JSON.stringify(duitkuMasuk.map((m) => m.url)));
+    r = await minta(`/bayar/t/${tokenDk}/buat`, { form: { metode: 'VA' } });
+    const inq = duitkuMasuk.filter((m) => m.url === '/merchant/v2/inquiry').pop();
+    cek('transaksi Duitku dibuat (dialihkan ke halaman pembayaran Duitku)',
+      r.res.status === 302 && /topupdirectv2/.test(r.res.headers.get('location') || ''), String(r.res.headers.get('location')));
+    cek('metode pilihan pelanggan dikirim ke Duitku', Boolean(inq) && inq.body.paymentMethod === 'VA', JSON.stringify(inq && inq.body.paymentMethod));
+    cek('nominal transaksi Duitku = sisa tagihan', Boolean(inq) && Number(inq.body.paymentAmount) === Number(tghDk.nominal),
+      String(inq && inq.body.paymentAmount));
+    cek('URL callback Duitku memakai alamat publik aplikasi',
+      Boolean(inq) && /^http:\/\/127\.0\.0\.1:\d+\/callback\/bayar\/duitku$/.test(String(inq.body.callbackUrl)),
+      String(inq && inq.body.callbackUrl));
+    const trxDk = bacaDB((d) => d.prepare('SELECT * FROM bayar_online WHERE tagihan_id = ? ORDER BY id DESC').get(tghDk.id));
+    cek('transaksi Duitku tercatat menunggu', Boolean(trxDk) && trxDk.penyedia === 'duitku' && trxDk.status === 'menunggu',
+      JSON.stringify(trxDk && { p: trxDk.penyedia, s: trxDk.status }));
+
+    // Callback Duitku: tanda tangan V2 (HMAC-SHA256 merchantCode+amount+orderId).
+    const cbDk = new URLSearchParams({
+      merchantCode: 'D0001', amount: String(tghDk.nominal), merchantOrderId: trxDk.kode,
+      resultCode: '00', reference: 'DKREF-1', productDetail: 'Tagihan',
+      signature: crypto.createHmac('sha256', 'DK-API-UJI').update(`D0001${tghDk.nominal}${trxDk.kode}`).digest('hex'),
+    });
+    let cbD = await fetch(`http://127.0.0.1:${PORT}/callback/bayar/duitku`, {
+      method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: cbDk.toString(),
+    });
+    let jawabD = await cbD.json();
+    cek('callback Duitku bertanda tangan sah diterima', cbD.status === 200 && jawabD.ok === true, JSON.stringify(jawabD));
+    const tghDkLunas = bacaDB((d) => d.prepare('SELECT * FROM tagihan WHERE id = ?').get(tghDk.id));
+    cek('tagihan Duitku menjadi lunas', tghDkLunas.status === 'lunas', tghDkLunas.status);
+    cbD = await fetch(`http://127.0.0.1:${PORT}/callback/bayar/duitku`, {
+      method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ merchantCode: 'D0001', amount: '1', merchantOrderId: trxDk.kode, resultCode: '00', signature: 'palsu' }).toString(),
+    });
+    cek('callback Duitku bertanda tangan palsu ditolak (401)', cbD.status === 401, String(cbD.status));
+
+    // Tanda tangan callback V1 lama (MD5) tetap diterima untuk akun yang belum pindah versi.
+    await minta('/tagihan/generate', { form: { bulan: '2099-03' } });
+    const tghDk2 = bacaDB((d) => d.prepare('SELECT * FROM tagihan WHERE pelanggan_id = ? AND bulan = ?').get(pel.id, '2099-03'));
+    const dW2 = new Database(DB);
+    dW2.prepare(`INSERT INTO bayar_online (tagihan_id, pelanggan_id, kode, penyedia, nominal, status)
+        VALUES (?, ?, 'BY-UJIDUITKU2', 'duitku', ?, 'menunggu')`).run(tghDk2.id, pel.id, Number(tghDk2.nominal));
+    dW2.close();
+    const ttdLama = crypto.createHash('md5').update(`D0001${tghDk2.nominal}BY-UJIDUITKU2DK-API-UJI`).digest('hex');
+    const cbLama = await fetch(`http://127.0.0.1:${PORT}/callback/bayar/duitku`, {
+      method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        merchantCode: 'D0001', amount: String(tghDk2.nominal), merchantOrderId: 'BY-UJIDUITKU2',
+        resultCode: '00', reference: 'DKREF-2', signature: ttdLama,
+      }).toString(),
+    });
+    cek('callback Duitku versi lama (MD5) juga diterima', cbLama.status === 200, String(cbLama.status));
+
     console.log('6. ACS (GenieACS tiruan)');
     r = await minta('/pengaturan/simpan', {
       form: { bagian: 'acs', acs_aktif: '1', acs_url: `http://127.0.0.1:${PORT_ACS}`, acs_timeout: '5000' },
@@ -295,6 +424,7 @@ async function main() {
     console.log(`\nHasil: ${lulus} lulus, ${gagal} gagal`);
   } finally {
     await henti();
+    try { if (duitkuServer) duitkuServer.close(); } catch (e) { /* diabaikan */ }
     try { waServer.close(); } catch (e) { /* diabaikan */ }
     try { acsServer.close(); } catch (e) { /* diabaikan */ }
     try { fs.rmSync(DIR, { recursive: true, force: true }); } catch (e) { /* diabaikan */ }

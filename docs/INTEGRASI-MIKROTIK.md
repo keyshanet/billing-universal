@@ -45,7 +45,12 @@ Menu **NAS / Router** → *Tambah NAS / Router*:
 Simpan, lalu tekan **🔌 Uji koneksi & login API**. Kalau berhasil, aplikasi menampilkan nama router,
 versi RouterOS, CPU, dan uptime. Bila gagal, pesannya menyebut sebabnya (timeout / login salah).
 
-## 3. Nyalakan sinkron di Pengaturan → Integrasi
+## 3. Nyalakan sinkron di NAS / Router → Sinkron API MikroTik
+
+> Tab **Pengaturan → Integrasi** sudah dihapus (18 Des 2026) karena data perangkat sudah ada di
+> menu **NAS / Router**. Kredensial API diisi di kartu NAS, sedangkan setelan sinkron (tulis
+> secret/profil, tarik sesi otomatis, jeda, tenggang, NAS yang dipakai) ada di kartu
+> **Sinkron API MikroTik** di halaman yang sama.
 
 Kartu **Sinkron ke Router MikroTik**:
 

@@ -32,21 +32,19 @@ sudo bash deploy/pasang-layanan.sh
 > `deploy/billing.service` memakai `Restart=always`. Hanya di bawah systemd seperti itu
 > aplikasi boleh memulai ulang dirinya sendiri setelah pembaruan (`INVOCATION_ID` terdeteksi).
 
-## 3. Masa uji coba & kode lisensi
+## 3. Kode lisensi (WAJIB — tidak ada masa uji coba)
 
-Instalasi baru berjalan di mode **Uji coba** (bawaan **14 hari**, bisa diubah penjual).
-Selama masa uji, aplikasi bisa dipakai penuh dan di setiap halaman ada bilah kecil
-"sisa N hari".
-
-Setelah masa uji habis, aplikasi **terkunci sendiri** (HTTP 402): login tidak bisa,
-hanya halaman lisensi/perpanjangan dan form aktivasi yang terbuka. **Data tidak pernah dihapus.**
+Instalasi baru **terkunci sejak awal** (HTTP 402): login belum bisa, yang terbuka hanya
+halaman **Lisensi**, halaman `/setup` (membuat admin pertama), dan halaman bayar pelanggan.
+**Data tidak pernah dihapus** oleh penguncian ini.
 
 Aktivasi: buka `…/lisensi` (bisa tanpa login) → isi **kode lisensi** dari penjual
-(format `LIS-XXXX-XXXX-XXXX`). Alamat server lisensi sudah terisi otomatis; ubah bila penjual
-memakai alamat lain. Kode terikat ke **sidik instalasi** (satu kode = satu server).
+(format `LIS-XXXX-XXXX-XXXX`) — hanya itu isiannya. Alamat server lisensi sudah diatur di
+aplikasi (tidak ditampilkan ke pembeli) dan kode terikat ke **sidik instalasi**
+(satu kode = satu server).
 
-Kalau aktivasi gagal (salah ketik / internet mati), mode **tidak** berubah — masa uji coba
-tetap berjalan sampai benar-benar berhasil.
+Kalau aktivasi gagal (salah ketik / server lisensi tidak terjangkau), aplikasi **tetap terkunci**
+sampai kode benar-benar diterima.
 
 ## 4. Perbarui (satu klik)
 

@@ -208,13 +208,24 @@ function trafikTerbaru(batas = 60) {
 function statusIntegrasi() {
   const s = set.semua();
   const waAktif = Boolean(String(s.no_whatsapp_admin || '').trim());
-  const gatewayAktif = String(s.gateway_aktif) === '1' && Boolean(String(s.gateway_api_key || '').trim());
+  // Panel "Payment Gateway" di beranda = PEMBAYARAN PELANGGAN (`bayar_*`). Gateway untuk
+  // perpanjangan LISENSI (`gateway_*`) sudah dihapus 18 Des 2026 — jangan dibaca lagi.
+  let gateway = { aktif: false, jenis: s.bayar_penyedia || '-', mode: s.bayar_mode || '-', keterangan: 'Belum diaktifkan' };
+  try {
+    const GB = require('./gateway-bayar');
+    const k = GB.konfig();
+    const aktif = GB.siap();
+    gateway = {
+      aktif,
+      jenis: k.penyedia,
+      mode: k.mode,
+      keterangan: aktif ? (k.penyedia === 'manual' ? 'Transfer manual + verifikasi bukti' : 'Gateway terhubung')
+        : (String(s.bayar_aktif) === '1' ? 'Diaktifkan, kunci belum lengkap' : 'Belum diaktifkan'),
+    };
+  } catch (e) { /* modul gateway tidak boleh menggagalkan beranda */ }
   return {
     wa: { aktif: waAktif, nomor: s.no_whatsapp_admin || '', keterangan: waAktif ? 'Nomor admin terpasang' : 'Nomor WhatsApp admin belum diisi' },
-    gateway: {
-      aktif: gatewayAktif, jenis: s.gateway_jenis || '-', mode: s.gateway_mode || '-',
-      keterangan: gatewayAktif ? 'Gateway terhubung' : 'Belum diaktifkan',
-    },
+    gateway,
   };
 }
 

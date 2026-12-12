@@ -1,29 +1,36 @@
 'use strict';
 /**
- * Uji MODE UJI COBA (instalasi baru / hasil `git clone`).
+ * Uji LISENSI WAJIB (instalasi baru / hasil `git clone`).
  *
- * Yang diuji:
- *  - instalasi baru langsung berjalan dalam masa uji coba (bawaan `lisensi_mode = uji`)
- *  - hitungan mulai otomatis & sisa hari tampil
- *  - setelah masa uji habis: LOGIN & semua halaman terkunci (HTTP 402), hanya halaman lisensi
- *    + aktivasi yang terbuka
- *  - aktivasi GAGAL tidak boleh memindahkan mode (supaya salah ketik tidak langsung mengunci)
- *  - setelah lisensi aktif (mode `pembeli`) aplikasi terbuka kembali
- *  - mode `mati` (instalasi penjual) TIDAK pernah terkunci
- *  - mode & peran `pemilik` sudah DIHAPUS (17 Des 2026) — nilai lama tidak mengunci apa pun
+ * Sejak 18 Des 2026 mode & pengaturan lisensi DIHAPUS (permintaan user: "aplikasi fokus hanya
+ * untuk pembeli dan mode aplikasi wajib ke pembeli"). Yang dijaga uji ini:
+ *  1. instalasi baru langsung TERKUNCI (HTTP 402) sampai kode lisensi dimasukkan;
+ *  2. halaman Lisensi HANYA meminta kode lisensi — tidak ada pilihan mode, masa uji coba,
+ *     harga/masa/tenggang, maupun alamat server lisensi;
+ *  3. `/setup` tetap terbuka (supaya admin pertama bisa dibuat) dan `/lisensi*` tetap terbuka;
+ *  4. aktivasi yang GAGAL tidak membuka aplikasi; aktivasi BERHASIL membuka aplikasi;
+ *  5. mode lama di database (`uji`/`mati`/`pemilik`) dipaksa menjadi `pembeli` oleh migrasi —
+ *     tidak ada lagi instalasi yang bebas tanpa kode lisensi;
+ *  6. alamat server lisensi bawaan versi lama diganti ke alamat server lisensi milik penjual
+ *     (nilai yang diisi sendiri TIDAK ditimpa);
+ *  7. panel/peran `pemilik` tetap tidak ada (404) — jangan dihidupkan kembali.
  *
+ * Server lisensi tiruan dipakai supaya uji tidak bergantung jaringan.
  * Database di folder sementara — TIDAK menyentuh data/billing.db.
  */
 const { spawn } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const http = require('http');
 const Database = require('better-sqlite3');
+const cfg = require('../src/config');
 
-const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'bu-ujicoba-'));
+const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'bu-lisensi-wajib-'));
 const DB = path.join(DIR, 'uji.db');
 const PORT = Number(process.env.PORT_UJI || 3985);
-const AKAR = 10 * 86400000;      // salah ketik tanggal: 10 hari lalu
+const PORT_LISENSI = Number(process.env.PORT_LISENSI_UJI || 3986);
+const ALAMAT_LISENSI = `http://127.0.0.1:${PORT_LISENSI}`;
 
 let lulus = 0; let gagal = 0;
 function cek(nama, kondisi, tambahan = '') {
@@ -36,6 +43,31 @@ function tanggal(offsetHari = 0) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/* ------------------------------------------------ server lisensi tiruan */
+const permintaanServer = [];
+let kodeSah = 'LIS-UJI1-UJI1-UJI1';
+const serverLisensi = http.createServer((req, res) => {
+  let badan = '';
+  req.on('data', (c) => { badan += c; });
+  req.on('end', () => {
+    let isi = {};
+    try { isi = JSON.parse(badan || '{}'); } catch (e) { isi = {}; }
+    permintaanServer.push({ jalur: req.url, isi });
+    res.setHeader('content-type', 'application/json');
+    if (!/\/api\/lisensi\/(daftar|cek)$/.test(req.url)) {
+      res.statusCode = 404; return res.end(JSON.stringify({ ok: false, pesan: 'jalur tidak dikenal' }));
+    }
+    if (String(isi.kode || '').toUpperCase() !== kodeSah) {
+      return res.end(JSON.stringify({ ok: false, pesan: 'Kode lisensi tidak dikenal.' }));
+    }
+    res.end(JSON.stringify({
+      ok: true, kode: kodeSah, pemilik: 'ASA IT', paket: 'Tahunan', aktif: true,
+      sampai: tanggal(365), sisa_hari: 365, pesan: 'Lisensi aktif.',
+    }));
+  });
+});
+
+/* ------------------------------------------------------------ aplikasi uji */
 let anak = null;
 async function mulai() {
   anak = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
@@ -89,151 +121,103 @@ async function teks(jalur, opsi) { return (await minta(jalur, opsi)).text(); }
 
 async function main() {
   try {
+    await new Promise((r) => serverLisensi.listen(PORT_LISENSI, '127.0.0.1', r));
     cek('aplikasi siap (instalasi baru)', await mulai());
 
-    console.log('\n1. Instalasi baru = masa uji coba');
-    let res = await minta('/login');
-    cek('halaman login terbuka (belum terkunci)', res.status === 302 || res.status === 200, String(res.status));
-    let html = await teks('/setup');
-    cek('halaman setup menyebut masa uji coba', /masa uji coba 14 hari/i.test(html), html.slice(0, 300));
-    cek('mode bawaan = uji', bacaPengaturan('lisensi_mode') === 'uji', String(bacaPengaturan('lisensi_mode')));
-    cek('tanggal mulai uji coba dicatat otomatis', bacaPengaturan('lisensi_uji_mulai') === tanggal(0), String(bacaPengaturan('lisensi_uji_mulai')));
-    cek('alamat server lisensi terisi bawaan', /vibecoder\.co\.id/.test(String(bacaPengaturan('lisensi_url'))), String(bacaPengaturan('lisensi_url')));
-
-    await minta('/setup', {
-      form: { nama_app: 'ISP Uji', nama: 'Admin Uji', email: 'admin@uji.test', no_wa: '081200000009', sandi: 'rahasia123' },
-    });
-    html = await teks('/dashboard');
-    cek('dashboard terbuka selama masa uji', html.includes('Masa uji coba'), html.slice(0, 200));
-    cek('sisa hari tampil', /sisa 14 hari/.test(html), (html.match(/sisa \d+ hari/) || [])[0]);
-    html = await teks('/lisensi');
-    cek('halaman lisensi menampilkan mode uji coba', /uji coba/i.test(html) && /sisa 14 hari/.test(html));
-
-    console.log('\n2. Masa uji habis → terkunci');
-    await henti();
-    setPengaturan({ lisensi_uji_mulai: tanggal(-30), lisensi_uji_hari: '14' });
-    cek('dijalankan ulang', await mulai());
-    res = await minta('/login');
-    let badan = await res.text();
-    cek('/login dijawab 402 (terkunci)', res.status === 402, String(res.status));
-    cek('halaman "Masa uji coba berakhir"', /Masa uji coba berakhir/i.test(badan), badan.slice(0, 300));
-    cek('form aktivasi tersedia tanpa login', badan.includes('/lisensi/aktifkan') && /Alamat server lisensi/.test(badan));
-
-    res = await minta('/dashboard');
+    console.log('\n1. Instalasi baru = TERKUNCI sampai kode lisensi dimasukkan');
+    cek('/login dijawab 402 (terkunci)', (await minta('/login')).status === 402);
+    let res = await minta('/dashboard');
     cek('/dashboard terkunci (402)', res.status === 402, String(res.status));
-    res = await minta('/lisensi');
-    cek('/lisensi tetap terbuka saat terkunci', res.status === 200, String(res.status));
-    res = await minta('/setup');
-    cek('/setup tetap terbuka (sudah ada admin → 302)', res.status === 302, String(res.status));
+    let html = await res.text();
+    cek('halaman menampilkan form aktivasi', html.includes('/lisensi/aktifkan'), html.slice(0, 200));
+    cek('halaman terkunci TIDAK meminta alamat server lisensi', !/Alamat server lisensi/i.test(html));
+    cek('/setup tetap terbuka (dibuat admin pertama)', (await minta('/setup')).status === 200);
+    cek('/lisensi tetap terbuka saat terkunci', (await minta('/lisensi')).status === 200);
 
-    console.log('\n3. Aktivasi gagal TIDAK boleh mengunci/mengubah mode');
-    res = await minta('/lisensi/aktifkan', { form: { kode: 'LIS-AAAA-BBBB-CCCC', server: 'http://127.0.0.1:9/tidak-ada' } });
-    cek('permintaan aktivasi dijawab (302)', res.status === 302, String(res.status));
-    cek('mode masih uji (tidak dipindah ke pembeli)', bacaPengaturan('lisensi_mode') === 'uji', String(bacaPengaturan('lisensi_mode')));
-    res = await minta('/login');
-    cek('masih terkunci setelah aktivasi gagal', res.status === 402, String(res.status));
+    console.log('\n2. Mode lisensi tersimpan selalu "pembeli"');
+    cek('lisensi_mode = pembeli', bacaPengaturan('lisensi_mode') === 'pembeli', String(bacaPengaturan('lisensi_mode')));
+    cek('alamat server lisensi terisi bawaan penjual', Boolean(String(bacaPengaturan('lisensi_url') || '').trim()), String(bacaPengaturan('lisensi_url')));
+    cek('tidak ada lagi pencatatan masa uji coba', !bacaPengaturan('lisensi_uji_mulai'));
 
-    console.log('\n4. Lisensi aktif (mode pembeli) → terbuka lagi');
-    await henti();
-    setPengaturan({
-      lisensi_mode: 'pembeli',
-      lisensi_kode: 'LIS-AAAA-BBBB-CCCC',
-      lisensi_berlaku_sampai: tanggal(365),
-      lisensi_cek_terakhir: tanggal(0),
+    console.log('\n3. Halaman Lisensi HANYA meminta kode lisensi');
+    html = await teks('/lisensi');
+    cek('isian kode lisensi ada', /id="kode"/.test(html));
+    cek('tidak ada pilihan mode aplikasi', !/name="mode"/.test(html) && !/value="uji"/.test(html));
+    cek('tidak ada isian masa uji coba / harga / tenggang',
+      !/name="uji_hari"/.test(html) && !/name="harga"/.test(html) && !/name="tenggang"/.test(html));
+    cek('tidak ada centang "milik saya sendiri"', !/name="milik_sendiri"/.test(html));
+    cek('alamat server lisensi tidak ditampilkan', !/name="lisensi_url"/.test(html) && !/127\.0\.0\.1:\d+/.test(html));
+    cek('tidak ada teks "uji coba" di halaman lisensi', !/uji coba/i.test(html));
+
+    console.log('\n4. Aktivasi gagal tidak membuka aplikasi');
+    setPengaturan({ lisensi_url: ALAMAT_LISENSI });
+    await ulang();
+    res = await minta('/lisensi/aktifkan', { form: { kode: 'LIS-SALA-HKODE-X' } });
+    cek('permintaan aktivasi dijawab (302)', res.status === 302);
+    cek('aplikasi masih terkunci setelah aktivasi gagal', (await minta('/dashboard')).status === 402);
+    cek('kode salah tidak mengubah alamat server lisensi', bacaPengaturan('lisensi_url') === ALAMAT_LISENSI);
+
+    console.log('\n5. Aktivasi berhasil membuka aplikasi');
+    res = await minta('/lisensi/aktifkan', { form: { kode: kodeSah } });
+    cek('aktivasi diproses', res.status === 302);
+    cek('server lisensi menerima permintaan "daftar"',
+      permintaanServer.some((p) => /\/api\/lisensi\/daftar$/.test(p.jalur) && p.isi.kode === kodeSah),
+      JSON.stringify(permintaanServer.slice(-2)));
+    html = await teks('/lisensi');
+    cek('halaman lisensi melaporkan aktif', /aktif/i.test(html) && /ASA IT/.test(html));
+    cek('kode lisensi tampil', html.includes(kodeSah));
+    res = await minta('/setup', {
+      form: { nama_app: 'Net Uji', nama: 'Admin', email: 'admin@uji.test', no_wa: '081200000009', sandi: 'rahasia123' },
     });
-    cek('dijalankan ulang', await mulai());
-    res = await minta('/login');
-    cek('/login terbuka', res.status !== 402, String(res.status));
-    res = await minta('/dashboard');
-    html = await res.text();
-    cek('dashboard terbuka', res.status === 200, String(res.status));
-    cek('bilah uji coba tidak muncul lagi', !/class="bilah-lisensi/.test(html),
-      (html.match(/.{0,80}bilah-lisensi.{0,80}/) || [])[0] || '');
-    cek('chip "sisa" lisensi tampil', /sisa/i.test(await teks('/lisensi')));
+    cek('setup admin pertama tersimpan', res.status === 302, String(res.status));
+    cek('/dashboard terbuka setelah lisensi aktif', (await minta('/dashboard')).status === 200);
+    cek('bilah "masa uji coba" tidak pernah tampil', !/class="bilah-lisensi/.test(await teks('/dashboard')));
 
-    console.log('\n5. Instalasi penjual (mode mati/pemilik) tidak pernah terkunci');
-    await henti();
-    setPengaturan({ lisensi_mode: 'mati', lisensi_kode: '', lisensi_berlaku_sampai: '', lisensi_uji_mulai: tanggal(-400) });
-    cek('dijalankan ulang (mode mati)', await mulai());
-    cek('/login terbuka walau uji coba jauh lewat', (await minta('/login')).status !== 402);
-    await henti();
-    // Mode `pemilik` lama (aplikasi ini jadi server lisensi) sudah tidak ada. Nilai tersimpan
-    // 'pemilik' harus diperlakukan seperti 'mati' → tidak mengunci apa pun (migrasi juga
-    // mengubahnya menjadi 'mati'; lihat src/db.js).
+    console.log('\n6. Lisensi kedaluwarsa mengunci lagi (tanpa tenggang bila baru diperiksa)');
+    setPengaturan({ lisensi_berlaku_sampai: tanggal(-40), lisensi_cek_terakhir: tanggal(0) });
+    await ulang();
+    cek('/login terkunci lagi setelah masa berlaku habis', (await minta('/login')).status === 402);
+    cek('halaman lisensi menyebut berakhir', /berakhir/i.test(await teks('/lisensi')));
+
+    console.log('\n7. Mode lama di database dipaksa menjadi "pembeli" (migrasi)');
+    setPengaturan({ lisensi_mode: 'mati', lisensi_kode: '', lisensi_berlaku_sampai: '' });
+    await ulang();
+    cek('lisensi_mode lama "mati" diubah menjadi pembeli', bacaPengaturan('lisensi_mode') === 'pembeli');
+    cek('instalasi yang dulu "mati" kini TERKUNCI (wajib kode)', (await minta('/login')).status === 402);
+
+    setPengaturan({ lisensi_mode: 'uji', lisensi_kode: '', lisensi_berlaku_sampai: '', lisensi_uji_mulai: tanggal(-90) });
+    await ulang();
+    cek('lisensi_mode lama "uji" diubah menjadi pembeli', bacaPengaturan('lisensi_mode') === 'pembeli');
+    cek('masa uji coba lama TIDAK membuka aplikasi', (await minta('/login')).status === 402);
+
     setPengaturan({ lisensi_mode: 'pemilik' });
-    cek('dijalankan ulang (mode pemilik lama)', await mulai());
-    cek('/login terbuka walau mode tersimpan masih "pemilik"', (await minta('/login')).status !== 402);
+    await ulang();
+    cek('lisensi_mode lama "pemilik" diubah menjadi pembeli', bacaPengaturan('lisensi_mode') === 'pembeli');
 
-    console.log('\n5b. Instalasi MILIK PENJUAL SENDIRI: uji coba tidak berlaku (14 Des 2026)');
-    // Keluhan pemilik aplikasi: "kenapa pemilik masih ada tampilan uji coba?" — instalasi
-    // hasil git clone di server kantornya berjalan mode `uji`, sehingga bilah uji coba muncul
-    // dan akhirnya terkunci. Sekarang instalasi milik sendiri dianggap BERLISENSI.
-    await henti();
-    setPengaturan({
-      lisensi_mode: 'uji', lisensi_uji_mulai: tanggal(-400), lisensi_milik_sendiri: '1',
-      lisensi_kode: '', lisensi_berlaku_sampai: '',
-    });
-    cek('dijalankan ulang (uji coba habis, milik sendiri)', await mulai());
-    cek('instalasi milik sendiri TIDAK terkunci', (await minta('/login')).status !== 402);
-    await minta('/login', { form: { identitas: 'admin@uji.test', sandi: 'rahasia123' } });
-    html = await (await minta('/dashboard')).text();
-    cek('bilah uji coba TIDAK tampil di instalasi milik sendiri', !/class="bilah-lisensi/.test(html),
-      (html.match(/.{0,80}bilah-lisensi.{0,80}/) || [])[0] || '');
-    const halaman = await (await minta('/lisensi')).text();
-    cek('halaman lisensi menyebut "milik sendiri"', /milik sendiri/i.test(halaman));
-    // Dimatikan lagi → uji coba kembali mengunci (supaya sakelar ini tidak "nyangkut").
-    await henti();
-    setPengaturan({ lisensi_milik_sendiri: '0' });
-    cek('dijalankan ulang (sakelar dimatikan)', await mulai());
-    cek('uji coba kembali mengunci bila sakelar dimatikan', (await minta('/login')).status === 402);
+    console.log('\n8. Alamat server lisensi lama diganti ke alamat penjual');
+    setPengaturan({ lisensi_url: 'https://amir88.vibecoder.co.id/billing-universal' });
+    await ulang();
+    cek('alamat bawaan versi lama diganti', bacaPengaturan('lisensi_url') === cfg.URL_LISENSI,
+      String(bacaPengaturan('lisensi_url')));
+    setPengaturan({ lisensi_url: 'http://192.168.1.50:3099' });
+    await ulang();
+    cek('alamat yang diisi sendiri TIDAK ditimpa migrasi', bacaPengaturan('lisensi_url') === 'http://192.168.1.50:3099',
+      String(bacaPengaturan('lisensi_url')));
 
-    console.log('\n6. Peran & panel `pemilik` SUDAH DIHAPUS (17 Des 2026)');
-    await henti();
-    setPengaturan({ lisensi_mode: 'mati' });
-    await mulai();
-    cookie = '';
-    await minta('/login', { form: { identitas: 'admin@uji.test', sandi: 'rahasia123' } });
-    cek('halaman /pemilik sudah tidak ada (404)', (await minta('/pemilik')).status === 404);
-    cek('menu Panel Pemilik tidak tampil di beranda', !/Panel Pemilik/.test(await (await minta('/dashboard')).text()));
-    const lisensiHtml = await (await minta('/lisensi')).text();
-    cek('tombol "Panel Pemilik" hilang dari halaman lisensi', !/Panel Pemilik/.test(lisensiHtml));
-    cek('mode "pemilik" tidak bisa dipilih lagi', !/value="pemilik"/.test(lisensiHtml));
-    res = await minta('/pengguna/simpan', {
-      form: { nama: 'AkunPemilik', email: 'pemilik@uji.test', role: 'pemilik', sandi: 'rahasia123' },
-    });
-    const htmlPengguna = await (await minta('/pengguna')).text();
-    cek('peran "pemilik" tidak bisa dibuat lewat form pengguna',
-      !/role="pemilik"|>\s*pemilik\s*</i.test(htmlPengguna), `status ${res.status}`);
-
-    console.log('\n6b. Migrasi: akun `pemilik` dihapus & instalasi ditandai milik sendiri');
-    // Skenario nyata: server kantor penjual dulu punya akun ber-peran `pemilik`. Setelah update,
-    // akun itu dihapus TAPI instalasi harus tetap bebas kunci (lisensi_milik_sendiri = '1'
-    // dipasang migrasi SEBELUM akunnya dihapus).
-    await henti();
-    const D = require('better-sqlite3');
-    const dbx = new D(DB);
-    dbx.prepare("INSERT INTO users (nama, email, no_wa, password, role, status) VALUES (?, ?, ?, ?, 'pemilik', 'aktif')")
-      .run('Pemilik Lama', 'lama@uji.test', '081299999999', 'x');
-    dbx.prepare("UPDATE pengaturan SET nilai = 'pemilik' WHERE kunci = 'lisensi_mode'").run();
-    dbx.prepare("UPDATE pengaturan SET nilai = '0' WHERE kunci = 'lisensi_milik_sendiri'").run();
-    dbx.close();
-    cek('dijalankan ulang (migrasi berjalan)', await mulai());
-    const cekDb = new D(DB, { readonly: true });
-    cek('akun ber-peran pemilik dihapus migrasi',
-      Number(cekDb.prepare("SELECT COUNT(*) n FROM users WHERE role = 'pemilik'").get().n) === 0);
-    cek('instalasi ditandai milik sendiri SEBELUM akun dihapus',
-      String(cekDb.prepare("SELECT nilai FROM pengaturan WHERE kunci = 'lisensi_milik_sendiri'").get().nilai) === '1');
-    cek('mode tersimpan "pemilik" diubah menjadi "mati"',
-      String(cekDb.prepare("SELECT nilai FROM pengaturan WHERE kunci = 'lisensi_mode'").get().nilai) === 'mati');
-    cekDb.close();
-    cek('instalasi tetap terbuka setelah migrasi', (await minta('/login')).status !== 402);
-
-    console.log(`\nHasil: ${lulus} lulus, ${gagal} gagal`);
+    console.log('\n9. Panel & peran "pemilik" tetap tidak ada');
+    setPengaturan({ lisensi_url: ALAMAT_LISENSI, lisensi_kode: kodeSah, lisensi_berlaku_sampai: tanggal(365) });
+    await ulang();
+    cek('halaman /pemilik 404', (await minta('/pemilik')).status === 404);
+    cek('menu Panel Pemilik tidak tampil', !/Panel Pemilik/.test(await teks('/lisensi')));
+  } catch (e) {
+    gagal++;
+    console.error('Galat uji:', e);
   } finally {
     await henti();
-    try { fs.rmSync(DIR, { recursive: true, force: true }); } catch (e) { /* diabaikan */ }
+    try { serverLisensi.close(); } catch (e) { /* diabaikan */ }
+    console.log(`\nHasil: ${lulus} lulus, ${gagal} gagal`);
+    process.exit(gagal ? 1 : 0);
   }
-  process.exit(gagal ? 1 : 0);
 }
 
-main().catch((e) => { console.error('UJI GAGAL:', e && e.stack ? e.stack : e); henti().then(() => process.exit(1)); });
+main();

@@ -4,6 +4,8 @@
  * sebelum sesi & penjaga lisensi, karena gateway tidak membawa cookie login).
  *
  * Tanda tangan diverifikasi dengan kunci di Pengaturan → Pembayaran Online:
+ *  - Duitku  : `signature` = HMAC-SHA256(merchantCode + amount + merchantOrderId, apiKey)
+ *              (formula V1 lama MD5(merchantCode+amount+merchantOrderId+apiKey) juga diterima)
  *  - Tripay  : header `X-Callback-Signature` = HMAC-SHA256(privateKey, BADAN MENTAH)
  *  - Midtrans: `signature_key` = SHA512(order_id + status_code + gross_amount + ServerKey)
  * Callback tanpa tanda tangan sah ditolak 401 dan TIDAK mengubah status apa pun.
@@ -41,6 +43,7 @@ function terima(penyedia, req, res) {
   return res.json({ ok: hasil.ok, pesan: hasil.pesan });
 }
 
+router.post('/callback/bayar/duitku', (req, res) => terima('duitku', req, res));
 router.post('/callback/bayar/tripay', (req, res) => terima('tripay', req, res));
 router.post('/callback/bayar/midtrans', (req, res) => terima('midtrans', req, res));
 

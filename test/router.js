@@ -12,6 +12,7 @@ const { RouterTiruan } = require('./mock-routeros');
 const DIR = path.join(os.tmpdir(), `bu-router-${Date.now()}`);
 fs.mkdirSync(DIR, { recursive: true });
 process.env.DB_PATH = path.join(DIR, 'billing.db');
+require('./bantu').beriLisensi(process.env.DB_PATH);
 
 const db = require('../src/db');
 const set = require('../src/lib/settings');
