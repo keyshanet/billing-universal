@@ -184,7 +184,10 @@ router.get('/pembayaran', requireLogin, requireRole('admin', 'operator'), (req, 
       FROM tagihan t LEFT JOIN pelanggan p ON p.id = t.pelanggan_id
       WHERE ${T.BELUM_SQL} ORDER BY t.jatuh_tempo ASC LIMIT 100`).all();
   res.render('tagihan/pembayaran', {
-    judul: 'Pembayaran', rows, q, dari, sampai, total, hariIni, pelangganList, belumBayar,
+    // Judul "Riwayat Pembayaran" (permintaan user 18 Des 2026: "di beranda pembayaran ganti
+    // namanya dengan riwayat pembayaran dan isi menu catat bayar di hapus karna sudah ada di
+    // tagihan"). Form kasir di view hanya dirender untuk operator.
+    judul: 'Riwayat Pembayaran', rows, q, dari, sampai, total, hariIni, pelangganList, belumBayar,
     saldoKas: require('../lib/statistik').saldoKas(),
   });
 });

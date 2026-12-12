@@ -1023,6 +1023,51 @@ Uji: `test/smoke.js` (angka `ringkasPppoe` dari sesi + keterangan sesi tanpa aku
 sesi saat simpan NAS), `test/visual.js` 3b (kartu sinkron ada di NAS & tidak ada di Pengaturan),
 `test/hp.js` (kartu sinkron di NAS, kartu Online → `/sesi`).
 
+## RAPIAN BERANDA HP & LEMBAR (18 Des 2026, lanjutan)
+
+Permintaan user (3 poin):
+
+### 1. "beranda jual vocer hapus karna sudah ada vocer hotspot"
+Kotak menu **Jual Voucher** (`/penjualan`) **TIDAK lagi ditampilkan di beranda HP**
+(`views/dashboard/index-hp.ejs`, filter `it.url !== base + '/penjualan'` — pola yang sama dengan
+Lisensi). **Sidebar WEB tetap punya menu Jual Voucher** (jangan dihapus dari `src/lib/menu.js`).
+Supaya penjualan tetap bisa dilakukan dari HP, halaman **Voucher Hotspot** sekarang punya tombol
+**🛒 Jual Voucher** di kepala halaman (`views/hotspot/voucher.ejs`, hanya admin & reseller).
+Reseller juga bisa dari tab **Saldo → Jual Voucher**. Rute `/penjualan` tidak berubah.
+
+### 2. "saat buka menu kadang2 reclose" (lembar menutup sendiri)
+Dua sebab nyata di `public/js/app.js` (blok `a[data-lembar]`), keduanya sudah ditutup:
+- **Timer tutup-otomatis tidak dibatalkan.** Setelah simpan, lembar dijadwalkan menutup 900 ms
+  kemudian; kalau pengguna menutup lembar & membuka menu lain sebelum timer itu berbunyi, timer
+  sisa menutup **lembar yang baru dibuka**. Sekarang ada `nomorBuka` (sesi buka) + `batalJadwal()`
+  yang dipanggil di `buka()`/`tutup()`; timer hanya berlaku untuk sesi yang sama.
+- **popstate milik penutupan sebelumnya.** `tutup()` memanggil `history.back()`; popstate-nya bisa
+  tiba setelah pengguna membuka menu lain sehingga lembar baru ikut tertutup. Sekarang ada penanda
+  `menungguBack` — popstate pertama setelah `tutup()` diakui sebagai back() kita sendiri.
+- **Hanya pesan FLASH yang boleh menutup lembar.** Dulu `dok.querySelector('.pesan-sukses')`;
+  halaman yang memuat kotak `.pesan-sukses` STATIS (mis. `views/lisensi/tenant.ejs`,
+  `views/bayar/detail.ejs`, `views/notifikasi/index.ejs`) menutup lembarnya sendiri begitu dibuka.
+  Sekarang pemeriksaannya `dok.querySelector('[data-flash].pesan-sukses')`, dan markup flash di
+  `views/partials/kepala.ejs` diberi atribut **`data-flash="1"`**. Jangan menghapus atribut itu —
+  tanpa itu auto-close setelah simpan berhenti bekerja (dijaga `test/hp.js`).
+- `buka()` tidak lagi `pushState` bila lembar memang sudah terbuka (tap ganda tidak menumpuk entri).
+
+### 3. "di beranda pembayaran ganti namanya dengan riwayat pembayaran dan isi menu catat bayar dihapus"
+- Label menu **Pembayaran → "Riwayat Pembayaran"** (`src/lib/menu.js`, admin & operator), judul
+  halaman `/pembayaran` (`views/tagihan/pembayaran.ejs` + `judul` di `src/routes/tagihan.js`), dan
+  label tab bilah bawah HP operator menjadi **"Riwayat"** (pendek, supaya muat).
+- **Form "Catat Pembayaran" DIHAPUS untuk ADMIN** (pencatatan pembayaran ada di Tagihan → detail
+  tagihan → "Terima Pembayaran"); halaman menampilkan tombol pintasan **"🧾 Catat bayar di Tagihan"**
+  (`/tagihan?status=belum`). Kartu untuk admin tinggal **"Tagihan Belum Lunas"** (daftar pintasan
+  Kasir). **Untuk OPERATOR form itu DIPERTAHANKAN** — menu Tagihan tidak ada di menu operator,
+  jadi tanpa form ini operator kehilangan satu-satunya jalan mencatat pembayaran.
+  Rute `POST /pembayaran/catat` TIDAK dihapus (dipakai form operator + uji).
+
+Uji: `test/hp.js` (tanpa kotak Jual Voucher, label Riwayat Pembayaran, lembar tidak menutup sendiri
+walau halaman di dalamnya punya kotak sukses statis, dan lembar baru tidak tertutup oleh back()
+penutupan sebelumnya), `test/smoke.js` (halaman /pembayaran untuk admin tanpa form, untuk operator
+dengan form, tombol Jual Voucher di halaman Voucher, sidebar web tetap).
+
 ## Peran & hak akses
 - `admin`: semua. `operator`: member, tagihan/kasir, PPPoE, sesi, voucher, profil hotspot, kas — TIDAK
   boleh pengaturan/pengguna/NAS/log. `reseller`: member & tagihan MILIKNYA, voucher, saldo, penjualan.
@@ -1030,9 +1075,10 @@ sesi saat simpan NAS), `test/visual.js` 3b (kartu sinkron ada di NAS & tidak ada
   (`menu.js` keluar lebih awal untuk peran pelanggan).
 
 ## Testing
-- `npm test` → `test/smoke.js` (148 cek, alur 4 peran, API sesi, unggah logo, CSV). DB sementara di
+- `npm test` → `test/smoke.js` (156 cek, alur 4 peran, API sesi, unggah logo, CSV). DB sementara di
   `/tmp` (`DB_PATH`), JANGAN diarahkan ke `data/billing.db`.
-- `npm run test:visual` → `test/visual.js` (93 cek). Bila EADDRINUSE: `PORT=3993 node test/visual.js`.
+- `npm run test:visual` → `test/visual.js` (93 cek).
+- `npm run test:hp` → `test/hp.js` (204 cek). Bila EADDRINUSE: `PORT=3993 node test/visual.js`.
 - `npm run test:lisensi-server` → `test/lisensi-server.js` (23 cek): aplikasi pembeli ↔ server lisensi
   terpisah (`lisensi-7x4q`), termasuk memastikan alamat server tidak bocor ke halaman pembeli.
 - `npm run test:subpath` → `test/subpath.js` (14 cek): meniru header `X-Public-Base-Path=/billing-universal`

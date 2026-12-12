@@ -164,6 +164,19 @@ async function main() {
     cek('tombol Keluar besar di beranda sudah dihapus', await hp.locator('.hp-keluar').count() === 0);
     cek('menu Profil Saya tidak diulang di beranda', await hp.evaluate(() =>
       ![...document.querySelectorAll('a.hp-menu')].some((a) => /\/akun$/.test(a.getAttribute('href') || ''))));
+    // Permintaan user 18 Des 2026: "beranda jual vocer hapus karna sudah ada vocer hotspot".
+    cek('beranda HP tanpa kotak menu "Jual Voucher"', await hp.evaluate(() =>
+      ![...document.querySelectorAll('a.hp-menu')].some((a) =>
+        /\/penjualan$/.test(a.getAttribute('href') || '') || /Jual Voucher/.test(a.textContent))));
+    cek('kotak menu "Voucher Hotspot" tetap ada', await hp.evaluate(() =>
+      [...document.querySelectorAll('a.hp-menu')].some((a) => /\/voucher$/.test(a.getAttribute('href') || ''))));
+    // Permintaan user 18 Des 2026: "di beranda pembayaran ganti namanya dengan riwayat pembayaran".
+    cek('kotak menu memakai nama "Riwayat Pembayaran"', await hp.evaluate(() =>
+      [...document.querySelectorAll('a.hp-menu')].some((a) =>
+        /\/pembayaran$/.test(a.getAttribute('href') || '') && /Riwayat Pembayaran/i.test(a.textContent))));
+    cek('tidak ada kotak menu berlabel "Pembayaran" saja', await hp.evaluate(() =>
+      ![...document.querySelectorAll('a.hp-menu')].some((a) =>
+        /\/pembayaran$/.test(a.getAttribute('href') || '') && a.textContent.trim() === 'Pembayaran')));
     cek('tombol avatar akun ada di pita', await hp.locator('.hp-akun summary').count() === 1);
     await hp.locator('.hp-akun summary').click();
     cek('menu akun memuat Profil Saya & Keluar', await hp.evaluate(() => {
@@ -225,6 +238,33 @@ async function main() {
     await hp.waitForTimeout(400);
     cek('tombol ✕ menutup lembar', await hp.locator('#hp-sheet.terbuka').count() === 0);
     cek('kembali ke beranda', hp.url().endsWith('/dashboard'), hp.url());
+
+    // KELUHAN NYATA user 18 Des 2026: "saat buka menu kadang-kadang reclose".
+    // Dua penjaga: (a) halaman di dalam lembar yang memuat kotak `.pesan-sukses` STATIS
+    // (bukan pesan flash) tidak boleh menutup lembar; (b) back() dari penutupan sebelumnya
+    // tidak boleh menutup lembar yang baru dibuka.
+    {
+      await hp.locator('a[data-lembar][href$="/voucher"]').first().click();
+      await hp.waitForTimeout(700);
+      // Halaman Lisensi punya kotak sukses statis → dulu lembar menutup sendiri.
+      await hp.evaluate((u) => { document.querySelector('.hp-sheet-isi').src = u; }, '/lisensi');
+      await hp.waitForTimeout(2200);
+      cek('lembar TIDAK menutup sendiri walau halaman di dalamnya punya kotak sukses statis',
+        await hp.locator('#hp-sheet.terbuka').count() === 1);
+      await hp.locator('[data-sheet-tutup]').click();
+      await hp.waitForTimeout(300);
+      // Tutup lalu langsung buka menu lain dalam satu tarikan (balapan history.back).
+      await hp.evaluate(() => {
+        document.querySelector('a[data-lembar][href$="/sesi"]').click();
+        document.querySelector('[data-sheet-tutup]').click();
+        document.querySelector('a[data-lembar][href$="/nas"]').click();
+      });
+      await hp.waitForTimeout(1800);
+      cek('lembar baru tidak tertutup oleh back() penutupan sebelumnya',
+        await hp.locator('#hp-sheet.terbuka').count() === 1);
+      await hp.locator('[data-sheet-tutup]').click();
+      await hp.waitForTimeout(400);
+    }
 
     console.log('\n2a. Tombol Tambah TETAP ADA di halaman yang dibuka sebagai lembar (17 Des 2026)');
     // Permintaan user 17 Des 2026: "di tampilan hp menu paket internet, voucher hotspot,

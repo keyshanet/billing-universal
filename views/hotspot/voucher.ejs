@@ -2,6 +2,12 @@
 <div class="kepala-halaman">
   <div><h1>Voucher Hotspot</h1><p><%= chips.total %> voucher · <%= chips.tersedia %> tersedia · <%= chips.online %> online sekarang</p></div>
   <div class="aksi-kepala">
+    <%/* Kotak menu "Jual Voucher" DIHAPUS dari beranda HP (permintaan user 18 Des 2026:
+         "beranda jual vocer hapus karna sudah ada vocer hotspot") — penjualannya dibuka dari
+         tombol ini supaya tetap bisa dipakai di HP (rute /penjualan tidak berubah). */%>
+    <% if (user.role === 'admin' || user.role === 'reseller') { %>
+      <a class="btn" href="<%= base %>/penjualan">🛒 Jual Voucher</a>
+    <% } %>
     <a class="btn" href="<%= base %>/voucher/cetak<%= batch ? '?batch=' + encodeURIComponent(batch) : '' %>" target="_blank" rel="noopener">🖨 Cetak Voucher</a>
     <a class="btn" href="<%= base %>/voucher/export?pemisah=,">⬇️ Export CSV</a>
     <a class="btn" href="<%= base %>/profil-hotspot">⚙️ Profil Hotspot</a>

@@ -161,6 +161,20 @@ async function main() {
     res = await minta('/pembayaran');
     html = await teks(res);
     cek('pembayaran tampil di daftar pembayaran', html.includes('Budi Pelanggan') && html.includes('Rp 150.000'));
+    // Permintaan user 18 Des 2026: "di beranda pembayaran ganti namanya dengan riwayat
+    // pembayaran dan isi menu catat bayar di hapus karna sudah ada di tagihan".
+    cek('halaman /pembayaran berjudul "Riwayat Pembayaran"', /<h1>Riwayat Pembayaran<\/h1>/.test(html));
+    cek('ADMIN tidak lagi melihat form "Catat Pembayaran" di /pembayaran',
+      !/Catat Pembayaran<\/h2>/.test(html) && !/name="pelanggan_id"/.test(html));
+    cek('halaman /pembayaran mengarahkan pencatatan ke Tagihan',
+      /Catat bayar di Tagihan/.test(html) && /\/tagihan\?status=belum/.test(html));
+    cek('daftar tagihan belum lunas tetap tampil di /pembayaran', /belum lunas \(terlama dulu\)/.test(html));
+    {
+      const htmlDash = await teks(await minta('/dashboard'));
+      cek('menu sidebar memakai label "Riwayat Pembayaran"', /Riwayat Pembayaran/.test(htmlDash));
+      // Sidebar WEB tetap punya Jual Voucher (yang dihapus hanya kotak menu di beranda HP).
+      cek('sidebar web tetap punya menu Jual Voucher', /Jual Voucher/.test(htmlDash) && /\/penjualan/.test(htmlDash));
+    }
     res = await minta('/dashboard');
     html = await teks(res);
     cek('pendapatan hari ini terhitung dari kas', html.includes('Rp 150.000'));
@@ -233,6 +247,10 @@ async function main() {
     cek('kode voucher format benar', Boolean(kodeUji) && kodeUji.length === 8);
     cek('5 voucher tampil di daftar', (html.match(/ui-monospace,monospace">/g) || []).length === 5, 'jumlah kode tidak 5');
     cek('voucher bisa dicetak (halaman cetak)', (await minta('/voucher/cetak?batch=UJI')).status === 200);
+    // Kotak menu "Jual Voucher" DIHAPUS dari beranda HP (permintaan user 18 Des 2026), jadi
+    // penjualan dibuka dari tombol di halaman Voucher Hotspot.
+    cek('halaman Voucher Hotspot punya tombol "Jual Voucher"',
+      /Jual Voucher/.test(html) && /href="\/penjualan"/.test(html));
     res = await minta('/penjualan/jual', { form: { profil_id: '1', jumlah: '2' } });
     cek('penjualan voucher jalan', res.status === 302);
     const jalurJual = res.headers.get('location') || '/penjualan';
@@ -345,6 +363,10 @@ async function main() {
     res = await minta('/login', { form: { identitas: 'operator@uji.test', sandi: 'operator123' } });
     cek('operator bisa masuk', res.status === 302);
     cek('operator boleh kasir', (await minta('/pembayaran')).status === 200);
+    // Form kasir DIPERTAHANKAN untuk operator: menu Tagihan tidak ada di menunya, jadi tanpa
+    // form ini operator kehilangan satu-satunya jalan mencatat pembayaran.
+    cek('operator masih punya form "Catat Pembayaran" di /pembayaran',
+      /Catat Pembayaran<\/h2>/.test(await teks(await minta('/pembayaran'))));
     cek('operator ditolak di pengaturan', (await minta('/pengaturan')).status === 403);
     cek('operator ditolak di pengguna', (await minta('/pengguna')).status === 403);
     // Menu operator disamakan dengan peran "teknisi" wifi-billing (permintaan user 18 Des 2026):

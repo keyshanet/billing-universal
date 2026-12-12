@@ -116,7 +116,12 @@
          Lisensi / Pengaturan → Sistem. Jangan menghidupkan bilah ini lagi tanpa bertanya —
          ia muncul di SETIAP halaman dan membuat kepala halaman berisik. */%>
     <% flash.forEach(function (f) { %>
-      <div class="pesan pesan-<%= f.jenis === 'sukses' ? 'sukses' : 'galat' %>">
+      <%/* data-flash dipakai public/js/app.js: LEMBAR (iframe) hanya menutup sendiri setelah
+           SIMPAN bila yang muncul adalah pesan flash ini (bukan sembarang kotak .pesan-sukses
+           statis milik halaman, mis. halaman Lisensi). Permintaan user 18 Des 2026: "saat buka
+           menu kadang-kadang reclose" — dulu cek `.pesan-sukses` polos sehingga halaman yang
+           memuat kotak sukses statis menutup lembarnya sendiri. Jangan hapus atribut ini. */%>
+      <div class="pesan pesan-<%= f.jenis === 'sukses' ? 'sukses' : 'galat' %>" data-flash="1">
         <span><%= f.jenis === 'sukses' ? '✅' : '⚠️' %></span><%= f.pesan %>
       </div>
     <% }); %>

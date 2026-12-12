@@ -170,6 +170,19 @@
   var kotakLembar = document.querySelectorAll('a[data-lembar]');
   if (kotakLembar.length) {
     var lembar = null; var bingkai = null; var judulEl = null;
+    // Penjaga "lembar menutup sendiri" (keluhan user 18 Des 2026: "saat buka menu
+    // kadang-kadang reclose"). Dua sebab nyata yang ditutup di sini:
+    //  1. Timer tutup-otomatis setelah simpan TIDAK dibatalkan saat lembar ditutup/dibuka
+    //     lagi → timer sisa dari lembar sebelumnya menutup lembar yang baru dibuka.
+    //  2. Penutupan lewat tombol ✕ memanggil history.back() yang barunya tiba belakangan;
+    //     kalau pengguna langsung membuka menu lain, popstate itu menutup lembar baru.
+    //     Karena itu popstate hanya menutup lembar bila bukan back() milik kita sendiri.
+    var nomorBuka = 0;      // sesi buka; timer hanya berlaku untuk sesi yang sama
+    var jadwalTutup = 0;    // id timer tutup-otomatis (0 = tidak ada)
+    var menungguBack = false; // popstate berikutnya adalah back() dari tutup() kita sendiri
+    var batalJadwal = function () {
+      if (jadwalTutup) { clearTimeout(jadwalTutup); jadwalTutup = 0; }
+    };
 
     var buatLembar = function () {
       if (lembar) return;
@@ -198,15 +211,23 @@
             // Tandai isi lembar (jaga-jaga bila <head> di dalam frame dilewati).
             if (dok.body) dok.body.classList.add('hp-dalam-lembar');
 
-            // Simpan berhasil (ada pesan sukses) → tutup lembar & segarkan beranda/
+            // Simpan berhasil (ada pesan FLASH sukses) → tutup lembar & segarkan beranda/
             // daftar di belakangnya. Ini yang membuat tombol "Tambah" gaya modal
             // terasa seperti modal sungguhan: isi form, simpan, modal menutup sendiri.
-            if (dok.querySelector('.pesan-sukses')) {
-              setTimeout(function () {
-                if (lembar && lembar.classList.contains('terbuka')) {
-                  tutup(true);
-                  try { location.reload(); } catch (e2) { /* diabaikan */ }
-                }
+            //
+            // HANYA pesan flash ([data-flash], lihat views/partials/kepala.ejs) yang boleh
+            // menutup lembar — kotak `.pesan-sukses` STATIS milik halaman (mis. halaman
+            // Lisensi) dulu ikut menutup lembar sehingga menu "kadang-kadang reclose".
+            // Timer juga diikat ke nomorBuka supaya tidak menutup lembar yang dibuka belakangan.
+            if (dok.querySelector('[data-flash].pesan-sukses')) {
+              batalJadwal();
+              var sesi = nomorBuka;
+              jadwalTutup = setTimeout(function () {
+                jadwalTutup = 0;
+                if (sesi !== nomorBuka) return;                              // sudah buka/tutup lain
+                if (!lembar || !lembar.classList.contains('terbuka')) return;
+                tutup(true);
+                try { location.reload(); } catch (e2) { /* diabaikan */ }
               }, 900);
             }
           }
@@ -222,28 +243,44 @@
         if (e.key === 'Escape' && lembar.classList.contains('terbuka')) tutup();
       });
       window.addEventListener('popstate', function () {
+        // popstate pertama setelah tutup() adalah back() kita sendiri — jangan dipakai
+        // untuk menutup lembar yang mungkin baru saja dibuka lagi (dulu: "reclose").
+        if (menungguBack) { menungguBack = false; return; }
         if (lembar.classList.contains('terbuka')) tutup(true);
       });
     };
 
     var buka = function (url) {
       buatLembar();
+      // Lembar yang sudah terbuka tidak perlu menumpuk entri riwayat baru (tap ganda).
+      var sudahTerbuka = lembar.classList.contains('terbuka');
+      batalJadwal();
+      nomorBuka++;
       judulEl.textContent = 'Memuat…';
       bingkai.setAttribute('src', url);
       lembar.classList.add('terbuka');
       lembar.setAttribute('aria-hidden', 'false');
       document.body.classList.add('lembar-terbuka');
-      try { history.pushState({ hpLembar: 1 }, ''); } catch (e) { /* diabaikan */ }
+      if (!sudahTerbuka) {
+        try { history.pushState({ hpLembar: 1 }, ''); } catch (e) { /* diabaikan */ }
+      }
     };
 
     var tutup = function (dariRiwayat) {
       if (!lembar) return;
+      batalJadwal();
+      nomorBuka++;               // batalkan timer tutup-otomatis milik sesi sebelumnya
       lembar.classList.remove('terbuka');
       lembar.setAttribute('aria-hidden', 'true');
       document.body.classList.remove('lembar-terbuka');
       bingkai.setAttribute('src', 'about:blank');
       if (dariRiwayat !== true) {
-        try { if (history.state && history.state.hpLembar) history.back(); } catch (e) { /* diabaikan */ }
+        try {
+          if (history.state && history.state.hpLembar) {
+            menungguBack = true;
+            history.back();
+          }
+        } catch (e) { /* diabaikan */ }
       }
     };
 

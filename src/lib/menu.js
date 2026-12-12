@@ -45,7 +45,7 @@ function menuUntuk(req, badge = {}) {
         grup: 'Data & Peta',
         item: [
           { label: 'Member', ikon: '👥', url: `${b}/pelanggan` },
-          { label: 'Pembayaran', ikon: '💵', url: `${b}/pembayaran`, badge: badge.pembayaran_tagihan },
+          { label: 'Riwayat Pembayaran', ikon: '💵', url: `${b}/pembayaran`, badge: badge.pembayaran_tagihan },
           { label: 'Peta Pelanggan', ikon: '🗺️', url: `${b}/peta` },
         ],
       },
@@ -73,7 +73,7 @@ function menuUntuk(req, badge = {}) {
   else billing.push({ label: 'Member Saya', ikon: '👥', url: `${b}/pelanggan` });
   billing.push({ label: 'Tagihan', ikon: '🧾', url: `${b}/tagihan`, badge: badge.tagihan });
   billing.push({ label: 'Paket Internet', ikon: '📦', url: `${b}/paket` });
-  if (!reseller) billing.push({ label: 'Pembayaran', ikon: '💵', url: `${b}/pembayaran`, badge: badge.pembayaran_tagihan });
+  if (!reseller) billing.push({ label: 'Riwayat Pembayaran', ikon: '💵', url: `${b}/pembayaran`, badge: badge.pembayaran_tagihan });
   if (admin || operator) billing.push({ label: 'Pembayaran Online', ikon: '💳', url: `${b}/pembayaran-online`, badge: badge.bayarOnline });
   daftar.push({ grup: 'Billing', item: billing });
 
@@ -138,7 +138,7 @@ const INFO_TAB_HP = {
   '/sesi': { label: 'Sesi', ikon: 'globe' },
   // Tab "Pembayaran" untuk OPERATOR — meniru tab "Pembayaran Pelanggan" milik teknisi
   // wifi-billing (permintaan user 18 Des 2026).
-  '/pembayaran': { label: 'Pembayaran', ikon: 'kas' },
+  '/pembayaran': { label: 'Riwayat', ikon: 'kas' },
   '/voucher': { label: 'Voucher', ikon: 'voucher' },
   '/saldo': { label: 'Saldo', ikon: 'saldo' },
   '/akun': { label: 'Akun', ikon: 'akun' },

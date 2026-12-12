@@ -188,11 +188,16 @@
     /* Permintaan user 18 Des 2026: "di beranda lisensi hapus karna ada di pengaturan atas".
        Menu Lisensi TIDAK ditampilkan lagi sebagai kotak di beranda HP — halaman lisensi
        dibuka dari Pengaturan → Sistem (tautan "Lisensi aplikasi"). Sidebar WEB tetap
-       menampilkan menu Lisensi seperti sebelumnya. */
+       menampilkan menu Lisensi seperti sebelumnya.
+       permintaan user 18 Des 2026 (lanjutan): "beranda jual vocer hapus karna sudah ada
+       vocer hotspot" → kotak **Jual Voucher** juga TIDAK ditampilkan di beranda HP.
+       Penjualan tetap bisa dibuka: admin dari tombol "🛒 Jual Voucher" di halaman
+       Voucher Hotspot, reseller dari tab Saldo → "🛒 Jual Voucher". Sidebar WEB tetap. */
     const grupHp = (menu || []).map(function (g) {
       return { grup: g.grup, item: (g.item || []).filter(function (it) {
         return it.url !== base + '/dashboard' && it.url !== base + '/akun'
-          && it.url !== base + '/lisensi' && !urlTab.has(it.url);
+          && it.url !== base + '/lisensi' && it.url !== base + '/penjualan'
+          && !urlTab.has(it.url);
       }) };
     }).filter(function (g) { return g.item.length; });
 

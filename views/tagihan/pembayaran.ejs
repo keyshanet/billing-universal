@@ -1,59 +1,72 @@
 <%- include('../partials/kepala') %>
+<%/* HALAMAN RIWAYAT PEMBAYARAN (permintaan user 18 Des 2026: "di beranda pembayaran ganti
+     namanya dengan riwayat pembayaran dan isi menu catat bayar di hapus karna sudah ada di
+     tagihan"). Judul menu, tab HP, dan judul halaman = "Riwayat Pembayaran".
+     Form kasir ("Catat Pembayaran") DIHAPUS untuk ADMIN — pencatatan pembayaran dilakukan di
+     Tagihan → detail tagihan → "Terima Pembayaran".
+     Untuk OPERATOR form itu DIPERTAHANKAN: menu Tagihan tidak ada di menu operator, jadi tanpa
+     form ini operator kehilangan satu-satunya jalan mencatat pembayaran.
+     Rute POST /pembayaran/catat tetap ada (dipakai form operator + uji). */%>
 <div class="kepala-halaman">
   <div>
-    <h1>Pembayaran</h1>
+    <h1>Riwayat Pembayaran</h1>
     <p>Penerimaan uang dari member. Hari ini: <b><%= h.rupiah(hariIni.total) %></b> dari <%= hariIni.jumlah %> transaksi · saldo kas <b><%= h.rupiah(saldoKas) %></b></p>
   </div>
   <div class="aksi-kepala">
     <a class="btn" href="<%= base %>/pembayaran/export?pemisah=,">⬇️ Export CSV</a>
+    <% if (user.role === 'admin') { %>
+      <a class="btn" href="<%= base %>/tagihan?status=belum">🧾 Catat bayar di Tagihan</a>
+    <% } %>
     <a class="btn" href="<%= base %>/laporan">📈 Laporan</a>
   </div>
 </div>
 
 <div class="grid grid-2">
   <section class="kartu">
-    <div class="kepala-kartu"><h2>Catat Pembayaran</h2></div>
+    <div class="kepala-kartu"><h2><%= user.role === 'admin' ? 'Tagihan Belum Lunas' : 'Catat Pembayaran' %></h2></div>
     <div class="isi-kartu">
-      <form class="form" method="post" action="<%= base %>/pembayaran/catat">
-        <div class="form-baris">
-          <label for="pelanggan_id">Member</label>
-          <select id="pelanggan_id" name="pelanggan_id" required>
-            <option value="">— pilih member —</option>
-            <% pelangganList.forEach(function (p) { %>
-              <option value="<%= p.id %>"><%= p.kode %> · <%= p.nama %></option>
-            <% }); %>
-          </select>
-        </div>
-        <div class="form-dua">
+      <% if (user.role !== 'admin') { %>
+        <form class="form" method="post" action="<%= base %>/pembayaran/catat">
           <div class="form-baris">
-            <label for="nominal">Nominal</label>
-            <input type="text" id="nominal" name="nominal" placeholder="150000" required>
-          </div>
-          <div class="form-baris">
-            <label for="bulan">Khusus bulan (opsional)</label>
-            <input type="month" id="bulan" name="bulan">
-            <small>Kosong = otomatis ke tagihan terlama.</small>
-          </div>
-        </div>
-        <div class="form-dua">
-          <div class="form-baris">
-            <label for="metode">Metode</label>
-            <select id="metode" name="metode">
-              <option value="tunai">Tunai</option>
-              <option value="transfer">Transfer bank</option>
-              <option value="qris">QRIS</option>
-              <option value="e-wallet">E-wallet</option>
+            <label for="pelanggan_id">Member</label>
+            <select id="pelanggan_id" name="pelanggan_id" required>
+              <option value="">— pilih member —</option>
+              <% pelangganList.forEach(function (p) { %>
+                <option value="<%= p.id %>"><%= p.kode %> · <%= p.nama %></option>
+              <% }); %>
             </select>
           </div>
-          <div class="form-baris">
-            <label for="keterangan">Keterangan</label>
-            <input type="text" id="keterangan" name="keterangan" placeholder="opsional">
+          <div class="form-dua">
+            <div class="form-baris">
+              <label for="nominal">Nominal</label>
+              <input type="text" id="nominal" name="nominal" placeholder="150000" required>
+            </div>
+            <div class="form-baris">
+              <label for="bulan">Khusus bulan (opsional)</label>
+              <input type="month" id="bulan" name="bulan">
+              <small>Kosong = otomatis ke tagihan terlama.</small>
+            </div>
           </div>
-        </div>
-        <div class="form-aksi"><button class="btn btn-utama" type="submit">💵 Simpan Pembayaran</button></div>
-      </form>
+          <div class="form-dua">
+            <div class="form-baris">
+              <label for="metode">Metode</label>
+              <select id="metode" name="metode">
+                <option value="tunai">Tunai</option>
+                <option value="transfer">Transfer bank</option>
+                <option value="qris">QRIS</option>
+                <option value="e-wallet">E-wallet</option>
+              </select>
+            </div>
+            <div class="form-baris">
+              <label for="keterangan">Keterangan</label>
+              <input type="text" id="keterangan" name="keterangan" placeholder="opsional">
+            </div>
+          </div>
+          <div class="form-aksi"><button class="btn btn-utama" type="submit">💵 Simpan Pembayaran</button></div>
+        </form>
+      <% } %>
 
-      <div class="antar-blok">
+      <div class="<%= user.role === 'admin' ? '' : 'antar-blok' %>">
         <div class="huruf-kecil" style="font-weight:700;margin-bottom:6px">Tagihan belum lunas (terlama dulu)</div>
         <% belumBayar.slice(0, 8).forEach(function (t) { %>
           <div class="baris-lencana">
