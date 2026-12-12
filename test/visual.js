@@ -194,32 +194,36 @@ async function main() {
     await halaman.goto(`http://127.0.0.1:${PORT}/pengaturan`);
     const tabPengaturan = (await halaman.locator('.tab-baris a').allInnerTexts()).join('|');
     cek('tab "Integrasi" sudah DIHAPUS dari Pengaturan', !/Integrasi/.test(tabPengaturan), tabPengaturan);
-    // Permintaan user 18 Des 2026: "bagian nas sinkron api hapus saja" → halaman NAS hanya
-    // daftar perangkat + form; setelannya pindah ke Pengaturan → Sistem.
+    // Permintaan user 18 Des 2026 (foto dengan tombol dilingkari): "yang saya tandai pindah ke
+    // menu nas dan kolom sinkron hapus saja" → SELURUH kartu setelan sinkron + tombol
+    // Uji koneksi / Sinkronkan Semua / Tarik sesi / Bandingkan ada di halaman NAS,
+    // dan TIDAK ada lagi di Pengaturan → Sistem.
     await halaman.goto(`http://127.0.0.1:${PORT}/nas`);
-    cek('halaman NAS TIDAK lagi memuat kartu Sinkron API MikroTik',
-      await halaman.locator('h2', { hasText: 'Sinkron API MikroTik' }).count() === 0);
-    cek('halaman NAS TIDAK lagi memuat saklar sinkron',
-      await halaman.locator('input[name=router_sinkron_aktif]').count() === 0);
+    cek('halaman NAS memuat kartu Sinkron MikroTik',
+      await halaman.locator('h2', { hasText: 'Sinkron MikroTik' }).count() === 1);
+    cek('halaman NAS memuat saklar sinkron',
+      await halaman.locator('input[name=router_sinkron_aktif]').count() === 1);
+    cek('isian jeda & tenggang tersedia di halaman NAS',
+      await halaman.locator('#router_sesi_interval').count() === 1 && await halaman.locator('#router_sesi_basi_menit').count() === 1);
+    cek('pilihan NAS untuk sinkron tersedia', await halaman.locator('#mikrotik_nas_id').count() === 1);
     cek('halaman NAS tetap memuat daftar perangkat & form Tambah NAS',
       await halaman.locator('h2', { hasText: 'Daftar Perangkat' }).count() === 1
       && await halaman.locator('#form-nas').count() === 1);
-    await halaman.goto(`http://127.0.0.1:${PORT}/pengaturan?bagian=sistem`);
-    cek('kartu Sinkron MikroTik ada di Pengaturan → Sistem',
-      await halaman.locator('h2', { hasText: 'Sinkron MikroTik' }).count() === 1);
-    cek('saklar sinkron tulis tersedia di Pengaturan → Sistem',
-      await halaman.locator('input[name=router_sinkron_aktif]').count() === 1);
-    cek('isian jeda & tenggang tersedia di Pengaturan → Sistem',
-      await halaman.locator('#router_sesi_interval').count() === 1 && await halaman.locator('#router_sesi_basi_menit').count() === 1);
-    cek('pilihan NAS untuk sinkron tersedia', await halaman.locator('#mikrotik_nas_id').count() === 1);
-    cek('tautan halaman Lisensi tersedia di Pengaturan → Sistem',
-      await halaman.locator('.rincian-baris a[href$="/lisensi"]').count() === 1);
     const aksiRouter = await halaman.evaluate(() => [...document.querySelectorAll('form[action]')]
       .map((f) => f.getAttribute('action'))
       .filter((a) => /(\/pppoe\/uji-router|\/pengaturan\/router-uji|\/pengaturan\/router-sinkron|\/pengaturan\/router-tarik-sesi)$/.test(a)));
-    cek('tombol uji koneksi / sinkron / tarik sesi ada',
-      aksiRouter.some((a) => a.endsWith('/uji-router')) && aksiRouter.some((a) => a.endsWith('/router-tarik-sesi')),
-      JSON.stringify(aksiRouter));
+    cek('tombol uji koneksi / sinkron semua / tarik sesi ada di halaman NAS',
+      aksiRouter.some((a) => a.endsWith('/uji-router')) && aksiRouter.some((a) => a.endsWith('/router-sinkron'))
+      && aksiRouter.some((a) => a.endsWith('/router-tarik-sesi')), JSON.stringify(aksiRouter));
+    cek('tombol Bandingkan ada di halaman NAS',
+      await halaman.locator('a[href$="/pppoe/bandingkan"]').count() >= 1);
+    await halaman.goto(`http://127.0.0.1:${PORT}/pengaturan?bagian=sistem`);
+    cek('kartu Sinkron MikroTik sudah DIHAPUS dari Pengaturan → Sistem',
+      await halaman.locator('h2', { hasText: 'Sinkron MikroTik' }).count() === 0);
+    cek('saklar sinkron tidak lagi ada di Pengaturan → Sistem',
+      await halaman.locator('input[name=router_sinkron_aktif]').count() === 0);
+    cek('tautan halaman Lisensi tersedia di Pengaturan → Sistem',
+      await halaman.locator('.rincian-baris a[href$="/lisensi"]').count() === 1);
     await halaman.goto(`http://127.0.0.1:${PORT}/pengaturan?bagian=bayar`);
     // Permintaan user 18 Des 2026: gateway PERPANJANGAN LISENSI dihapus dari aplikasi ini
     // (pembayaran lisensi dikelola aplikasi terpisah `lisensi-7x4q`); Duitku ditambahkan
@@ -254,8 +258,13 @@ async function main() {
       kepalaSesi.includes('SUMBER') && await halaman.locator('form[action$="/sesi/tarik-router"]').count() === 1,
       JSON.stringify(kepalaSesi));
     await halaman.goto(`http://127.0.0.1:${PORT}/nas`);
-    cek('halaman NAS tidak lagi menampilkan panel Sinkron API MikroTik',
-      await halaman.locator('h2', { hasText: 'Sinkron API MikroTik' }).count() === 0);
+    // Kartu sinkron hanya SATU (tidak dobel), dan bagian "Lapor Sesi"/token API tetap di
+    // Pengaturan → Sistem (permintaan user 16 Des 2026).
+    cek('halaman NAS menampilkan tepat satu kartu Sinkron MikroTik',
+      await halaman.locator('h2', { hasText: 'Sinkron MikroTik' }).count() === 1);
+    const teksNas = await halaman.locator('body').innerText();
+    cek('halaman NAS tetap tanpa "Lapor Sesi" & token API',
+      !/Lapor Sesi/.test(teksNas) && !/Token API/.test(teksNas));
 
     console.log('\n3c. Halaman lisensi (sisi pembeli) — panel pemilik SUDAH DIHAPUS');
     await halaman.setViewportSize({ width: 1440, height: 950 });

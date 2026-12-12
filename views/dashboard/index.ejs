@@ -85,6 +85,12 @@
         <span class="huruf-kecil">Total akun PPPoE</span>
         <strong><%= pppoe.total %></strong>
       </div>
+      <% if (pppoe.sesiTanpaAkun > 0) { %>
+        <p class="huruf-kecil" style="margin:8px 0 0">
+          ℹ️ <b><%= pppoe.sesiTanpaAkun %></b> sesi aktif di router belum punya akun PPPoE di aplikasi —
+          isi username PPPoE di data Member / buat akunnya supaya angka Offline &amp; Suspend ikut terhitung.
+        </p>
+      <% } %>
     </div>
   </section>
 

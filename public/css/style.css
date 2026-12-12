@@ -120,6 +120,7 @@ svg{max-width:100%}
 }
 .pesan-sukses{background:var(--hijau-bg);border-color:#bfe8cd;color:#0b6b3d}
 .pesan-galat{background:var(--merah-bg);border-color:#f7c9c4;color:#9b1c13}
+.pesan-info{background:#eef2ff;border-color:#c7d2fe;color:#3730a3}
 /* Status lisensi ringkas (uji coba / hampir habis) — satu baris, bukan kartu besar. */
 .bilah-lisensi{
   display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;

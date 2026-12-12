@@ -126,7 +126,7 @@ Masuk sebagai admin → **Pengaturan**:
 | Identitas & Tampilan | Nama aplikasi, slogan, logo, warna utama, nama/alamat perusahaan, WhatsApp & email admin, teks footer |
 | Billing | Awalan nomor invoice & kode member, jatuh tempo bawaan, denda & PPN (acuan) |
 | Pembayaran | Rekening/QRIS dan petunjuk pembayaran (tampil di invoice & portal pelanggan) |
-| NAS / Router | Kredensial API MikroTik + setelan sinkron (tulis secret/profil, tarik sesi, jeda); token API laporan sesi ada di Pengaturan → Sistem |
+| NAS / Router | Kredensial API MikroTik + kartu Sinkron MikroTik (tulis secret/profil, tarik sesi, jeda, tombol uji/sinkron/bandingkan); token API laporan sesi ada di Pengaturan → Sistem |
 | Template Pesan | Isi pesan tagihan/pembayaran/voucher yang dipakai tombol WhatsApp |
 | Sistem | Informasi versi, ukuran database, jumlah data, cara cadangan |
 
@@ -154,7 +154,7 @@ Setelah itu:
 - Paket Internet menjadi profil PPP di router, rate limit diambil dari kolom kecepatan
   (`10 Mbps` → `10M/10M`).
 - Status online/offline pelanggan terisi otomatis dari `/ppp/active` setiap beberapa menit
-  (jeda diatur di Pengaturan, bawaan 2 menit).
+  (jeda diatur di menu NAS / Router → Sinkron MikroTik, bawaan 2 menit).
 - Halaman **Akun PPPoE → 🔍 Bandingkan dengan Router** membandingkan data aplikasi dengan router
   (cocok / beda / hanya di router / hanya di aplikasi) tanpa mengubah apa pun.
 

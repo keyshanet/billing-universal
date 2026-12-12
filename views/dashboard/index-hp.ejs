@@ -145,7 +145,9 @@
     <a href="<%= base %>/sesi">Sesi ›</a>
   </div>
   <div class="hp-status-grid">
-    <a class="hp-status online" href="<%= urlPppoe('online') %>" title="Akun PPPoE yang sedang online">
+    <%/* Kartu Online membuka daftar SESI aktif (sumber angka yang sama: sesi PPP dari router).
+         Kartu Offline/Suspend membuka daftar AKUN PPPoE yang tersaring. */%>
+    <a class="hp-status online" href="<%= base %>/sesi" title="Sesi PPPoE yang sedang online menurut router">
       <span class="hp-status-kepala"><span>Online</span><i aria-hidden="true">›</i></span>
       <span class="hp-status-ikon" aria-hidden="true">🟢</span>
       <strong><%= pppoe.online %></strong>
@@ -164,6 +166,14 @@
       <span class="hp-status-label">Akun</span>
     </a>
   </div>
+  <%/* Sesi router yang belum dipetakan ke akun PPPoE: tanpa keterangan ini angka Offline/
+       Suspend terlihat "salah" (0) padahal aplikasinya memang belum punya akun itu.
+       Permintaan user 18 Des 2026: "pppoe online dan offline masih 0 padahal di sesi sudah ada". */%>
+  <% if (pppoe.sesiTanpaAkun > 0) { %>
+    <p class="hp-catatan">ℹ️ <%= pppoe.sesiTanpaAkun %> sesi aktif di router belum punya akun PPPoE
+      di aplikasi. Isi <b>username PPPoE</b> di data Member (atau buat akunnya di menu Akun PPPoE)
+      supaya angka Offline &amp; Suspend ikut terhitung.</p>
+  <% } %>
 
   <%/* ---------- MENU (semua menu yang belum ada di bilah tab bawah) ----------
        Profil Saya TIDAK diulang di sini: permintaan user 15 Des 2026 ("menu profil saya

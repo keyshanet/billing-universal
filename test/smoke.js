@@ -302,9 +302,35 @@ async function main() {
     res = await minta('/dashboard');
     html = await teks(res);
     cek('chip PPPoE online terhitung dari sesi', /PPPoE[\s\S]{0,400}?<b>1<\/b><span>Online/.test(html.replace(/\n/g, '')));
+    // KELUHAN NYATA (18 Des 2026): "pppoe online dan offline masih 0 padahal di sesi sudah ada".
+    // Angka online sekarang diambil dari SESI router, bukan hanya tabel akun.
+    {
+      const S = require('../src/lib/statistik');
+      const angka = S.ringkasPppoe();
+      cek('ringkasPppoe.online menghitung sesi aktif dari router', angka.online === 1, JSON.stringify(angka));
+      cek('akun yang cocok ditandai online', angka.akunOnline === 1, JSON.stringify(angka));
+    }
     res = await minta('/api/sesi/lapor', { json: { sesi: [] }, headers: { 'x-api-token': token } });
     const jawab2 = await res.json();
     cek('sesi yang tidak dilaporkan ditutup', jawab2.ditutup === 1, JSON.stringify(jawab2));
+
+    // Sesi router yang namanya BELUM ada di tabel akun: tetap dihitung online, dan beranda
+    // memberi keterangan supaya angka offline/isolir tidak terlihat "salah".
+    {
+      await minta('/api/sesi/lapor', {
+        json: { sesi: [{ username: 'tanpaakun01', ip: '10.10.0.9', rx: 10, tx: 20, uptime: 30 }] },
+        headers: { 'x-api-token': token },
+      });
+      const S = require('../src/lib/statistik');
+      const angka = S.ringkasPppoe();
+      cek('sesi tanpa akun PPPoE tetap dihitung online',
+        angka.online === 1 && angka.sesiTanpaAkun === 1, JSON.stringify(angka));
+      const htmlTanpa = await teks(await minta('/dashboard'));
+      cek('beranda web memberi keterangan sesi tanpa akun PPPoE', /belum punya akun PPPoE/.test(htmlTanpa));
+      const htmlPppoe = await teks(await minta('/pppoe'));
+      cek('halaman Akun PPPoE memberi keterangan sesi tanpa akun', /belum punya akun PPPoE/i.test(htmlPppoe));
+      await minta('/api/sesi/lapor', { json: { sesi: [] }, headers: { 'x-api-token': token } });
+    }
     res = await minta('/api/sesi/lapor', { json: { sesi: [{ username: 'x' }] }, headers: { 'x-api-token': 'salah' } });
     cek('token salah ditolak', res.status === 401);
 
@@ -485,6 +511,20 @@ async function main() {
         const sesiRow = db.prepare("SELECT * FROM sesi WHERE username = 'routerpel01'").get();
         cek('tombol Tarik dari Router mengisi sesi online', sesiRow && sesiRow.status === 'aktif' && sesiRow.sumber === 'router', JSON.stringify(sesiRow));
         cek('trafik & IP router tersimpan di sesi', sesiRow.rx === 5000000 && sesiRow.framed_ip === '10.20.0.5', JSON.stringify({ rx: sesiRow.rx, ip: sesiRow.framed_ip }));
+
+        // Permintaan user 18 Des 2026: "saat simpan ip di nas otomatis tarik sesi supaya tidak
+        // manual lagi" — menyimpan NAS langsung menarik sesi, tanpa menekan tombol.
+        {
+          router.tambahSesiAktif('autotarik01', { ip: '10.20.0.9', uptime: '1h', rx: 1000, tx: 2000 });
+          await minta('/nas/simpan', {
+            form: { id: String(nas.id), nama: 'Router Uji', host: '127.0.0.1', port: String(portRouter), username: 'apiuser', password: 'apipass', tipe: 'mikrotik', aktif: '1' },
+          });
+          const auto = db.prepare("SELECT * FROM sesi WHERE username = 'autotarik01'").get();
+          cek('simpan NAS otomatis menarik sesi dari router (tanpa tekan tombol)',
+            auto && auto.status === 'aktif' && auto.sumber === 'router', JSON.stringify(auto));
+          const hasilAuto = db.prepare("SELECT nilai FROM pengaturan WHERE kunci = 'router_hasil'").get().nilai;
+          cek('hasil penarikan otomatis tercatat', /sesi aktif di router/i.test(hasilAuto), hasilAuto);
+        }
         const htmlSesi = await teks(await minta('/sesi'));
         cek('halaman Sesi menampilkan sumber data router', htmlSesi.includes('router tiap 3 menit') || htmlSesi.includes('Sesi dari router'), 'keterangan sumber tidak tampil');
         cek('halaman Sesi menampilkan kolom Sumber', /<th[^>]*>\s*Sumber\s*<\/th>/.test(htmlSesi), 'judul kolom Sumber tidak ada');

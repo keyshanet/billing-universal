@@ -751,6 +751,8 @@ Permintaan user: **"bagian nas ip/host bisa pake ip publi, vpn, lokal"**.
    pesan "Aktif sampai …" tidak diulang karena tanggalnya sudah ada di baris "Berlaku sampai"
    (dulu tampil dua kali sehingga kolom lisensi membengkak).
 2. **Kartu "Sinkron API MikroTik" DIHAPUS dari halaman NAS** ("bagian nas sinkron api hapus saja").
+   *CATATAN: ini DIBATALKAN 18 Des 2026 (lihat bagian "TIGA PERMINTAAN TERAKHIR" di bawah) — kartu
+   itu sekarang ADA LAGI di halaman NAS dan DIHAPUS dari Pengaturan → Sistem.*
    `/nas` kembali hanya: daftar perangkat + form Tambah/Ubah NAS. Setelan sinkron
    (`router_sinkron_aktif`, `router_sesi_otomatis`, jeda, tenggang, `mikrotik_nas_id`, tombol
    uji/sinkron/tarik sesi) pindah ke **Pengaturan → Sistem → kartu "Sinkron MikroTik"**.
@@ -957,6 +959,70 @@ lewat callback gateway → nonaktif/aktifkan → restart aplikasi (semua databas
 membacanya di perintah berikutnya (file hilang dan menyesatkan). Tulis di folder kerja lalu hapus,
 atau baca keluaran langsung di perintah yang sama.
 
+## TIGA PERMINTAAN TERAKHIR (18 Des 2026) — ANGKA PPPoE, KARTU SINKRON PINDAH KE NAS, AUTO TARIK SESI
+
+Permintaan user (3 poin, dikirim bersama dua foto layar HP):
+
+### 1. "pppoe online dan offline masih 0 padahal di sesi sudah ada"
+Penyebab nyata: `S.ringkasPppoe()` DULU hanya menghitung dari tabel **`pppoe_akun`**
+(`EXISTS sesi … WHERE s.username = a.username`). Di instalasi yang router-nya sudah punya PPP
+secret sendiri tetapi akunnya belum dipetakan di aplikasi, tabel akun kosong → ketiga kartu
+(Online/Offline/Suspend) selalu 0 walaupun halaman Sesi berisi ratusan baris hasil
+"Tarik sesi". `online`/`offline` juga case-sensitive, padahal RouterOS bisa melaporkan nama
+sesi dengan kapitalisasi berbeda.
+
+Sekarang (`src/lib/statistik.js`, satu sumber untuk beranda web, beranda HP, `/sesi`, `/pppoe`):
+- `online` = **jumlah sesi PPP aktif dari router** (unik per nama, `lower(trim())`), **voucher
+  hotspot dikecualikan** (`sesi` dipakai voucher juga) — bukan lagi hanya akun.
+- `offline` = akun PPPoE berstatus aktif yang tidak sedang online (`akunAktif − akunOnline`).
+- `suspend`/`nonaktif` = dari akun (tetap).
+- `akunOnline`, `akunAktif`, `sesiTanpaAkun` dikembalikan untuk keterangan.
+- Peran **reseller**: `online` dibatasi ke akun miliknya (bukan seluruh sesi router).
+- Kartu beranda HP **Online → `/sesi`** (daftar = sesi aktif, angka yang sama); Offline →
+  `/pppoe?status=offline`, Suspend → `/pppoe?status=isolir`.
+- Bila `sesiTanpaAkun > 0`, beranda (HP `.hp-catatan` di `hp.css`, web `.huruf-kecil`) dan
+  halaman `/pppoe` (`.pesan pesan-info`) menampilkan satu baris keterangan: sesi di router itu
+  belum punya akun PPPoE di aplikasi → angka Offline/Isolir baru akurat setelah username PPPoE
+  diisi di data Member atau akunnya dibuat. **Jangan menghapus keterangan itu**: tanpa itu
+  angka 0 terlihat seperti bug.
+- Filter `/pppoe?status=online|offline` dan subselect kolom "Koneksi" memakai pencocokan
+  `lower(trim(a.username)) = lower(trim(s.username))` — definisi HARUS sama dengan statistik.
+
+### 2. "yang saya tandai pindah ke menu nas dan kolom sinkron hapus saja"
+Kartu **"Sinkron MikroTik"** (saklar sinkron tulis, saklar ambil status, jeda, tenggang,
+pilihan NAS, dan tombol **🔌 Uji koneksi API · 🔄 Sinkronkan Semua · 📡 Tarik sesi ·
+🔍 Bandingkan**) **PINDAH dari Pengaturan → Sistem ke halaman `/nas`** (anchor `#sinkron`) dan
+**DIHAPUS dari Pengaturan**. Ini membatalkan langkah 3c (yang memindahkannya ke Pengaturan).
+- Form tetap mengirim `<input hidden name="bagian" value="router">`; handler `BAGIAN.router`
+  di `src/routes/pengaturan.js` yang menyimpannya. **Jangan diubah ke `bagian=nas`** — semua
+  isian akan diam-diam tidak tersimpan.
+- Redirect setelah aksi router (`/pppoe/uji-router`, `/pengaturan/router-uji`,
+  `/pengaturan/router-sinkron`, `/pengaturan/router-tarik-sesi`, dan simpan `bagian=router`)
+  sekarang ke `${BASE}/nas#sinkron`.
+- Tautan pintasan "Atur sinkron router" di Paket, Sesi, dan Akun PPPoE → `/nas#sinkron`.
+- `GET /pengaturan` tidak lagi mengirim locals `router`/`nasList` (kartunya sudah tidak ada);
+  `GET /nas` mengirim `router` + `nasList` (dari `daftarNas()`).
+- Halaman NAS jadi: daftar perangkat → form Tambah/Ubah NAS → kartu Sinkron MikroTik. Bagian
+  "Lapor Sesi"/token API **tetap** di Pengaturan → Sistem (jangan dipindah ke NAS).
+- Pesan galat `mikrotik.js`/`router-sync.js` yang menyebut "Pengaturan → Integrasi/Sistem"
+  sudah diarahkan ke menu NAS / Router.
+
+### 3. "saat simpan ip di nas otomatis tarik sesi supaya tidak manual lagi"
+`POST /nas/simpan` sekarang **langsung memanggil `RouterSync.tarikSesi({ timeout: 8000 })`**
+setelah NAS disimpan (tambah maupun ubah). Pesan hasilnya ditambahkan sebagai flash:
+"Sesi ditarik otomatis: …" atau "NAS tersimpan, tetapi sesi belum bisa ditarik: …".
+- Kegagalan menarik **TIDAK** menggagalkan penyimpanan dan **TIDAK** menutup sesi (aturan lama
+  tetap: hanya penarikan yang BERHASIL yang boleh menutup sesi).
+- `tarikSesi()` menerima opsi baru `timeout` (diteruskan ke `mk.sesiPppAktif`).
+- Kalau host/user API belum lengkap → flash "Sesi belum ditarik karena Host/User API router
+  belum lengkap."
+- Penarikan **berkala** tetap hanya jalan bila saklar "Ambil status online/offline … berkala"
+  dicentang (`router_sesi_otomatis` + `router-jadwal.js`).
+
+Uji: `test/smoke.js` (angka `ringkasPppoe` dari sesi + keterangan sesi tanpa akun + auto tarik
+sesi saat simpan NAS), `test/visual.js` 3b (kartu sinkron ada di NAS & tidak ada di Pengaturan),
+`test/hp.js` (kartu sinkron di NAS, kartu Online → `/sesi`).
+
 ## Peran & hak akses
 - `admin`: semua. `operator`: member, tagihan/kasir, PPPoE, sesi, voucher, profil hotspot, kas — TIDAK
   boleh pengaturan/pengguna/NAS/log. `reseller`: member & tagihan MILIKNYA, voucher, saldo, penjualan.
@@ -964,9 +1030,9 @@ atau baca keluaran langsung di perintah yang sama.
   (`menu.js` keluar lebih awal untuk peran pelanggan).
 
 ## Testing
-- `npm test` → `test/smoke.js` (132 cek, alur 4 peran, API sesi, unggah logo, CSV). DB sementara di
+- `npm test` → `test/smoke.js` (148 cek, alur 4 peran, API sesi, unggah logo, CSV). DB sementara di
   `/tmp` (`DB_PATH`), JANGAN diarahkan ke `data/billing.db`.
-- `npm run test:visual` → `test/visual.js` (69 cek). Bila EADDRINUSE: `PORT=3993 node test/visual.js`.
+- `npm run test:visual` → `test/visual.js` (93 cek). Bila EADDRINUSE: `PORT=3993 node test/visual.js`.
 - `npm run test:lisensi-server` → `test/lisensi-server.js` (23 cek): aplikasi pembeli ↔ server lisensi
   terpisah (`lisensi-7x4q`), termasuk memastikan alamat server tidak bocor ke halaman pembeli.
 - `npm run test:subpath` → `test/subpath.js` (14 cek): meniru header `X-Public-Base-Path=/billing-universal`

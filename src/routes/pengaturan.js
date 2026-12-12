@@ -103,7 +103,6 @@ router.get('/pengaturan', requireLogin, requireRole('admin'), (req, res) => {
       log: db.prepare('SELECT COUNT(*) AS n FROM log_aktivitas').get().n,
     },
     proxyMedia: media.pakaiProxy(),
-    router: RouterSync.status(),
     pembaruan: bagian === 'sistem' ? Pembaruan.info() : null,
     waRingkas: bagian === 'wa' ? require('../lib/wa-otomatis').ringkas() : null,
     waAntrean: bagian === 'wa'
@@ -111,7 +110,6 @@ router.get('/pengaturan', requireLogin, requireRole('admin'), (req, res) => {
     bayarSiap: (() => { try { return require('../lib/gateway-bayar').siap(); } catch (e) { return false; } })(),
     acsSiap: (() => { try { return require('../lib/acs').siap(); } catch (e) { return false; } })(),
     acsAlasan: (() => { try { return require('../lib/acs').alasanBelumSiap(); } catch (e) { return ''; } })(),
-    nasList: db.prepare('SELECT id, nama, host FROM nas ORDER BY nama').all(),
   });
 });
 
@@ -225,7 +223,8 @@ router.post('/pengaturan/simpan', requireLogin, requireRole('admin'), (req, res)
   }
   audit.catat(req, 'PENGATURAN_SIMPAN', `bagian ${bagian}: ${Object.keys(data).join(', ')}`);
   req.flashSimpan('sukses', 'Pengaturan disimpan.');
-  res.redirect(`${req.BASE}/pengaturan?bagian=${bagian}`);
+  // Setelan `router_*` diisi dari kartu "Sinkron MikroTik" di halaman NAS (bukan Pengaturan).
+  res.redirect(bagian === 'router' ? `${req.BASE}/nas#sinkron` : `${req.BASE}/pengaturan?bagian=${bagian}`);
 });
 
 // ---- Logo aplikasi (dipakai di sidebar, login, favicon, manifest) ----
@@ -283,7 +282,7 @@ router.post('/pengaturan/router-uji', requireLogin, requireRole('admin'), async 
     audit.catat(req, 'ROUTER_UJI_GAGAL', e.message);
     req.flashSimpan('galat', `Uji koneksi gagal: ${e.message}`);
   }
-  res.redirect(`${req.BASE}/pengaturan?bagian=sistem`);
+  res.redirect(`${req.BASE}/nas#sinkron`);
 });
 
 // ---- Tarik sesi sekarang (tanpa menunggu penjadwal) ----
@@ -291,8 +290,8 @@ router.post('/pengaturan/router-tarik-sesi', requireLogin, requireRole('admin'),
   const hasil = await RouterSync.tarikSesi({ user: req.user, catatLog: true });
   req.flashSimpan(hasil.ok ? 'sukses' : 'galat',
     hasil.ok ? hasil.pesan : `Penarikan sesi gagal: ${hasil.pesan}`);
-  // Tombolnya ada di Pengaturan → Sistem → Sinkron MikroTik.
-  res.redirect(`${req.BASE}/pengaturan?bagian=sistem`);
+  // Tombolnya ada di kartu "Sinkron MikroTik" halaman NAS (pindah dari Pengaturan 18 Des 2026).
+  res.redirect(`${req.BASE}/nas#sinkron`);
 });
 
 // ---- Sinkronkan semua paket & akun ke router ----
@@ -305,7 +304,7 @@ router.post('/pengaturan/router-sinkron', requireLogin, requireRole('admin'), as
     if (hasil.ringkas.gagal.length) pesan += ` Gagal: ${hasil.ringkas.gagal.slice(0, 2).join('; ')}`;
     req.flashSimpan(hasil.ringkas.gagal.length ? 'galat' : 'sukses', pesan);
   }
-  res.redirect(`${req.BASE}/pengaturan?bagian=sistem`);
+  res.redirect(`${req.BASE}/nas#sinkron`);
 });
 
 router.post('/pengaturan/token-baru', requireLogin, requireRole('admin'), (req, res) => {

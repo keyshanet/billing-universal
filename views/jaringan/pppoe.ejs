@@ -1,6 +1,6 @@
 <%- include('../partials/kepala') %>
 <div class="kepala-halaman">
-  <div><h1>Akun PPPoE</h1><p><%= ringkas.total %> akun · <%= ringkas.online %> online · <%= ringkas.offline %> offline · <%= ringkas.suspend %> isolir</p></div>
+  <div><h1>Akun PPPoE</h1><p><%= ringkas.total %> akun · <%= ringkas.online %> online (sesi router) · <%= ringkas.offline %> offline · <%= ringkas.suspend %> isolir</p></div>
   <div class="aksi-kepala">
     <a class="btn" href="<%= base %>/pppoe/export?pemisah=,">⬇️ Export CSV</a>
     <% if (user.role === 'admin') { %>
@@ -21,7 +21,18 @@
     <span class="chip">Sesi dari router <b><%= router.sesiRouter %></b></span>
     <span class="chip">Sinkron terakhir <b><%= router.terakhirSukses || 'belum pernah' %></b></span>
     <% if (router.gagal) { %><span class="chip" style="border-color:#f6c6c1;color:var(--merah)">Galat: <b><%= router.gagal %></b></span><% } %>
-    <a class="chip" href="<%= base %>/pengaturan?bagian=sistem">Atur ›</a>
+    <a class="chip" href="<%= base %>/nas#sinkron">Atur ›</a>
+  </div>
+<% } %>
+
+<% if (user.role === 'admin' && ringkas.sesiTanpaAkun > 0) { %>
+  <%/* Sesi router yang namanya belum ada di tabel akun: angka di atas tidak akan mencakup
+       akun-akun itu. Permintaan user 18 Des 2026 (beranda PPPoE selalu 0 padahal Sesi berisi). */%>
+  <div class="pesan pesan-info" style="margin-bottom:12px"><span>ℹ️</span>
+    <div><b><%= ringkas.sesiTanpaAkun %> sesi aktif di router belum punya akun PPPoE di aplikasi.</b>
+      Angka <b>online</b> diambil dari sesi router, tetapi <b>offline/isolir</b> dihitung dari akun —
+      isi username PPPoE di data Member (menu Member) atau buat akunnya di sini supaya keduanya cocok.
+      <a href="<%= base %>/sesi">Lihat sesi aktif ›</a></div>
   </div>
 <% } %>
 

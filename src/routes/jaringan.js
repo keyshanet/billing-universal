@@ -30,16 +30,19 @@ router.get('/pppoe', requireLogin, requireRole('admin', 'operator'), (req, res) 
   const where = ['1=1']; const param = [];
   if (q) { where.push('(a.username LIKE ? OR p.nama LIKE ? OR a.ip_static LIKE ?)'); param.push(`%${q}%`, `%${q}%`, `%${q}%`); }
   if (status !== 'semua') {
-    if (status === 'online') where.push("EXISTS (SELECT 1 FROM sesi s WHERE s.username = a.username AND s.status = 'aktif')");
-    else if (status === 'offline') where.push("a.status = 'aktif' AND NOT EXISTS (SELECT 1 FROM sesi s WHERE s.username = a.username AND s.status = 'aktif')");
+    // Pencocokan username akun ↔ sesi router TANPA membedakan besar/kecil huruf & spasi
+    // pinggir (RouterOS bisa melaporkan nama sesi dengan kapitalisasi berbeda). Definisi ini
+    // SAMA dengan `S.ringkasPppoe()` — jangan disalin dengan bentuk yang berbeda.
+    if (status === 'online') where.push("EXISTS (SELECT 1 FROM sesi s WHERE lower(trim(s.username)) = lower(trim(a.username)) AND s.status = 'aktif')");
+    else if (status === 'offline') where.push("lower(trim(COALESCE(a.status,''))) = 'aktif' AND NOT EXISTS (SELECT 1 FROM sesi s WHERE lower(trim(s.username)) = lower(trim(a.username)) AND s.status = 'aktif')");
     else { where.push('a.status = ?'); param.push(status); }
   }
   if (nasId) { where.push('a.nas_id = ?'); param.push(Number(nasId)); }
   const rows = db.prepare(`SELECT a.*, p.nama AS nama_pelanggan, p.kode AS kode_pelanggan, n.nama AS nama_nas,
       pk.nama AS nama_paket,
-      (SELECT CASE WHEN COUNT(*) > 0 THEN 1 ELSE 0 END FROM sesi s WHERE s.username = a.username AND s.status = 'aktif') AS online,
-      (SELECT s.framed_ip FROM sesi s WHERE s.username = a.username AND s.status = 'aktif' ORDER BY s.id DESC LIMIT 1) AS framed_ip,
-      (SELECT s.mulai FROM sesi s WHERE s.username = a.username AND s.status = 'aktif' ORDER BY s.id DESC LIMIT 1) AS mulai
+      (SELECT CASE WHEN COUNT(*) > 0 THEN 1 ELSE 0 END FROM sesi s WHERE lower(trim(s.username)) = lower(trim(a.username)) AND s.status = 'aktif') AS online,
+      (SELECT s.framed_ip FROM sesi s WHERE lower(trim(s.username)) = lower(trim(a.username)) AND s.status = 'aktif' ORDER BY s.id DESC LIMIT 1) AS framed_ip,
+      (SELECT s.mulai FROM sesi s WHERE lower(trim(s.username)) = lower(trim(a.username)) AND s.status = 'aktif' ORDER BY s.id DESC LIMIT 1) AS mulai
     FROM pppoe_akun a LEFT JOIN pelanggan p ON p.id = a.pelanggan_id LEFT JOIN nas n ON n.id = a.nas_id
     LEFT JOIN paket pk ON pk.id = a.paket_id
     WHERE ${where.join(' AND ')} ORDER BY a.username LIMIT 300`).all(...param);
@@ -190,7 +193,8 @@ router.get('/sesi', requireLogin, requireRole('admin', 'operator', 'reseller'), 
   if (tampil === 'aktif') where.push("s.status = 'aktif'");
   if (q) { where.push('(s.username LIKE ? OR s.framed_ip LIKE ?)'); param.push(`%${q}%`, `%${q}%`); }
   const rows = db.prepare(`SELECT s.*, n.nama AS nama_nas, a.pelanggan_id, p.nama AS nama_pelanggan
-      FROM sesi s LEFT JOIN nas n ON n.id = s.nas_id LEFT JOIN pppoe_akun a ON a.username = s.username
+      FROM sesi s LEFT JOIN nas n ON n.id = s.nas_id
+      LEFT JOIN pppoe_akun a ON lower(trim(a.username)) = lower(trim(s.username))
       LEFT JOIN pelanggan p ON p.id = a.pelanggan_id
       ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
       ORDER BY s.status = 'aktif' DESC, s.id DESC LIMIT 300`).all(...param);
@@ -241,16 +245,19 @@ router.post('/sesi/tutup-semua', requireLogin, requireRole('admin'), (req, res) 
 
 // =========================== NAS / ROUTER ===========================
 router.get('/nas', requireLogin, requireRole('admin'), (req, res) => {
+  const daftar = daftarNas();
   res.render('jaringan/nas', {
     judul: 'NAS / Router',
     // `jenis` = lokal | vpn | publik | domain (label di tabel). Hanya keterangan tampilan.
-    rows: daftarNas().map((n) => ({ ...n, jenis: mk.jenisAlamat(n.host) })),
+    rows: daftar.map((n) => ({ ...n, jenis: mk.jenisAlamat(n.host) })),
+    // Pilihan "NAS / Router untuk sinkron" (kartu Sinkron MikroTik — pindah dari Pengaturan 18 Des 2026).
+    nasList: daftar,
     router: RouterSync.status(),
     edit: req.query.edit ? db.prepare('SELECT * FROM nas WHERE id = ?').get(Number(req.query.edit)) : null,
   });
 });
 
-router.post('/nas/simpan', requireLogin, requireRole('admin'), (req, res) => {
+router.post('/nas/simpan', requireLogin, requireRole('admin'), async (req, res) => {
   const id = Number(req.body.id) || 0;
   // ALAMAT ROUTER — IP publik, IP VPN (WireGuard/Tailscale/CGNAT), IP LAN, atau domain/DDNS
   // semuanya sah (permintaan user 18 Des 2026). Isian yang ditempel dari browser
@@ -284,6 +291,20 @@ router.post('/nas/simpan', requireLogin, requireRole('admin'), (req, res) => {
         VALUES (@nama, @host, @port, @username, @password, @tipe, @keterangan, @aktif)`).run(data);
     audit.catat(req, 'NAS_BARU', `${data.nama} (${data.host})`);
     req.flashSimpan('sukses', `NAS ${data.nama} ditambahkan.`);
+  }
+
+  /* OTOMATIS TARIK SESI (permintaan user 18 Des 2026: "saat simpan ip di nas otomatis tarik
+     sesi supaya tidak manual lagi"). Begitu alamat/kredensial router disimpan, status
+     online/offline langsung diambil — tidak perlu menekan "Tarik sesi".
+     Gagal menarik TIDAK menggagalkan penyimpanan (router bisa sedang mati); pesannya jelas. */
+  const kred = mk.kredensial();
+  if (kred.host && kred.username) {
+    const tarik = await RouterSync.tarikSesi({ user: req.user, catatLog: true, timeout: 8000 });
+    req.flashSimpan(tarik.ok ? 'sukses' : 'galat',
+      tarik.ok ? `Sesi ditarik otomatis: ${tarik.pesan}`
+        : `NAS tersimpan, tetapi sesi belum bisa ditarik: ${tarik.pesan}`);
+  } else {
+    req.flashSimpan('galat', 'NAS tersimpan. Sesi belum ditarik karena Host/User API router belum lengkap.');
   }
   res.redirect(`${req.BASE}/nas`);
 });

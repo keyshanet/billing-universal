@@ -3,7 +3,8 @@
  * Penjadwal penarikan sesi PPP dari router MikroTik.
  *
  * Dinyalakan dari `server.js` saat aplikasi start, dan diatur ulang dari halaman
- * Pengaturan → Integrasi supaya perubahan jeda/tombol langsung berlaku tanpa restart.
+ * kartu "Sinkron MikroTik" di halaman NAS (#sinkron) supaya perubahan jeda/tombol langsung
+ * berlaku tanpa restart.
  *
  * Aturan:
  *  - Timer `unref()` → tidak menahan proses tetap hidup (penting untuk `npm test`).

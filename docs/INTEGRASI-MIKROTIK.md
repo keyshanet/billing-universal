@@ -45,12 +45,13 @@ Menu **NAS / Router** → *Tambah NAS / Router*:
 Simpan, lalu tekan **🔌 Uji koneksi & login API**. Kalau berhasil, aplikasi menampilkan nama router,
 versi RouterOS, CPU, dan uptime. Bila gagal, pesannya menyebut sebabnya (timeout / login salah).
 
-## 3. Nyalakan sinkron di NAS / Router → Sinkron API MikroTik
+## 3. Nyalakan sinkron di NAS / Router → Sinkron MikroTik
 
 > Tab **Pengaturan → Integrasi** sudah dihapus (18 Des 2026) karena data perangkat sudah ada di
 > menu **NAS / Router**. Kredensial API diisi di kartu NAS, sedangkan setelan sinkron (tulis
-> secret/profil, tarik sesi otomatis, jeda, tenggang, NAS yang dipakai) ada di kartu
-> **Sinkron API MikroTik** di halaman yang sama.
+> secret/profil, tarik sesi otomatis, jeda, tenggang, NAS yang dipakai) dan semua tombol sinkron
+> ada di kartu **Sinkron MikroTik** di halaman NAS yang sama (`/nas#sinkron`). Kartu itu TIDAK
+> ada lagi di Pengaturan → Sistem (permintaan pemilik aplikasi 18 Des 2026).
 
 Kartu **Sinkron ke Router MikroTik**:
 
@@ -68,6 +69,10 @@ Tombol yang tersedia:
 | 🔄 Sinkronkan Semua ke Router | Buat/samakan **semua** paket & akun (aman dijalankan berulang) |
 | ⤵️ Sinkron paksa (timpa router) | Menimpa password & profil di router dengan data aplikasi |
 | 📡 Tarik sesi sekarang | Menjalankan penarikan sesi tanpa menunggu jadwal |
+| 🔍 Bandingkan | Membandingkan akun aplikasi dengan PPP secret di router |
+
+**Menyimpan NAS otomatis menarik sesi** dari router, jadi setelah mengisi/mengubah host & password
+API, status online/offline langsung terisi tanpa menekan “Tarik sesi”.
 
 ## 4. Apa yang ditulis ke router
 
@@ -143,7 +148,7 @@ tidak saling menutup.
 | `timeout ... tidak ada jawaban` | Router tidak menjangkau server aplikasi, atau firewall router memblokir. Cek dari server: `nc -vz IP-ROUTER 8728` |
 | `Router menolak /login: invalid user name or password` | Nama/password API salah, atau grup pengguna tidak punya policy `api` |
 | `Router menolak /login: not logged in` | Pengguna API kurang policy `read`/`write` |
-| Akun dibuat di aplikasi tetapi tidak muncul di router | Saklar **sinkron tulis** belum dinyalakan, atau sinkron gagal (lihat pesan galat di kartu Pengaturan) |
+| Akun dibuat di aplikasi tetapi tidak muncul di router | Saklar **sinkron tulis** belum dinyalakan, atau sinkron gagal (lihat pesan galat di kartu Sinkron MikroTik (menu NAS / Router)) |
 | Secret sudah ada tapi password tidak berubah | Pakai **Sinkron paksa (timpa router)** — tanpa paksa, aplikasi hanya menulis yang berbeda; pastikan juga password di aplikasi memang yang benar |
 | Pelanggan tiba-tiba tampak offline semua | Penarikan gagal >3× berturut + lewat tenggang. Cek pesan galat; sesi lama tetap ada sampai penjaga bekerja, lalu pulih otomatis begitu router terjangkau lagi |
 | Rate limit tidak berefek | Nama profil di secret harus sama dengan nama profil di router (lihat halaman Bandingkan); cek `/ppp/profile print` |
@@ -180,6 +185,6 @@ Anda), firewall mengizinkan alamat server aplikasi, dan user API dengan policy
 (disarankan, tidak membuka port ke internet) atau DDNS + port forward.
 
 Tombol **Uji port** di daftar NAS hanya memeriksa apakah port TCP bisa dihubungi — bukan
-memastikan user/password benar. Untuk login sungguhan, gunakan **Pengaturan → Sistem →
-Sinkron MikroTik → 🔌 Uji koneksi API**.
+memastikan user/password benar. Untuk login sungguhan, gunakan **menu NAS / Router →
+kartu Sinkron MikroTik → 🔌 Uji koneksi API**.
 

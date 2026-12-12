@@ -266,12 +266,12 @@ function petakanSesi(row, { nasId, nasIp }) {
  * Tarik sesi PPP aktif dari router ke tabel `sesi`.
  * @returns {Promise<{ok:boolean, pesan:string, ringkas?:object}>}
  */
-async function tarikSesi({ user = null, catatLog = false } = {}) {
+async function tarikSesi({ user = null, catatLog = false, timeout = null } = {}) {
   const cfg = set.semua();
   const kred = mk.kredensial(cfg);
   let baris;
   try {
-    baris = await mk.sesiPppAktif(cfg);
+    baris = await mk.sesiPppAktif(cfg, timeout ? { timeout } : {});
   } catch (e) {
     const beruntun = catatGagal(e.message);
     if (catatLog && user) audit.catat({ user }, 'SINKRON_ROUTER_GAGAL', e.message);
@@ -419,7 +419,7 @@ async function sinkronSemua({ user = null, paksa = false, paket = true, secret =
 async function setelahSimpan(jenis, data) {
   const cfg = set.semua();
   if (!sinkronTulisAktif(cfg)) {
-    return { ok: false, pesan: 'Sinkron tulis ke router sedang dimatikan (Pengaturan → Integrasi).' };
+    return { ok: false, pesan: 'Sinkron tulis ke router sedang dimatikan (menu NAS / Router → Sinkron MikroTik).' };
   }
   try {
     const { klien } = await mk.bukaKlien(cfg, { timeout: 12000 });
@@ -448,7 +448,7 @@ async function sinkronAkunPelanggan(pelangganId, { user = null } = {}) {
   const daftar = akunPelanggan(pelangganId);
   if (!daftar.length) return { ok: true, pesan: 'Tidak ada akun PPPoE untuk pelanggan ini.', jumlah: 0 };
   if (!sinkronTulisAktif(cfg)) {
-    return { ok: false, pesan: 'Sinkron tulis ke router sedang dimatikan (Pengaturan → Integrasi).', jumlah: daftar.length };
+    return { ok: false, pesan: 'Sinkron tulis ke router sedang dimatikan (menu NAS / Router → Sinkron MikroTik).', jumlah: daftar.length };
   }
   try {
     const { klien } = await mk.bukaKlien(cfg, { timeout: 15000 });

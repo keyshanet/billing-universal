@@ -357,6 +357,19 @@ async function main() {
     await hp.goto(`http://127.0.0.1:${PORT}/nas`);
     cek('NAS tanpa bagian "Lapor Sesi"', await hp.evaluate(() => !/Lapor Sesi/.test(document.body.innerText)));
     cek('NAS tanpa token API', await hp.evaluate(() => !/Token API/.test(document.body.innerText)));
+    // Permintaan user 18 Des 2026: kartu "Sinkron MikroTik" + tombol Uji koneksi / Sinkronkan
+    // Semua / Tarik sesi / Bandingkan PINDAH ke menu NAS (dihapus dari Pengaturan → Sistem).
+    cek('NAS memuat kartu Sinkron MikroTik', await hp.evaluate(() =>
+      [...document.querySelectorAll('.kepala-kartu h2')].some((e) => /Sinkron MikroTik/.test(e.textContent))));
+    cek('NAS memuat tombol Tarik sesi & Bandingkan', await hp.evaluate(() =>
+      Boolean(document.querySelector('form[action$="/pengaturan/router-tarik-sesi"]'))
+      && Boolean(document.querySelector('a[href$="/pppoe/bandingkan"]'))));
+    // Kartu PPPoE "Online" di beranda membuka daftar sesi aktif (angka = sesi router).
+    await hp.goto(`http://127.0.0.1:${PORT}/dashboard`);
+    cek('kartu PPPoE Online membuka daftar sesi aktif', await hp.evaluate(() => {
+      const a = document.querySelector('.hp-status.online');
+      return Boolean(a) && /\/sesi$/.test(a.getAttribute('href') || '');
+    }));
 
     // Pembaruan Sistem: ringkas seperti contoh, tanpa detail teknis.
     await hp.goto(`http://127.0.0.1:${PORT}/pengaturan?bagian=sistem`);

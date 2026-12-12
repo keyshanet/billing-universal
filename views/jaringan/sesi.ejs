@@ -8,7 +8,7 @@
       </form>
     <% } %>
     <% if (user.role === 'admin') { %>
-      <a class="btn" href="<%= base %>/pengaturan?bagian=sistem">⚙️ Atur sinkron router</a>
+      <a class="btn" href="<%= base %>/nas#sinkron">⚙️ Atur sinkron router</a>
     <% } %>
     <% if (bolehTutup) { %>
       <form method="post" action="<%= base %>/sesi/tutup-semua"

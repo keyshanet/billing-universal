@@ -72,19 +72,77 @@ function tunggakanTotal(resellerId = null) {
 }
 
 // ---- Status jaringan ------------------------------------------------------------------
+
+/**
+ * Sesi yang dihitung sebagai "PPPoE online".
+ *
+ * Sesi voucher hotspot memakai tabel `sesi` yang sama, jadi WAJIB dikecualikan — kalau tidak,
+ * voucher yang sedang dipakai pelanggan ikut terhitung sebagai akun PPPoE online.
+ * Nama dibandingkan tanpa membedakan besar/kecil huruf & spasi pinggir, karena RouterOS bisa
+ * melaporkan nama sesi dengan kapitalisasi berbeda dari yang diketik di aplikasi.
+ */
+const SESI_PPP_AKTIF_SQL = `s.status = 'aktif' AND NOT EXISTS (
+    SELECT 1 FROM voucher v WHERE upper(trim(v.kode)) = upper(trim(s.username)))`;
+
+/**
+ * Angka PPPoE untuk beranda & halaman Sesi.
+ *
+ * PENTING (keluhan user 18 Des 2026: "pppoe online dan offline masih 0 padahal di sesi sudah
+ * ada"): `online` DULU hanya dihitung dari tabel `pppoe_akun`. Banyak instalasi menarik sesi
+ * dari router untuk akun yang belum dibuat/dipetakan di aplikasi (router sudah punya PPP
+ * secret sendiri), sehingga beranda selalu 0 walau halaman Sesi berisi ratusan baris.
+ * Sekarang:
+ *  - `online`  = jumlah sesi PPP aktif yang benar-benar dilaporkan router (kenyataan),
+ *                dicocokkan ke akun; untuk peran reseller dibatasi ke akun miliknya.
+ *  - `offline` = akun PPPoE berstatus aktif yang tidak sedang online (data aplikasi).
+ *  - `suspend`/`nonaktif` = dari akun (tidak berubah).
+ *  - `sesiTanpaAkun` = sesi aktif di router yang namanya belum ada di tabel akun → dipakai
+ *                UI untuk memberi tahu bahwa angka offline/isolir belum bisa akurat.
+ *
+ * Daftar tersaring yang dibuka kartu beranda memakai definisi yang SAMA:
+ *  - Online  → `/sesi` (baris = sesi aktif, sumber data yang sama)
+ *  - Offline → `/pppoe?status=offline` · Suspend → `/pppoe?status=isolir`
+ */
 function ringkasPppoe(resellerId = null) {
+  // Online untuk admin = semua sesi PPP aktif (unik per nama).
+  // Untuk reseller = hanya akun miliknya yang sedang online.
+  const online = resellerId
+    ? Number(db.prepare(`SELECT COUNT(DISTINCT lower(trim(s.username))) AS n FROM sesi s
+        WHERE ${SESI_PPP_AKTIF_SQL} AND EXISTS (
+          SELECT 1 FROM pppoe_akun a LEFT JOIN pelanggan p ON p.id = a.pelanggan_id
+          WHERE lower(trim(a.username)) = lower(trim(s.username)) AND p.reseller_id = ?)`)
+      .get(resellerId).n || 0)
+    : Number(db.prepare(`SELECT COUNT(DISTINCT lower(trim(s.username))) AS n FROM sesi s
+        WHERE ${SESI_PPP_AKTIF_SQL}`).get().n || 0);
+
   const param = []; const where = ['1=1'];
   if (resellerId) { where.push('p.reseller_id = ?'); param.push(resellerId); }
   const r = db.prepare(`SELECT
       COUNT(*) AS total,
-      SUM(CASE WHEN EXISTS (SELECT 1 FROM sesi s WHERE s.username = a.username AND s.status = 'aktif') THEN 1 ELSE 0 END) AS online,
-      SUM(CASE WHEN a.status = 'aktif' AND NOT EXISTS (SELECT 1 FROM sesi s WHERE s.username = a.username AND s.status = 'aktif') THEN 1 ELSE 0 END) AS offline,
-      SUM(CASE WHEN a.status = 'isolir' OR COALESCE(p.status,'') = 'isolir' THEN 1 ELSE 0 END) AS suspend,
-      SUM(CASE WHEN a.status = 'nonaktif' THEN 1 ELSE 0 END) AS nonaktif
+      SUM(CASE WHEN lower(trim(COALESCE(a.status,''))) = 'aktif' THEN 1 ELSE 0 END) AS aktif,
+      SUM(CASE WHEN EXISTS (SELECT 1 FROM sesi s
+            WHERE lower(trim(s.username)) = lower(trim(a.username)) AND s.status = 'aktif') THEN 1 ELSE 0 END) AS akun_online,
+      SUM(CASE WHEN lower(trim(COALESCE(a.status,''))) = 'isolir' OR COALESCE(p.status,'') = 'isolir' THEN 1 ELSE 0 END) AS suspend,
+      SUM(CASE WHEN lower(trim(COALESCE(a.status,''))) = 'nonaktif' THEN 1 ELSE 0 END) AS nonaktif
     FROM pppoe_akun a LEFT JOIN pelanggan p ON p.id = a.pelanggan_id WHERE ${where.join(' AND ')}`).get(...param);
+
+  const akunAktif = Number(r.aktif || 0);
+  const akunOnline = Number(r.akun_online || 0);
+
+  // Sesi aktif di router yang namanya belum ada di tabel akun aplikasi.
+  const sesiTanpaAkun = resellerId ? 0 : Number(db.prepare(`SELECT COUNT(DISTINCT lower(trim(s.username))) AS n
+      FROM sesi s WHERE ${SESI_PPP_AKTIF_SQL} AND NOT EXISTS (
+        SELECT 1 FROM pppoe_akun a WHERE lower(trim(a.username)) = lower(trim(s.username)))`).get().n || 0);
+
   return {
-    total: Number(r.total || 0), online: Number(r.online || 0), offline: Number(r.offline || 0),
-    suspend: Number(r.suspend || 0), nonaktif: Number(r.nonaktif || 0),
+    total: Number(r.total || 0),
+    online,
+    offline: Math.max(akunAktif - akunOnline, 0),
+    suspend: Number(r.suspend || 0),
+    nonaktif: Number(r.nonaktif || 0),
+    akunOnline,
+    akunAktif,
+    sesiTanpaAkun,
   };
 }
 

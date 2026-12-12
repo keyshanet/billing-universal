@@ -213,6 +213,13 @@ body.hp-app .hp-beranda { padding: 0 0 6px; }
 }
 .hp-judul-bagian a { font-size: .66rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--hp-gelap); }
 
+/* Keterangan kecil (mis. "N sesi di router belum punya akun PPPoE") — hanya muncul bila perlu. */
+.hp-catatan {
+  margin: -4px 2px 14px; padding: 8px 10px; border-radius: 10px;
+  background: #fff8e6; border: 1px solid #f2e0b0; color: #7a5a12;
+  font-size: .62rem; line-height: 1.45;
+}
+
 /* ---------- KARTU STATUS (6 kotak: Baru/Aktif/Lunas/…) ---------- */
 .hp-status-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
 .hp-status {

@@ -51,10 +51,10 @@
   </div>
 </section>
 
-<%/* CATATAN (18 Des 2026): kartu "Sinkron API MikroTik" DIHAPUS dari halaman ini
-     (permintaan user: "bagian nas sinkron api hapus saja"). Setelannya pindah ke
-     Pengaturan → Sistem → "Sinkron MikroTik". Halaman NAS sekarang hanya daftar
-     perangkat + formulir tambah/ubah. Jangan menaruh setelan sinkron di sini lagi. */%>
+<%/* CATATAN (18 Des 2026, berlaku sekarang): kartu "Sinkron MikroTik" ADA DI HALAMAN INI
+     (id="sinkron"), dipindah kembali dari Pengaturan → Sistem atas permintaan user
+     ("yang saya tandai pindah ke menu nas dan kolom sinkron hapus saja"). Halaman NAS =
+     daftar perangkat + form tambah/ubah + kartu sinkron. Jangan memindahkannya lagi. */%>
   <section<%= edit ? '' : ' data-form-modal' %> class="kartu antar-blok" id="form-nas">
     <div class="kepala-kartu"><h2><%= edit ? 'Ubah ' + edit.nama : 'Tambah NAS / Router' %></h2></div>
     <div class="isi-kartu">
@@ -113,6 +113,87 @@
       </form>
     </div>
   </section>
+
+<%/* ===================== SETELAN SINKRON MIKROTIK =====================
+     Permintaan user 18 Des 2026 (foto halaman Pengaturan → Sistem dengan tombol
+     "Uji koneksi API / Sinkronkan Semua / Tarik sesi / Bandingkan" dilingkari):
+     "yang saya tandai pindah ke menu nas dan kolom sinkron hapus saja" — SELURUH kartu
+     ini (saklar + jeda + pilihan NAS + 4 tombol itu) dipindah dari Pengaturan → Sistem
+     ke halaman NAS. JANGAN dikembalikan ke Pengaturan.
+     Form TETAP mengirim `bagian=router` (kunci `router_*` disimpan handler bagian
+     `router` di src/routes/pengaturan.js) — kalau diubah ke `bagian=nas`, semua isian
+     di kartu ini diam-diam tidak tersimpan. Kredensial API tetap dari data NAS di atas. */%>
+<section class="kartu antar-blok" id="sinkron">
+  <div class="kepala-kartu"><h2>Sinkron MikroTik</h2>
+    <span class="badge <%= router.keadaan === 'aktif' ? 'badge-hijau' : (router.keadaan === 'bermasalah' ? 'badge-merah' : 'badge-abu') %>"><%= router.keadaan %></span>
+  </div>
+  <div class="isi-kartu">
+    <div class="chip-baris" style="margin-bottom:12px">
+      <span class="chip">Alamat API <b><%= router.host ? router.host + ':' + router.port : 'belum diisi' %></b></span>
+      <span class="chip">Sumber kredensial <b><%= router.sumber %></b></span>
+      <span class="chip">Sesi dari router <b><%= router.sesiRouter %></b></span>
+    </div>
+    <form class="form" method="post" action="<%= base %>/pengaturan/simpan">
+      <input type="hidden" name="bagian" value="router">
+      <label style="display:flex;gap:9px;align-items:flex-start;font-weight:600">
+        <input type="checkbox" name="router_sinkron_aktif" value="1" style="width:auto;margin-top:3px"
+               <%= String(set.router_sinkron_aktif) === '1' ? 'checked' : '' %>>
+        <span>Buat/samakan akun PPPoE &amp; Paket Internet ke <b>PPP secret</b> dan <b>profil PPP</b> di router
+          <span class="huruf-kecil">(satu arah: aplikasi → router)</span></span>
+      </label>
+      <label style="display:flex;gap:9px;align-items:flex-start;font-weight:600">
+        <input type="checkbox" name="router_sesi_otomatis" value="1" style="width:auto;margin-top:3px"
+               <%= String(set.router_sesi_otomatis) === '1' ? 'checked' : '' %>>
+        <span>Ambil status <b>online/offline pelanggan</b> langsung dari router secara berkala
+          <span class="huruf-kecil">(membaca /ppp/active tiap jeda di bawah)</span></span>
+      </label>
+      <div class="form-tiga">
+        <div class="form-baris">
+          <label for="router_sesi_interval">Jeda penarikan (menit)</label>
+          <input type="number" id="router_sesi_interval" name="router_sesi_interval" min="1" max="60"
+                 value="<%= set.router_sesi_interval %>">
+        </div>
+        <div class="form-baris">
+          <label for="router_sesi_basi_menit">Tenggang sesi beku (menit)</label>
+          <input type="number" id="router_sesi_basi_menit" name="router_sesi_basi_menit" min="0" max="1440"
+                 value="<%= set.router_sesi_basi_menit %>">
+        </div>
+        <div class="form-baris">
+          <label for="mikrotik_nas_id">NAS / Router untuk sinkron</label>
+          <select id="mikrotik_nas_id" name="mikrotik_nas_id">
+            <option value="">— cocokkan otomatis —</option>
+            <% nasList.forEach(function (n) { %>
+              <option value="<%= n.id %>" <%= String(set.mikrotik_nas_id) === String(n.id) ? 'selected' : '' %>><%= n.nama %><%= n.host ? ' (' + n.host + ')' : '' %></option>
+            <% }) %>
+          </select>
+        </div>
+      </div>
+      <div class="form-aksi">
+        <button class="btn btn-utama" type="submit">💾 Simpan</button>
+        <a class="btn" href="<%= base %>/sesi">Sesi / Online</a>
+      </div>
+    </form>
+    <div class="form-aksi antar-blok">
+      <form method="post" action="<%= base %>/pppoe/uji-router" style="display:inline">
+        <button class="btn btn-kecil" type="submit">🔌 Uji koneksi API</button>
+      </form>
+      <form method="post" action="<%= base %>/pengaturan/router-sinkron" style="display:inline"
+            data-konfirmasi="Buat/samakan SEMUA paket (profil PPP) dan SEMUA akun PPPoE (secret) ke router?">
+        <button class="btn btn-kecil" type="submit">🔄 Sinkronkan Semua</button>
+      </form>
+      <form method="post" action="<%= base %>/pengaturan/router-tarik-sesi" style="display:inline">
+        <button class="btn btn-kecil" type="submit">📡 Tarik sesi</button>
+      </form>
+      <a class="btn btn-kecil" href="<%= base %>/pppoe/bandingkan">🔍 Bandingkan</a>
+    </div>
+    <p class="huruf-kecil" style="margin:10px 0 0">
+      Menyimpan NAS di atas <b>otomatis menarik sesi</b> dari router (tidak perlu menekan
+      “Tarik sesi”). Centang “Ambil status online/offline … berkala” bila ingin diperbarui terus.
+    </p>
+    <% if (router.gagal) { %><div class="pesan pesan-galat" style="margin-top:12px"><span>⚠️</span><%= router.gagal %></div><% } %>
+    <% if (router.hasil) { %><p class="huruf-kecil" style="margin:10px 0 0">Hasil terakhir: <%= router.hasil %></p><% } %>
+  </div>
+</section>
 
 <%/* Tombol "Tambah" gaya MODAL (permintaan user 15 Des 2026: "di semua menu yang
      tambah ganti dengan tombol gaya modal"). Hanya dirender di HP — markup web tidak
