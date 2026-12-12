@@ -28,6 +28,46 @@ function menuUntuk(req, badge = {}) {
     return daftar;
   }
 
+  // OPERATOR = setara peran "TEKNISI" di wifi-billing. Permintaan user 18 Des 2026:
+  // "untuk akun operator menunya sama kan kaya di akun teknisi wifi billing".
+  // Susunan mengikuti grup menu teknisi wifi-billing (Utama → Data & Peta → Perangkat →
+  // Layanan → Lainnya), dengan halaman yang ADA di aplikasi ini:
+  //   Data Pelanggan → Member · Pembayaran Pelanggan → Pembayaran · MAP → Peta Pelanggan
+  //   Online/Offline + Sesi PPPoE → Sesi / Online · Akun PPPoE
+  //   Tiket/Absensi (tidak ada di aplikasi ini) → Voucher Hotspot · Profil Hotspot ·
+  //   Kas & Buku Besar (setara "Rekap Setoran" di wifi-billing)
+  // Jangan menambah menu admin (NAS, ACS, Paket, Pengguna, Pengaturan) di sini — route-nya
+  // tetap 403 untuk operator.
+  if (operator) {
+    return [
+      { grup: 'Utama', item: [{ label: 'Dashboard', ikon: '🏠', url: `${b}/dashboard` }] },
+      {
+        grup: 'Data & Peta',
+        item: [
+          { label: 'Member', ikon: '👥', url: `${b}/pelanggan` },
+          { label: 'Pembayaran', ikon: '💵', url: `${b}/pembayaran`, badge: badge.pembayaran_tagihan },
+          { label: 'Peta Pelanggan', ikon: '🗺️', url: `${b}/peta` },
+        ],
+      },
+      {
+        grup: 'Perangkat',
+        item: [
+          { label: 'Sesi / Online', ikon: '📶', url: `${b}/sesi`, badge: badge.sesi },
+          { label: 'Akun PPPoE', ikon: '🌐', url: `${b}/pppoe`, badge: badge.pppoe },
+        ],
+      },
+      {
+        grup: 'Layanan',
+        item: [
+          { label: 'Voucher Hotspot', ikon: '🎟️', url: `${b}/voucher`, badge: badge.voucher },
+          { label: 'Profil Hotspot', ikon: '⚙️', url: `${b}/profil-hotspot` },
+          { label: 'Kas & Buku Besar', ikon: '📒', url: `${b}/kas` },
+        ],
+      },
+      { grup: 'Lainnya', item: [{ label: 'Profil Saya', ikon: '👤', url: `${b}/akun` }] },
+    ];
+  }
+
   const billing = [];
   if (!reseller) billing.push({ label: 'Member', ikon: '👥', url: `${b}/pelanggan` });
   else billing.push({ label: 'Member Saya', ikon: '👥', url: `${b}/pelanggan` });
@@ -96,6 +136,9 @@ const INFO_TAB_HP = {
   '/laporan': { label: 'Laporan', ikon: 'laporan' },
   '/pengaturan': { label: 'Pengaturan', ikon: 'gear' },
   '/sesi': { label: 'Sesi', ikon: 'globe' },
+  // Tab "Pembayaran" untuk OPERATOR — meniru tab "Pembayaran Pelanggan" milik teknisi
+  // wifi-billing (permintaan user 18 Des 2026).
+  '/pembayaran': { label: 'Pembayaran', ikon: 'kas' },
   '/voucher': { label: 'Voucher', ikon: 'voucher' },
   '/saldo': { label: 'Saldo', ikon: 'saldo' },
   '/akun': { label: 'Akun', ikon: 'akun' },
@@ -104,7 +147,8 @@ const INFO_TAB_HP = {
 /** Urutan tab per peran (maksimal 5, seperti contoh). */
 const URUTAN_TAB_HP = {
   admin: ['/dashboard', '/pelanggan', '/tagihan', '/kas', '/pengaturan'],
-  operator: ['/dashboard', '/pelanggan', '/tagihan', '/sesi', '/akun'],
+  // Operator = teknisi (wifi-billing): Beranda · Pelanggan · Pembayaran · Sesi · Akun.
+  operator: ['/dashboard', '/pelanggan', '/pembayaran', '/sesi', '/akun'],
   reseller: ['/dashboard', '/pelanggan', '/tagihan', '/saldo', '/akun'],
 };
 /** Cadangan bila peran tidak dikenal (mis. peran baru kelak). */

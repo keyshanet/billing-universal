@@ -701,6 +701,55 @@ Permintaan user (4 poin):
 - **Uji wajib tetap lulus:** `test/fitur-baru.js` bagian **5b** (server Duitku tiruan menghitung
   ulang tanda tangan; pilihan metode, inquiry, callback sah/palsu, signature V1 MD5).
 
+### 3d. Alamat NAS boleh IP publik / VPN / lokal / domain (18 Des 2026)
+Permintaan user: **"bagian nas ip/host bisa pake ip publi, vpn, lokal"**.
+- `src/lib/mikrotik.js`: `normalisasiHost(teks, portBawaan)` membuang skema
+  (`http://`, `https://`, `ssh://`), path/query, `user:pass@`, dan **memindahkan port yang
+  menempel** (`ip:8729`) ke kolom port; mendukung IPv6 `[2001:db8::1]:8728`.
+  `alamatSah(host)` menolak spasi/tanda garis miring (pesan galat jelas, data tidak disimpan).
+  `jenisAlamat(host)` → `lokal` (10/8, 172.16/12, 192.168/16, 169.254), `vpn` (CGNAT 100.64/10 —
+  WireGuard/Tailscale/ZeroTier — serta IPv6 ULA/link-local), `publik`, `domain`.
+  **Jangan dijadikan pembatas**: semua jenis SAH, RouterOS API hanya butuh TCP terjangkau.
+- Normalisasi juga dipasang di `new KlienApi({host, port})` dan di `kredensial()`
+  (isian lama `mikrotik_host` yang berbentuk `http://ip:port` ikut dirapikan, pencocokan ke tabel
+  `nas` memakai `lower(trim(host))`).
+- `routes/jaringan.js`: `/nas/simpan` menormalisasi + memvalidasi; `/nas/:id/uji` memakai
+  `normalisasiHost` dan menampilkan host hasil normalisasi; `/nas` mengirim `jenis` per baris.
+- `views/jaringan/nas.ejs`: label **"Host / IP router"**, petunjuk eksplisit (publik/VPN/lokal/
+  DDNS, `http://ip:port` dirapikan), dan keterangan jenis alamat di kolom Host : Port.
+- Uji: `test/smoke.js` bagian **8b** (tempel `http://10.8.0.2:8729/` → host+port rapi, IP publik,
+  DDNS, alamat tidak sah ditolak, halaman menandai jenis alamat).
+- Batasan lapangan yang harus tetap dikatakan jujur: router di belakang IP dinamis/NAT **harus**
+  dijangkau (VPN/DDNS/port forward). API RouterOS (`/ip service` api, 8728) wajib aktif dan user
+  API butuh policy `read`,`write`,`ppp`,`test`.
+
+### 3c. Rapian 18 Des 2026 (4 permintaan user)
+1. **Daftar penyewa dirapikan** (`views/pembeli/index.ejs`): tabel 6 kolom yang berdesakan di HP
+   DIGANTI **kartu per penyewa** (`.grid` bawaan → gap 18px). Isi kartu: nama + badge status,
+   rincian singkat (kode, WA, email, kode lisensi, berlaku sampai + sisa hari, jumlah pengguna,
+   status akun), tombol **Cek lisensi** / **Nonaktifkan**, dan `<details>` "Kelola lisensi &
+   sandi admin". **JANGAN** kembali ke tabel lebar.
+   *Pesan lisensi* hanya ditampilkan bila perlu tindakan (`perluKunci`/`tenggang`/`segera_berakhir`);
+   pesan "Aktif sampai …" tidak diulang karena tanggalnya sudah ada di baris "Berlaku sampai"
+   (dulu tampil dua kali sehingga kolom lisensi membengkak).
+2. **Kartu "Sinkron API MikroTik" DIHAPUS dari halaman NAS** ("bagian nas sinkron api hapus saja").
+   `/nas` kembali hanya: daftar perangkat + form Tambah/Ubah NAS. Setelan sinkron
+   (`router_sinkron_aktif`, `router_sesi_otomatis`, jeda, tenggang, `mikrotik_nas_id`, tombol
+   uji/sinkron/tarik sesi) pindah ke **Pengaturan → Sistem → kartu "Sinkron MikroTik"**.
+   Form-nya TETAP `bagian=router` (kunci `router_*` disimpan handler `router`). Tautan pintasan di
+   Paket/Sesi/Akun PPPoE diarahkan ke `?bagian=sistem`.
+3. **Bilah status lisensi di kepala halaman DIHAPUS** (`views/partials/kepala.ejs`) — "di beranda
+   lisensi hapus karna ada di pengaturan atas". Kotak menu **Lisensi juga disembunyikan dari
+   beranda HP** (`views/dashboard/index-hp.ejs`), diganti satu baris tautan "Lisensi aplikasi" di
+   **Pengaturan → Sistem → Informasi Sistem**. Sidebar web tetap punya menu Lisensi.
+4. **Menu OPERATOR disamakan dengan peran "teknisi" di wifi-billing** (`src/lib/menu.js`):
+   Utama (Dashboard) → **Data & Peta** (Member, Pembayaran, Peta Pelanggan) → **Perangkat**
+   (Sesi / Online, Akun PPPoE) → **Layanan** (Voucher Hotspot, Profil Hotspot, Kas & Buku Besar)
+   → **Lainnya** (Profil Saya). Tab bilah bawah HP operator: Beranda · Member · Pembayaran ·
+   Sesi · Akun (tab `/pembayaran` ditambahkan ke `INFO_TAB_HP`). Rute admin (NAS, ACS, Paket,
+   Pengguna, Pengaturan, Penyewa) tetap TIDAK muncul dan tetap 403.
+   Uji: `test/smoke.js` bagian 7 (grup menu operator + tanpa menu admin).
+
 ### 3b. Tab Pengaturan → Integrasi DIHAPUS (18 Des 2026)
 Permintaan user: **"di pengaturan aplikasi universal menu integrasi hapus saja karna sudah ada nas"**.
 - Tab `integrasi` dihapus dari `views/pengaturan/index.ejs` + daftar `bagian` di
@@ -789,6 +838,25 @@ daftar publik)", **(2)** "satu alamat, setelah login otomatis masuk ke akunnya s
   dikunci oleh penjaga instalasi (penyewa harus bisa masuk). Instalasi biasa tetap mengunci `/login`
   seperti permintaan lama. Dijaga `test/tenant.js` bagian 7 + `test/uji-coba.js`.
 - Sesi penyewa nonaktif / dihapus dibersihkan saat panel menonaktifkan penyewa.
+
+### Pembaruan kode & MIGRASI PENYEWA (penting)
+- **Kode aplikasi dipakai bersama** oleh pemilik + semua penyewa (satu proses, banyak database).
+  Jadi begitu aplikasi diperbarui & **dimulai ulang**, SEMUA penyewa ikut versi baru — tidak ada
+  versi terpisah per penyewa.
+- **Skema database penyewa ikut dimigrasi otomatis**: `db.init()` memanggil `skemaHandle(h)` untuk
+  database utama DAN setiap `data/pembeli/<kode>.db` (dan `ambilHandle()` mengulanginya saat
+  database penyewa dibuka). Kolom/tabel baru otomatis ada di semua penyewa setelah restart.
+- **Seed pengaturan per penyewa**: `server.js` (setelah `set.seed()` utama) menjalankan
+  `set.seed()` di dalam konteks SETIAP penyewa. Tanpa ini kunci pengaturan baru hanya terbaca
+  lewat nilai bawaan dan tidak ada barisnya di tabel `pengaturan` penyewa. `seed()` hanya mengisi
+  kunci yang belum ada → branding/pilihan penyewa TIDAK pernah tertimpa.
+- Kegagalan satu database penyewa dicatat (`GAGAL seed pengaturan penyewa "x"`) dan **tidak**
+  menggagalkan penyewa lain/aplikasi. Penyewa yang benar-benar rusak bisa dibuat ulang DB-nya.
+- **Cara memperbarui server terpusat**: `/pro.php` → Push to GitHub → di server
+  `Pengaturan → Sistem → Perbarui sekarang` → **Mulai ulang aplikasi** (WAJIB: `git pull` saja
+  meninggalkan modul `src/` lama di memori — lihat gotcha 14 Des 2026).
+- Sebelum memperbarui: backup `data/billing.db` + seluruh `data/pembeli/*.db`. Satu bug pada rilis
+  baru berdampak ke SEMUA penyewa sekaligus (tidak ada staging per penyewa) — uji dulu di demo.
 
 ### Uji
 `npm run test:tenant` (`test/tenant.js`, **40 cek**): tanpa daftar publik, buat 2 penyewa, sidik

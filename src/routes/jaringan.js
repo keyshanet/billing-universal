@@ -243,7 +243,8 @@ router.post('/sesi/tutup-semua', requireLogin, requireRole('admin'), (req, res) 
 router.get('/nas', requireLogin, requireRole('admin'), (req, res) => {
   res.render('jaringan/nas', {
     judul: 'NAS / Router',
-    rows: daftarNas(),
+    // `jenis` = lokal | vpn | publik | domain (label di tabel). Hanya keterangan tampilan.
+    rows: daftarNas().map((n) => ({ ...n, jenis: mk.jenisAlamat(n.host) })),
     router: RouterSync.status(),
     edit: req.query.edit ? db.prepare('SELECT * FROM nas WHERE id = ?').get(Number(req.query.edit)) : null,
   });
@@ -251,10 +252,18 @@ router.get('/nas', requireLogin, requireRole('admin'), (req, res) => {
 
 router.post('/nas/simpan', requireLogin, requireRole('admin'), (req, res) => {
   const id = Number(req.body.id) || 0;
+  // ALAMAT ROUTER — IP publik, IP VPN (WireGuard/Tailscale/CGNAT), IP LAN, atau domain/DDNS
+  // semuanya sah (permintaan user 18 Des 2026). Isian yang ditempel dari browser
+  // (`http://ip:port/`) dirapikan otomatis supaya tidak gagal konek tanpa penjelasan.
+  const alamat = mk.normalisasiHost(req.body.host, req.body.port || 8728);
+  if (alamat.host && !mk.alamatSah(alamat.host)) {
+    req.flashSimpan('galat', `Alamat router "${req.body.host}" tidak sah. Gunakan IP (publik/VPN/lokal) atau nama host, tanpa spasi atau tanda garis miring.`);
+    return res.redirect(`${req.BASE}/nas`);
+  }
   const data = {
     nama: String(req.body.nama || '').trim(),
-    host: String(req.body.host || '').trim() || null,
-    port: Number(req.body.port) || 8728,
+    host: alamat.host || null,
+    port: alamat.port,
     username: String(req.body.username || '').trim() || null,
     password: String(req.body.password || '').trim() || null,
     tipe: String(req.body.tipe || 'mikrotik'),
@@ -304,21 +313,24 @@ router.post('/nas/:id/uji', requireLogin, requireRole('admin'), (req, res) => {
     req.flashSimpan('galat', 'NAS atau host belum diisi.');
     return res.redirect(`${req.BASE}/nas`);
   }
-  const port = Number(req.body.port || 8728);
-  const soket = net.connect({ host: n.host, port, timeout: 3000 });
+  // Port/alamat dirapikan sama seperti saat menyimpan (termasuk `host:port` yang menempel).
+  const alamat = mk.normalisasiHost(n.host, req.body.port || n.port || 8728);
+  const port = alamat.port;
+  const host = alamat.host;
+  const soket = net.connect({ host, port, timeout: 3000 });
   soket.on('connect', () => {
     soket.destroy();
-    req.flashSimpan('sukses', `Port ${port} di ${n.host} TERBUKA. (Uji ini hanya memeriksa port, bukan login router.)`);
-    audit.catat(req, 'NAS_UJI', `${n.nama} ${n.host}:${port} terbuka`);
+    req.flashSimpan('sukses', `Port ${port} di ${host} TERBUKA. (Uji ini hanya memeriksa port, bukan login router.)`);
+    audit.catat(req, 'NAS_UJI', `${n.nama} ${host}:${port} terbuka`);
     res.redirect(`${req.BASE}/nas`);
   });
   soket.on('timeout', () => {
     soket.destroy();
-    req.flashSimpan('galat', `Port ${port} di ${n.host} tidak menjawab (timeout 3 detik).`);
+    req.flashSimpan('galat', `Port ${port} di ${host} tidak menjawab (timeout 3 detik).`);
     res.redirect(`${req.BASE}/nas`);
   });
   soket.on('error', (e) => {
-    req.flashSimpan('galat', `Gagal menghubungi ${n.host}:${port} — ${e.message}`);
+    req.flashSimpan('galat', `Gagal menghubungi ${host}:${port} — ${e.message}`);
     res.redirect(`${req.BASE}/nas`);
   });
 });

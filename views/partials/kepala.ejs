@@ -111,21 +111,10 @@
     </div>
   </header>
   <main class="konten">
-    <%/* Status lisensi ringkas di setiap halaman (bukan kartu besar). Mode uji coba sudah
-         DIHAPUS (18 Des 2026) — yang tampil hanya "segera berakhir" dan "masa tenggang". */%>
-    <% if (typeof lisensi !== 'undefined' && lisensi && user
-        && ['segera_berakhir', 'tenggang'].includes(lisensi.keadaan)) { %>
-      <%
-        const perhatian = lisensi.keadaan !== 'segera_berakhir';
-        const teks = lisensi.keadaan === 'tenggang'
-          ? 'Server lisensi belum terjangkau — aplikasi masih terbuka sementara (masa tenggang).'
-          : `Lisensi berakhir dalam ${lisensi.sisaHari} hari — sebaiknya perpanjang sekarang.`;
-      %>
-      <a class="bilah-lisensi <%= perhatian ? 'perhatian' : '' %>" href="<%= base %>/lisensi">
-        <span>⏳ <%= teks %></span>
-        <b>Buka Lisensi →</b>
-      </a>
-    <% } %>
+    <%/* BILAH STATUS LISENSI DIHAPUS (permintaan user 18 Des 2026: "di beranda lisensi
+         hapus karna ada di pengaturan atas"). Status lisensi cukup dilihat di halaman
+         Lisensi / Pengaturan → Sistem. Jangan menghidupkan bilah ini lagi tanpa bertanya —
+         ia muncul di SETIAP halaman dan membuat kepala halaman berisik. */%>
     <% flash.forEach(function (f) { %>
       <div class="pesan pesan-<%= f.jenis === 'sukses' ? 'sukses' : 'galat' %>">
         <span><%= f.jenis === 'sukses' ? '✅' : '⚠️' %></span><%= f.pesan %>

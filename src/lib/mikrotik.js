@@ -111,12 +111,101 @@ function keObjek(kata) {
   return out;
 }
 
+/* ------------------------------------------------------- alamat router */
+
+/**
+ * Rapikan alamat router yang diketik operator.
+ *
+ * Permintaan user 18 Des 2026: "bagian nas ip/host bisa pake ip publik, vpn, lokal".
+ * Semua bentuk itu SUDAH didukung protokol API RouterOS (koneksi TCP biasa), tetapi
+ * isian yang ditempel dari browser/dokumentasi sering membawa hal yang membuat koneksi
+ * gagal tanpa penjelasan:
+ *   `http://103.20.30.40:8728/` · `admin@10.8.0.2` · `192.168.88.1:8728` · `[2001:db8::1]:8728`
+ * Fungsi ini membuang skema/path/user dan MEMINDAHKAN port yang menempel ke kolom port.
+ * Tidak ada pembatasan "harus IP lokal" — IP publik, IP WireGuard/OpenVPN, IP LAN, atau
+ * domain (mis. `router.contoh.id` lewat DDNS) semuanya sah.
+ * @param {string} teks
+ * @param {number|string} portBawaan
+ * @returns {{host:string, port:number}}
+ */
+function normalisasiHost(teks, portBawaan = PORT_API) {
+  const bawaan = (() => {
+    const n = Number(portBawaan);
+    return n >= 1 && n <= 65535 ? Math.trunc(n) : PORT_API;
+  })();
+  let s = String(teks == null ? '' : teks).trim();
+  if (!s) return { host: '', port: bawaan };
+  // buang skema (http://, https://, ssh://, winbox://) + path/query
+  s = s.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '');
+  s = s.split(/[/?#]/)[0];
+  // buang "user:pass@" bila ada
+  s = s.replace(/^[^@/]*@/, '');
+  let port = bawaan;
+  // IPv6 dalam kurung: [2001:db8::1] atau [2001:db8::1]:8728
+  const ipv6 = s.match(/^\[([^\]]+)\](?::(\d{1,5}))?$/);
+  if (ipv6) {
+    s = ipv6[1];
+    if (ipv6[2]) port = Number(ipv6[2]);
+  } else if ((s.match(/:/g) || []).length === 1) {
+    const [h, p] = s.split(':');
+    if (h && /^\d{1,5}$/.test(p)) { s = h; port = Number(p); }
+  }
+  s = s.trim().replace(/\.+$/, '').replace(/\/+$/, '');
+  return { host: s, port: port >= 1 && port <= 65535 ? Math.trunc(port) : bawaan };
+}
+
+/**
+ * Apakah alamat router sah? (dipakai validasi form NAS)
+ * Menerima IPv4, IPv6, nama host/domain, dan nama NetBIOS — bukan hanya IP lokal.
+ */
+function alamatSah(host) {
+  const s = String(host || '').trim();
+  if (!s || s.length > 253) return false;
+  if (/\s/.test(s)) return false;
+  // hanya huruf, angka, titik, titik dua, garis bawah, garis hubung
+  return /^[A-Za-z0-9]([A-Za-z0-9._:-]*[A-Za-z0-9])?$/.test(s);
+}
+
+/**
+ * Klasifikasikan alamat router untuk ditampilkan di UI (bukan pembatas keamanan):
+ *  - `lokal`  : IP LAN (192.168/16, 10/8, 172.16/12, 169.254/16)
+ *  - `vpn`    : 100.64/10 (CGNAT, umum di WireGuard/ZeroTier/Tailscale) & IPv6 ULA/link-local
+ *  - `publik` : IP publik (termasuk IP publik statis kantor)
+ *  - `domain` : nama host / DDNS (mis. `router.contoh.id`)
+ * Semua jenis ini SAH dipakai — RouterOS API hanya butuh TCP yang bisa dijangkau.
+ * @param {string} host
+ * @returns {'lokal'|'vpn'|'publik'|'domain'|'-'}
+ */
+function jenisAlamat(host) {
+  const s = String(host || '').trim();
+  if (!s) return '-';
+  if (s.includes(':')) {
+    const h = s.toLowerCase();
+    if (h.startsWith('fe80') || h.startsWith('fc') || h.startsWith('fd')) return 'vpn';
+    return 'publik';
+  }
+  const oktet = s.split('.');
+  if (oktet.length === 4 && oktet.every((o) => /^\d{1,3}$/.test(o) && Number(o) <= 255)) {
+    const [a, b] = oktet.map(Number);
+    if (a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31)
+      || (a === 169 && b === 254)) return 'lokal';
+    if (a === 100 && b >= 64 && b <= 127) return 'vpn';          // CGNAT: WireGuard/Tailscale/dll
+    if (a === 127) return 'lokal';
+    if (a === 0 || a >= 224) return 'publik';                     // multicast/eksperimen: biarkan
+    return 'publik';
+  }
+  return 'domain';
+}
+
 /* ---------------------------------------------------------------- klien */
 
 class KlienApi {
   constructor({ host, port = PORT_API, timeout = 8000 } = {}) {
-    this.host = host;
-    this.port = Number(port) || PORT_API;
+    // Normalisasi di SATU tempat: siapa pun pemanggilnya (NAS, Pengaturan, penjadwal),
+    // alamat berbentuk `http://ip:port/` tidak lagi membuat koneksi gagal.
+    const alamat = normalisasiHost(host, port);
+    this.host = alamat.host;
+    this.port = alamat.port;
     this.timeout = timeout;
     this.socket = null;
     this.sisa = Buffer.alloc(0);
@@ -333,8 +422,13 @@ function kredensial(cfg = set.semua()) {
   let nas = null;
   if (id) nas = db.prepare('SELECT * FROM nas WHERE id = ?').get(id) || null;
   if (!nas) {
-    const host = String(cfg.mikrotik_host || '').trim();
-    if (host) nas = db.prepare('SELECT * FROM nas WHERE host = ? ORDER BY aktif DESC, id LIMIT 1').get(host) || null;
+    // Isian lama di Pengaturan bisa berbentuk `http://ip:port` — rapikan dulu, lalu cocokkan
+    // ke tabel NAS (tanpa membedakan besar/kecil huruf dan tanda hubung akhir).
+    const host = normalisasiHost(cfg.mikrotik_host, portIsian).host;
+    if (host) {
+      nas = db.prepare("SELECT * FROM nas WHERE lower(trim(host)) = lower(?) ORDER BY aktif DESC, id LIMIT 1")
+        .get(host) || null;
+    }
   }
   if (!nas) {
     nas = db.prepare("SELECT * FROM nas WHERE tipe = 'mikrotik' AND aktif = 1 ORDER BY id LIMIT 1").get() || null;
@@ -349,9 +443,10 @@ function kredensial(cfg = set.semua()) {
       sumber: `NAS "${nas.nama}"`,
     };
   }
+  const cadangan = normalisasiHost(cfg.mikrotik_host, portIsian);
   return {
-    host: String(cfg.mikrotik_host || '').trim(),
-    port: portIsian,
+    host: cadangan.host,
+    port: cadangan.port,
     username: String(cfg.mikrotik_user || '').trim(),
     password: String(cfg.mikrotik_password || ''),
     nas: nas || null,
@@ -470,7 +565,7 @@ function rateLimit(teks) {
 }
 
 module.exports = {
-  KlienApi, PORT_API,
+  KlienApi, PORT_API, normalisasiHost, alamatSah, jenisAlamat,
   sandiSentence, bacaSentence, keObjek,
   kredensial, bukaKlien, denganKlien,
   daftarSecret, daftarProfil, sesiPppAktif, kesehatan,

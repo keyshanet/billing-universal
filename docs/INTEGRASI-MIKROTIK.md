@@ -160,3 +160,26 @@ tidak saling menutup.
   harga, masa aktif, cetak). Pemasangan voucher ke user hotspot MikroTik masih manual.
 - **api-ssl (8729)** dan **RouterOS v6 lama** belum diuji — protokol API yang dipakai sama-sama suporet
   oleh v6, tetapi belum ada pengujian di perangkat v6.
+
+## Alamat router: IP publik, VPN, lokal, atau domain
+
+Kolom **Host / IP router** di menu **NAS / Router** menerima semuanya:
+
+| Bentuk | Contoh | Catatan |
+|---|---|---|
+| IP lokal | `192.168.88.1`, `10.10.0.1` | router di jaringan yang sama dengan server |
+| IP publik | `103.20.30.40` | router dengan IP publik statis |
+| IP VPN / CGNAT | `10.8.0.2`, `100.72.14.5` | WireGuard, OpenVPN, Tailscale, ZeroTier |
+| Nama host / DDNS | `router.contoh.id` | cocok untuk IP dinamis |
+| Dengan port menempel | `103.20.30.40:8729` | port otomatis dipindah ke kolom Port |
+| Ditempel dari browser | `http://103.20.30.40:8728/` | skema & garis miring dibuang otomatis |
+
+Yang **wajib** disiapkan di router: `/ip service` → `api` aktif (port 8728 atau port khusus
+Anda), firewall mengizinkan alamat server aplikasi, dan user API dengan policy
+`read`, `write`, `ppp`, `test`. Kalau router berada di belakang NAT/IP dinamis, pakai VPN
+(disarankan, tidak membuka port ke internet) atau DDNS + port forward.
+
+Tombol **Uji port** di daftar NAS hanya memeriksa apakah port TCP bisa dihubungi — bukan
+memastikan user/password benar. Untuk login sungguhan, gunakan **Pengaturan → Sistem →
+Sinkron MikroTik → 🔌 Uji koneksi API**.
+

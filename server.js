@@ -55,6 +55,26 @@ try {
   // `pembeli` dan langsung terkunci sampai kode lisensi dimasukkan. Tidak ada lagi pencatatan
   // mulai masa uji coba di sini.
   catatLog(`Lisensi: mode pembeli, ${String(set.ambil('lisensi_kode', '') || '').trim() ? 'kode terisi' : 'BELUM ada kode (aplikasi terkunci sampai kode dimasukkan)'}`);
+  // SEED PENGATURAN UNTUK SETIAP PENYEWA (model terpusat 18 Des 2026).
+  // `set.seed()` di atas hanya mengisi database UTAMA. Setelah pembaruan kode, kunci pengaturan
+  // baru harus ikut masuk ke database tiap penyewa — kalau tidak, nilainya memang masih terbaca
+  // lewat nilai bawaan (`DEFAULT`), tetapi barisnya tidak ada di tabel `pengaturan` penyewa
+  // sehingga fitur yang menulis/membacanya langsung bisa berperilaku beda antar penyewa.
+  // `seed()` hanya mengisi kunci yang BELUM ada, jadi pilihan/branding penyewa tidak pernah
+  // tertimpa. Aman dijalankan tiap boot (idempoten) dan kegagalan satu penyewa tidak
+  // menggagalkan penyewa lain atau aplikasi.
+  let jumlahSeed = 0;
+  for (const p of db.daftarPembeli()) {
+    const kode = String(p.kode || '').toLowerCase();
+    if (!kode) continue;
+    try {
+      db.jalankanDalam(kode, () => set.seed());
+      jumlahSeed += 1;
+    } catch (e) {
+      catatLog(`GAGAL seed pengaturan penyewa "${kode}": ${e && e.message ? e.message : e}`);
+    }
+  }
+  if (jumlahSeed) catatLog(`Pengaturan penyewa disiapkan: ${jumlahSeed}`);
 } catch (e) {
   catatLog(`GAGAL MENYIAPKAN DATABASE: ${e && e.stack ? e.stack : e}`);
   process.exit(1);

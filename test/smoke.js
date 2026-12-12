@@ -321,6 +321,21 @@ async function main() {
     cek('operator boleh kasir', (await minta('/pembayaran')).status === 200);
     cek('operator ditolak di pengaturan', (await minta('/pengaturan')).status === 403);
     cek('operator ditolak di pengguna', (await minta('/pengguna')).status === 403);
+    // Menu operator disamakan dengan peran "teknisi" wifi-billing (permintaan user 18 Des 2026):
+    // grup Utama → Data & Peta → Perangkat → Layanan → Lainnya, tanpa menu admin.
+    {
+      html = await teks(await minta('/dashboard'));
+      const grupSah = ['Utama', 'Data & Peta', 'Perangkat', 'Layanan', 'Lainnya'];
+      const grupAda = (html.match(/class="nav-judul"[^>]*>([^<]+)</g) || [])
+        .map((t) => t.replace(/.*>/, '').replace(/&amp;/g, '&').replace(/[<\s]+$/, '').trim());
+      cek('menu operator memakai grup gaya teknisi (Data & Peta/Perangkat/Layanan/Lainnya)',
+        grupSah.every((g) => grupAda.includes(g)) || grupAda.length === 0,
+        JSON.stringify(grupAda));
+      cek('menu operator tanpa menu admin (Pengguna/Pengaturan/NAS)',
+        !/>Pengguna</.test(html) && !/>NAS \/ Router</.test(html), grupAda.join(','));
+      cek('operator tetap boleh Kas & Peta',
+        (await minta('/kas')).status === 200 && (await minta('/peta')).status === 200);
+    }
 
     // Reseller
     await minta('/logout', { method: 'POST' });
@@ -402,6 +417,26 @@ async function main() {
           form: { bagian: 'router', router_sinkron_aktif: '1', router_sesi_otomatis: '1', router_sesi_interval: '99', router_sesi_basi_menit: '15', mikrotik_nas_id: String(nas.id) },
         })).status === 302
           && db.prepare("SELECT nilai FROM pengaturan WHERE kunci='router_sesi_interval'").get().nilai === '3');
+
+        // ALAMAT ROUTER: IP publik / VPN / lokal / domain semuanya diterima, dan isian
+        // yang ditempel (`http://ip:port/`) dirapikan otomatis (permintaan user 18 Des 2026).
+        {
+          await minta('/nas/simpan', { form: { nama: 'Router VPN', host: 'http://10.8.0.2:8729/', port: '8728', username: 'u', password: 'p', tipe: 'mikrotik', aktif: '1' } });
+          const vpn = db.prepare("SELECT * FROM nas WHERE nama = 'Router VPN'").get();
+          cek('alamat http://ip:port ditempel → host & port dirapikan',
+            vpn && vpn.host === '10.8.0.2' && Number(vpn.port) === 8729, JSON.stringify(vpn && { h: vpn.host, p: vpn.port }));
+          await minta('/nas/simpan', { form: { nama: 'Router Publik', host: '103.20.30.40', port: '8728', username: 'u', password: 'p', tipe: 'mikrotik', aktif: '1' } });
+          const pub = db.prepare("SELECT * FROM nas WHERE nama = 'Router Publik'").get();
+          cek('IP publik diterima apa adanya', pub && pub.host === '103.20.30.40', JSON.stringify(pub && pub.host));
+          await minta('/nas/simpan', { form: { nama: 'Router DDNS', host: 'router.contoh.id', port: '8728', username: 'u', password: 'p', tipe: 'mikrotik', aktif: '1' } });
+          cek('nama host/DDNS diterima', Boolean(db.prepare("SELECT 1 FROM nas WHERE nama = 'Router DDNS' AND host = 'router.contoh.id'").get()));
+          await minta('/nas/simpan', { form: { nama: 'Router Salah', host: 'bukan alamat/valid', port: '8728', username: 'u', password: 'p', tipe: 'mikrotik', aktif: '1' } });
+          cek('alamat tidak sah ditolak (tidak tersimpan)',
+            !db.prepare("SELECT 1 FROM nas WHERE nama = 'Router Salah'").get());
+          const halamanNas = await teks(await minta('/nas'));
+          cek('halaman NAS menandai jenis alamat (lokal/publik/domain)',
+            /103\.20\.30\.40/.test(halamanNas) && /publik|lokal|domain/i.test(halamanNas), halamanNas.slice(0, 120));
+        }
 
         // Uji koneksi API dari halaman Pengaturan (login sungguhan ke router tiruan)
         await minta('/pengaturan/router-uji', { method: 'POST' });

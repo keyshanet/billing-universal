@@ -237,7 +237,16 @@ async function main() {
     console.log('\n3. Pemilik tidak melihat data penyewa (data tidak tercampur)');
     html = await pemilik.teks('/pelanggan');
     cek('daftar pelanggan pemilik kosong (tidak tercampur)', !html.includes('Pelanggan ASA Satu'));
-    cek('pemilik tetap melihat panel penyewa', /Daftar Penyewa/.test(await pemilik.teks('/pembeli')));
+    {
+      // Daftar penyewa kini berbentuk KARTU (permintaan user 18 Des 2026: "bagian daftar
+      // penyewa rapikan lagi") — jadi periksa nama+kode penyewa, bukan judul tabel lama.
+      const panel = await pemilik.teks('/pembeli');
+      cek('pemilik tetap melihat panel penyewa (kartu penyewa tampil)',
+        /Pembeli \/ Penyewa/.test(panel) && panel.includes('asa-it') && panel.includes('ASA IT'),
+        panel.slice(0, 160));
+      cek('kartu penyewa menampilkan kode lisensi & tombol kelola',
+        /LIS-AAAA-BBBB-CCCC/.test(panel) && /Kelola lisensi/.test(panel));
+    }
 
     console.log('\n4. Penyewa tidak boleh menyentuh panel/lisensi milik penjual');
     cek('penyewa membuka /pembeli → 403', (await asa.kirim('/pembeli')).status === 403);

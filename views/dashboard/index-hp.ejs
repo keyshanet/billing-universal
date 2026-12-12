@@ -175,9 +175,14 @@
        → Laporan dipindahkan dari kelompok Keuangan ke Administrasi (hanya di BERANDA HP;
        sidebar web tetap seperti semula). Bila Administrasi tidak ada untuk peran ini,
        kelompok baru dibuat supaya Laporan tidak hilang. */
+    /* Permintaan user 18 Des 2026: "di beranda lisensi hapus karna ada di pengaturan atas".
+       Menu Lisensi TIDAK ditampilkan lagi sebagai kotak di beranda HP — halaman lisensi
+       dibuka dari Pengaturan → Sistem (tautan "Lisensi aplikasi"). Sidebar WEB tetap
+       menampilkan menu Lisensi seperti sebelumnya. */
     const grupHp = (menu || []).map(function (g) {
       return { grup: g.grup, item: (g.item || []).filter(function (it) {
-        return it.url !== base + '/dashboard' && it.url !== base + '/akun' && !urlTab.has(it.url);
+        return it.url !== base + '/dashboard' && it.url !== base + '/akun'
+          && it.url !== base + '/lisensi' && !urlTab.has(it.url);
       }) };
     }).filter(function (g) { return g.item.length; });
 
