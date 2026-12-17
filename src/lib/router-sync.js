@@ -263,15 +263,58 @@ function petakanSesi(row, { nasId, nasIp }) {
 }
 
 /**
- * Tarik sesi PPP aktif dari router ke tabel `sesi`.
+ * Cermin PPP secret router -> tabel `router_secret`.
+ *
+ * Dipakai untuk angka & daftar OFFLINE yang jujur (permintaan user 20 Des 2026: "untuk
+ * bagian offline pppoe ambil dari data secret mikrotik yang tidak ada di online"):
+ * router umumnya sudah punya banyak secret yang belum pernah dibuat jadi akun di aplikasi.
+ * Isi tabel ini SELALU ditimpa hasil pembacaan terakhir — sumber kebenaran tetap router.
+ * @returns {{jumlah:number}} ringkasan singkat
+ */
+function simpanSecretRouter(daftar, nasId = null) {
+  const baris = (Array.isArray(daftar) ? daftar : [])
+    .filter((s) => String(s.name || '').trim())
+    .map((s) => ({
+      username: String(s.name || '').trim(),
+      password: s.password === undefined || s.password === null ? null : String(s.password),
+      profile: String(s.profile || '').trim() || null,
+      disabled: String(s.disabled || 'no').toLowerCase() === 'yes' ? 1 : 0,
+      komentar: String(s.comment || '').trim() || null,
+      router_id: s['.id'] || null,
+    }));
+  const tulis = db.transaction(() => {
+    db.prepare('DELETE FROM router_secret').run();
+    const ins = db.prepare(`INSERT OR REPLACE INTO router_secret
+        (username, password, profile, disabled, komentar, router_id, nas_id, terakhir_lihat)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
+    const waktu = waktuLokal();
+    for (const b of baris) {
+      ins.run(b.username, b.password, b.profile, b.disabled, b.komentar, b.router_id, nasId, waktu);
+    }
+  });
+  tulis();
+  return { jumlah: baris.length };
+}
+
+/**
+ * Tarik sesi PPP aktif dari router ke tabel `sesi` — SEKALIGUS mencerminkan daftar
+ * PPP secret router (lihat `simpanSecretRouter`) dalam satu koneksi yang sama.
  * @returns {Promise<{ok:boolean, pesan:string, ringkas?:object}>}
  */
 async function tarikSesi({ user = null, catatLog = false, timeout = null } = {}) {
   const cfg = set.semua();
   const kred = mk.kredensial(cfg);
   let baris;
+  let daftarSecret = null;
   try {
-    baris = await mk.sesiPppAktif(cfg, timeout ? { timeout } : {});
+    const { klien } = await mk.bukaKlien(cfg, timeout ? { timeout } : {});
+    try {
+      baris = await klien.print('/ppp/active', mk.PROP_AKTIF);
+      // Daftar secret dibaca di koneksi yang sama; kalau gagal, penarikan sesi tetap jalan.
+      try { daftarSecret = await klien.print('/ppp/secret', mk.PROP_SECRET); } catch (e2) { daftarSecret = null; }
+    } finally {
+      klien.tutup();
+    }
   } catch (e) {
     const beruntun = catatGagal(e.message);
     if (catatLog && user) audit.catat({ user }, 'SINKRON_ROUTER_GAGAL', e.message);
@@ -315,8 +358,15 @@ async function tarikSesi({ user = null, catatLog = false, timeout = null } = {})
   });
   tulis();
 
+  let jumlahSecret = null;
+  if (Array.isArray(daftarSecret)) {
+    try { jumlahSecret = simpanSecretRouter(daftarSecret, kred.nas ? kred.nas.id : null).jumlah; } catch (e) { jumlahSecret = null; }
+  }
+  if (jumlahSecret !== null) ringkas.secretRouter = jumlahSecret;
+
   const pesan = `${daftar.length} sesi aktif di router — ${ringkas.dibuka} dibuka, `
-    + `${ringkas.diperbarui} diperbarui, ${ringkas.ditutup} ditutup.`;
+    + `${ringkas.diperbarui} diperbarui, ${ringkas.ditutup} ditutup.`
+    + (jumlahSecret !== null ? ` ${jumlahSecret} PPP secret di router.` : '');
   catatSukses(pesan);
   if (catatLog && user) audit.catat({ user }, 'SINKRON_ROUTER', `${kred.host}:${kred.port} — ${pesan}`);
   return { ok: true, pesan, ringkas, jumlahRouter: daftar.length };
@@ -524,7 +574,7 @@ async function bandingkan({ user = null } = {}) {
 
 module.exports = {
   SUMBER_ROUTER, status, sinkronTulisAktif, tarikSesiAktif, jedaMenit,
-  tulisProfil, tulisSecret, hapusSecret, tarikSesi, tutupSesiRouterBasi,
+  tulisProfil, tulisSecret, hapusSecret, tarikSesi, tutupSesiRouterBasi, simpanSecretRouter,
   sinkronSemua, setelahSimpan, setelahHapus, bandingkan,
   akunPelanggan, akunUsername, sinkronAkunPelanggan, KOLOM_AKUN,
   petakanSesi, waktuLokal,

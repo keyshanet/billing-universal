@@ -46,14 +46,75 @@ router.get('/pppoe', requireLogin, requireRole('admin', 'operator'), (req, res) 
     FROM pppoe_akun a LEFT JOIN pelanggan p ON p.id = a.pelanggan_id LEFT JOIN nas n ON n.id = a.nas_id
     LEFT JOIN paket pk ON pk.id = a.paket_id
     WHERE ${where.join(' AND ')} ORDER BY a.username LIMIT 300`).all(...param);
+
+  /* SEKRET DI ROUTER YANG BELUM ADA DI APLIKASI (permintaan user 20 Des 2026: "untuk bagian
+     offline pppoe ambil dari data secret mikrotik yang tidak ada di online").
+     Barisnya diambil dari cermin `router_secret` (hasil tarik sesi) dan ditampilkan di daftar
+     yang SAMA, sehingga angka offline di atas = jumlah baris offline yang tampil. */
+  let rowsRouter = [];
+  try {
+    const w = ["NOT EXISTS (SELECT 1 FROM pppoe_akun a WHERE lower(trim(a.username)) = lower(trim(r.username)))"];
+    const p2 = [];
+    if (q) { w.push('(r.username LIKE ? OR r.profile LIKE ? OR r.komentar LIKE ?)'); p2.push(`%${q}%`, `%${q}%`, `%${q}%`); }
+    if (status === 'offline') {
+      w.push('r.disabled = 0');
+      w.push("NOT EXISTS (SELECT 1 FROM sesi s WHERE lower(trim(s.username)) = lower(trim(r.username)) AND s.status = 'aktif')");
+    } else if (status === 'online') {
+      w.push("EXISTS (SELECT 1 FROM sesi s WHERE lower(trim(s.username)) = lower(trim(r.username)) AND s.status = 'aktif')");
+    } else if (status === 'isolir' || status === 'nonaktif') {
+      w.push('1 = 0');
+    } else if (status === 'semua') {
+      w.push('r.disabled = 0');
+    }
+    rowsRouter = db.prepare(`SELECT r.*, pk.nama AS nama_paket,
+        (SELECT CASE WHEN COUNT(*) > 0 THEN 1 ELSE 0 END FROM sesi s
+          WHERE lower(trim(s.username)) = lower(trim(r.username)) AND s.status = 'aktif') AS online,
+        (SELECT s.framed_ip FROM sesi s WHERE lower(trim(s.username)) = lower(trim(r.username)) AND s.status = 'aktif' ORDER BY s.id DESC LIMIT 1) AS framed_ip,
+        (SELECT s.mulai FROM sesi s WHERE lower(trim(s.username)) = lower(trim(r.username)) AND s.status = 'aktif' ORDER BY s.id DESC LIMIT 1) AS mulai
+      FROM router_secret r LEFT JOIN paket pk ON lower(trim(pk.nama)) = lower(trim(COALESCE(r.profile,'')))
+      WHERE ${w.join(' AND ')} ORDER BY r.username LIMIT 300`).all(...p2);
+  } catch (e) { rowsRouter = []; }
+
   res.render('jaringan/pppoe', {
-    judul: 'Akun PPPoE', rows, q, status, nasId, nasList: daftarNas(), paketList: daftarPaket(),
+    judul: 'Akun PPPoE', rows, rowsRouter, q, status, nasId, nasList: daftarNas(), paketList: daftarPaket(),
     ringkas: S.ringkasPppoe(),
     router: RouterSync.status(),
     bolehUbah: ['admin', 'operator'].includes(req.user.role),
     edit: req.query.edit ? db.prepare('SELECT * FROM pppoe_akun WHERE id = ?').get(Number(req.query.edit)) : null,
     pelangganList: db.prepare('SELECT id, kode, nama FROM pelanggan ORDER BY nama').all(),
   });
+});
+
+// Impor satu PPP secret router (yang belum ada di aplikasi) menjadi akun PPPoE aplikasi.
+// Dipakai tombol "Impor" pada baris "di router" di daftar akun PPPoE.
+router.post('/pppoe/impor-router', requireLogin, requireRole('admin', 'operator'), async (req, res) => {
+  const username = String(req.body.username || '').trim();
+  const s = username
+    ? db.prepare('SELECT * FROM router_secret WHERE lower(trim(username)) = lower(trim(?))').get(username)
+    : null;
+  if (!s) {
+    req.flashSimpan('galat', 'Secret router tidak ditemukan (tarik sesi ulang dari router lebih dulu).');
+    return res.redirect(`${req.BASE}/pppoe`);
+  }
+  if (db.prepare('SELECT id FROM pppoe_akun WHERE lower(username) = lower(?)').get(s.username)) {
+    req.flashSimpan('galat', `Akun ${s.username} sudah ada di aplikasi.`);
+    return res.redirect(`${req.BASE}/pppoe`);
+  }
+  const paket = s.profile
+    ? db.prepare('SELECT * FROM paket WHERE lower(trim(nama)) = lower(trim(?))').get(s.profile)
+    : null;
+  const nas = mk.kredensial() ? db.prepare('SELECT id FROM nas WHERE aktif = 1 ORDER BY id LIMIT 1').get() : null;
+  db.prepare(`INSERT INTO pppoe_akun (username, password, paket_id, nas_id, kecepatan, status, router_id,
+      keterangan)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    s.username, s.password || null, paket ? paket.id : null, nas ? nas.id : null,
+    paket ? (paket.kecepatan || null) : null, s.disabled ? 'nonaktif' : 'aktif', s.router_id || null,
+    'Diimpor dari secret router',
+  );
+  audit.catat(req, 'PPPOE_IMPOR_ROUTER', s.username);
+  req.flashSimpan('sukses', `Akun PPPoE ${s.username} dibuat dari secret router`
+    + (paket ? ` (paket ${paket.nama})` : ' (paket belum cocok — silakan pilih manual)') + '.');
+  res.redirect(`${req.BASE}/pppoe`);
 });
 
 router.post('/pppoe/simpan', requireLogin, requireRole('admin', 'operator'), async (req, res) => {

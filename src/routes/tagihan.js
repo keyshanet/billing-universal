@@ -100,14 +100,26 @@ router.post('/tagihan/:id/bayar', requireLogin, requireRole(...JURU), (req, res)
       metode: String(req.body.metode || 'tunai'), keterangan: String(req.body.keterangan || '').trim(), user: req.user,
     });
     audit.catat(req, 'PEMBAYARAN', `${t.nama_pelanggan} ${h.rupiah(hasil.nominal)} (${hasil.ref})`);
+    // Sisa tagihan setelah pembayaran ini (dipakai pesan & WhatsApp).
+    const sesudah = ambilTagihan(req, t.id);
+    const sisaSesudah = sesudah ? Number(sesudah.sisa || 0) : 0;
     // WhatsApp otomatis (tidak boleh menggagalkan pencatatan pembayaran).
     try {
       require('../lib/wa-otomatis').pembayaranDiterima({
         pelangganId: t.pelanggan_id, nominal: hasil.nominal, bulan: t.bulan, ref: hasil.ref,
+        sisa: sisaSesudah, status: sesudah ? sesudah.status : '',
       });
     } catch (e) { console.warn('WA pembayaran gagal diantrekan:', e.message); }
     let pesan = `Pembayaran ${h.rupiah(hasil.nominal)} dari ${t.nama_pelanggan} tersimpan (ref ${hasil.ref}).`;
     if (hasil.saldo > 0) pesan += ` Kelebihan ${h.rupiah(hasil.saldo)} masuk saldo pelanggan.`;
+    /* PEMBAYARAN KURANG / CICILAN (permintaan user 20 Des 2026: "tagihan prinsipnya bisa
+       pembayaran kurang dan bisa di partial ke bulan berikutnya"). Sisa TIDAK dipindahkan ke
+       bulan lain dan TIDAK dihapus: tetap menempel di tagihan bulan ini dengan status
+       `sebagian`, dan bisa dicicil kapan saja lewat halaman Kasir yang sama. */
+    if (sisaSesudah > 0 && hasil.saldo <= 0) {
+      pesan += ` Dibayar sebagian — sisa ${h.rupiah(sisaSesudah)} tetap di tagihan ${h.bulanLabel(t.bulan)}`
+        + ' (status: sebagian) dan bisa dicicil kapan saja.';
+    }
     req.flashSimpan('sukses', pesan);
   } catch (e) {
     req.flashSimpan('galat', e.message);
@@ -207,6 +219,10 @@ router.post('/pembayaran/catat', requireLogin, requireRole('admin', 'operator'),
     audit.catat(req, 'PEMBAYARAN', `${pel.nama} ${h.rupiah(hasil.nominal)} (${hasil.ref})`);
     let pesan = `Pembayaran ${h.rupiah(hasil.nominal)} dari ${pel.nama} dicatat (ref ${hasil.ref}).`;
     if (hasil.saldo > 0) pesan += ` Kelebihan ${h.rupiah(hasil.saldo)} masuk saldo pelanggan.`;
+    // Bila ada tagihan yang masih bersisa, sebutkan (pembayaran sebagian = cicilan).
+    const sisa = db.prepare(`SELECT COALESCE(SUM(${T.SISA_SQL}),0) AS s FROM tagihan t
+        WHERE t.pelanggan_id = ? AND ${T.BELUM_SQL}`).get(pelangganId).s;
+    if (Number(sisa) > 0) pesan += ` Sisa tunggakan ${h.rupiah(sisa)} (bisa dicicil kapan saja di menu Tagihan → Kasir).`;
     req.flashSimpan('sukses', pesan);
   } catch (e) {
     req.flashSimpan('galat', e.message);

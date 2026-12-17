@@ -234,6 +234,61 @@ async function main() {
         db.prepare('SELECT COUNT(*) AS n FROM pembayaran').get().n === 3, `pembayaran ${db.prepare('SELECT COUNT(*) AS n FROM pembayaran').get().n}`);
     }
 
+    console.log('\n3c. Pembayaran kurang (cicilan) — sisa menempel di bulan itu');
+    {
+      // Permintaan user 20 Des 2026: "untuk tagihan prinsipnya bisa pembayaran kurang dan
+      // bisa di partial". Yang diuji: bayar KURANG tetap tersimpan, status jadi `sebagian`,
+      // sisa TETAP di tagihan bulan itu (tidak dilempar ke bulan berikutnya), dan bisa
+      // dicicil berkali-kali sampai lunas.
+      const db = dbUji();
+      const idPel = db.prepare("INSERT INTO pelanggan (kode, nama, paket_id, status) VALUES ('PLG-CICIL', 'Cicil Uji', 1, 'aktif')").run().lastInsertRowid;
+      const BULAN_CICIL = '2030-03';
+      await minta('/tagihan/generate', { form: { bulan: BULAN_CICIL } });
+      const tag = db.prepare('SELECT * FROM tagihan WHERE pelanggan_id = ? AND bulan = ?').get(idPel, BULAN_CICIL);
+      cek('tagihan bulan cicil dibuat', Boolean(tag) && Number(tag.nominal) === 150000, JSON.stringify(tag));
+
+      res = await minta(`/tagihan/${tag.id}/bayar`, { form: { nominal: '60.000', metode: 'tunai' } });
+      let t = db.prepare('SELECT * FROM tagihan WHERE id = ?').get(tag.id);
+      cek('bayar kurang 60.000 dari 150.000 tersimpan', res.status === 302 && Number(t.dibayar) === 60000, `dibayar ${t.dibayar}`);
+      cek('status menjadi "sebagian"', t.status === 'sebagian', t.status);
+      cek('sisa tetap di tagihan bulan yang sama (tidak pindah bulan)',
+        db.prepare('SELECT COUNT(*) AS n FROM tagihan WHERE pelanggan_id = ? AND bulan = ?').get(idPel, BULAN_CICIL).n === 1
+        && db.prepare('SELECT COUNT(*) AS n FROM tagihan WHERE pelanggan_id = ? AND bulan > ?').get(idPel, BULAN_CICIL).n === 0);
+
+      // halaman kasir menyebut sisa & menjelaskan boleh dicicil
+      let htmlKasir = await teks(await minta(`/tagihan/${tag.id}`));
+      cek('halaman kasir menyebut sisa tagihan', /Sisa tagihan/.test(htmlKasir) && htmlKasir.includes('Rp 90.000'));
+      cek('halaman kasir menjelaskan boleh bayar kurang / cicilan', /boleh kurang|dicicil/i.test(htmlKasir));
+
+      // cicilan kedua
+      res = await minta(`/tagihan/${tag.id}/bayar`, { form: { nominal: '30.000', metode: 'tunai' } });
+      t = db.prepare('SELECT * FROM tagihan WHERE id = ?').get(tag.id);
+      cek('cicilan kedua (30.000) menambah dibayar & tetap sebagian',
+        Number(t.dibayar) === 90000 && t.status === 'sebagian', `${t.dibayar} ${t.status}`);
+
+      // cicilan terakhir -> lunas
+      res = await minta(`/tagihan/${tag.id}/bayar`, { form: { nominal: '60.000', metode: 'tunai' } });
+      t = db.prepare('SELECT * FROM tagihan WHERE id = ?').get(tag.id);
+      cek('pelunasan sisa membuat tagihan lunas', Number(t.dibayar) === 150000 && t.status === 'lunas', `${t.dibayar} ${t.status}`);
+      cek('riwayat cicilan tercatat 3 baris alokasi',
+        db.prepare('SELECT COUNT(*) AS n FROM pembayaran_alokasi WHERE tagihan_id = ?').get(tag.id).n === 3,
+        `alokasi ${db.prepare('SELECT COUNT(*) AS n FROM pembayaran_alokasi WHERE tagihan_id = ?').get(tag.id).n}`);
+      cek('kas mencatat 3 baris masuk untuk 3 cicilan',
+        db.prepare(`SELECT COUNT(*) AS n FROM kas WHERE sumber='tagihan' AND ref IN
+            (SELECT ref FROM pembayaran WHERE pelanggan_id = ?)`).get(idPel).n === 3);
+
+      // Pesan setelah bayar sebagian harus memberi tahu sisanya (bukan mengaku lunas)
+      const db2 = dbUji();
+      const idPel2 = db2.prepare("INSERT INTO pelanggan (kode, nama, paket_id, status) VALUES ('PLG-CICIL2', 'Cicil Dua', 1, 'aktif')").run().lastInsertRowid;
+      await minta('/tagihan/generate', { form: { bulan: BULAN_CICIL } });
+      const tag2 = db2.prepare('SELECT * FROM tagihan WHERE pelanggan_id = ? AND bulan = ?').get(idPel2, BULAN_CICIL);
+      res = await minta(`/tagihan/${tag2.id}/bayar`, { form: { nominal: '10.000', metode: 'tunai' } });
+      res = await minta(`/tagihan/${tag2.id}`);
+      const htmlPesan = await teks(res);
+      cek('pesan flash menyebut dibayar sebagian & sisa', /sebagian/i.test(htmlPesan) && htmlPesan.includes('Rp 140.000'),
+        'pesan sisa tidak muncul');
+    }
+
     console.log('\n4. Voucher hotspot & penjualan');
     res = await minta('/profil-hotspot/simpan', {
       form: { nama: '1 Hari 5.000', harga: '5.000', kecepatan: '5M/5M', masa_aktif: '1d', shared_users: '1', aktif: '1' },
@@ -348,6 +403,34 @@ async function main() {
       const htmlPppoe = await teks(await minta('/pppoe'));
       cek('halaman Akun PPPoE memberi keterangan sesi tanpa akun', /belum punya akun PPPoE/i.test(htmlPppoe));
       await minta('/api/sesi/lapor', { json: { sesi: [] }, headers: { 'x-api-token': token } });
+    }
+
+    // OFFLINE dari PPP secret MikroTik (permintaan user 20 Des 2026): secret yang tidak
+    // sedang online dihitung offline walau belum pernah dibuat jadi akun aplikasi.
+    {
+      const db = dbUji();
+      db.prepare("DELETE FROM router_secret").run();
+      const ins = db.prepare(`INSERT INTO router_secret (username, password, profile, disabled, komentar, terakhir_lihat)
+          VALUES (?, ?, ?, ?, ?, datetime('now','localtime'))`);
+      ins.run('secret-off-1', 'x', 'Home 10 Mbps', 0, 'belum ada di aplikasi');
+      ins.run('secret-off-2', 'x', 'Home 10 Mbps', 0, 'belum ada di aplikasi');
+      ins.run('secret-mati-1', 'x', 'Home 10 Mbps', 1, 'dimatikan di router');
+      const S = require('../src/lib/statistik');
+      const angka = S.ringkasPppoe();
+      cek('offline menghitung secret router yang tidak online', angka.offlineRouterSaja === 2, JSON.stringify(angka));
+      const htmlOff = await teks(await minta('/pppoe?status=offline'));
+      cek('daftar /pppoe?status=offline memuat secret router',
+        htmlOff.includes('secret-off-1') && htmlOff.includes('secret-off-2'), 'baris secret router tidak tampil');
+      cek('secret router yang dinonaktifkan tidak ikut daftar offline', !htmlOff.includes('secret-mati-1'));
+      cek('baris secret router diberi tanda "di router"', /di router/.test(htmlOff));
+      cek('baris secret router bisa diimpor jadi akun', /impor-router/.test(htmlOff)
+        && (await minta('/pppoe/impor-router', { form: { username: 'secret-off-1' } })).status === 302);
+      const akunBaru = db.prepare("SELECT * FROM pppoe_akun WHERE username = 'secret-off-1'").get();
+      cek('impor membuat akun aplikasi dari secret router', Boolean(akunBaru) && akunBaru.status === 'aktif',
+        JSON.stringify(akunBaru));
+      cek('paket dicocokkan dari nama profil router', akunBaru && Number(akunBaru.paket_id) === 1, String(akunBaru && akunBaru.paket_id));
+      db.prepare("DELETE FROM pppoe_akun WHERE username = 'secret-off-1'").run();
+      db.prepare("DELETE FROM router_secret").run();
     }
     res = await minta('/api/sesi/lapor', { json: { sesi: [{ username: 'x' }] }, headers: { 'x-api-token': 'salah' } });
     cek('token salah ditolak', res.status === 401);

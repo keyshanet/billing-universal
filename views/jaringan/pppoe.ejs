@@ -1,6 +1,6 @@
 <%- include('../partials/kepala') %>
 <div class="kepala-halaman">
-  <div><h1>Akun PPPoE</h1><p><%= ringkas.total %> akun · <%= ringkas.online %> online (sesi router) · <%= ringkas.offline %> offline · <%= ringkas.suspend %> isolir</p></div>
+  <div><h1>Akun PPPoE</h1><p><%= ringkas.total %> akun · <%= ringkas.online %> online (sesi router) · <%= ringkas.offline %> offline<%= ringkas.routerSecret ? ' (termasuk ' + ringkas.routerSecret + ' secret di router)' : '' %> · <%= ringkas.suspend %> isolir</p></div>
   <div class="aksi-kepala">
     <a class="btn" href="<%= base %>/pppoe/export?pemisah=,">⬇️ Export CSV</a>
     <% if (user.role === 'admin') { %>
@@ -26,13 +26,22 @@
 <% } %>
 
 <% if (user.role === 'admin' && ringkas.sesiTanpaAkun > 0) { %>
-  <%/* Sesi router yang namanya belum ada di tabel akun: angka di atas tidak akan mencakup
-       akun-akun itu. Permintaan user 18 Des 2026 (beranda PPPoE selalu 0 padahal Sesi berisi). */%>
+  <%/* Sesi router yang namanya belum ada di tabel akun: angka di atas tetap mencakupnya
+       (online dari sesi router, offline dari gabungan akun + PPP secret router).
+       Permintaan user 18 Des 2026 (beranda PPPoE selalu 0 padahal Sesi berisi). */%>
   <div class="pesan pesan-info" style="margin-bottom:12px"><span>ℹ️</span>
     <div><b><%= ringkas.sesiTanpaAkun %> sesi aktif di router belum punya akun PPPoE di aplikasi.</b>
-      Angka <b>online</b> diambil dari sesi router, tetapi <b>offline/isolir</b> dihitung dari akun —
-      isi username PPPoE di data Member (menu Member) atau buat akunnya di sini supaya keduanya cocok.
+      Angka <b>online</b> diambil dari sesi router; <b>offline</b> diambil dari PPP secret yang ada
+      di router ditambah akun aplikasi yang tidak sedang online. Baris bertanda
+      <span class="badge badge-biru">di router</span> di bawah bisa diimpor jadi akun aplikasi.
       <a href="<%= base %>/sesi">Lihat sesi aktif ›</a></div>
+  </div>
+<% } %>
+<% if (user.role === 'admin' && ringkas.offlineRouterSaja > 0 && status !== 'online') { %>
+  <div class="pesan pesan-info" style="margin-bottom:12px"><span>🔌</span>
+    <div><b><%= ringkas.offlineRouterSaja %> PPP secret di router sedang offline dan belum punya akun di aplikasi.</b>
+      Angka offline di atas sudah menghitungnya (permintaan Anda: offline diambil dari data secret
+      MikroTik yang tidak ada di daftar online).</div>
   </div>
 <% } %>
 
@@ -70,7 +79,36 @@
       <thead><tr><th>Username</th><th>Password</th><th>Member</th><th>Paket</th><th>NAS</th><th>IP</th>
         <th class="tengah">Koneksi</th><th class="tengah">Status</th><th class="tengah">Router</th><th class="kanan">Aksi</th></tr></thead>
       <tbody>
-        <% if (!rows.length) { %><tr><td colspan="10" class="kosong">Belum ada akun PPPoE.</td></tr><% } %>
+        <% if (!rows.length && !(rowsRouter || []).length) { %><tr><td colspan="10" class="kosong">Belum ada akun PPPoE.</td></tr><% } %>
+        <% (rowsRouter || []).forEach(function (r) { %>
+          <tr>
+            <td><b><%= r.username %></b><div class="kecil">dari secret router</div></td>
+            <td><%= r.password || '(tersembunyi)' %></td>
+            <td>-<div class="kecil"><%= r.komentar || '' %></div></td>
+            <td><%= r.profile || '-' %></td>
+            <td>-</td>
+            <td><%= r.framed_ip || '-' %></td>
+            <td class="tengah">
+              <% if (r.online) { %><span class="badge badge-hijau">online</span>
+              <% } else { %><span class="badge badge-abu">offline</span><% } %>
+            </td>
+            <td class="tengah">
+              <span class="badge <%= r.disabled ? 'badge-abu' : 'badge-hijau' %>"><%= r.disabled ? 'nonaktif' : 'aktif' %></span>
+            </td>
+            <td class="tengah"><span class="badge badge-biru" title="Secret ada di router, belum dibuat sebagai akun di aplikasi">di router</span>
+              <div class="kecil"><%= r.terakhir_lihat ? h.waktuLalu(r.terakhir_lihat) : '' %></div>
+            </td>
+            <td class="aksi-baris">
+              <% if (bolehUbah) { %>
+                <form method="post" action="<%= base %>/pppoe/impor-router" style="display:inline"
+                      data-konfirmasi="Buat akun PPPoE <%= r.username %> di aplikasi dari secret router ini?">
+                  <input type="hidden" name="username" value="<%= r.username %>">
+                  <button class="btn btn-kecil" type="submit" title="Buat akun aplikasi dari secret router ini">➕ Impor</button>
+                </form>
+              <% } %>
+            </td>
+          </tr>
+        <% }); %>
         <% rows.forEach(function (a) { %>
           <tr>
             <td><b><%= a.username %></b><div class="kecil"><%= a.kecepatan || '' %><%= a.expired_at ? ' · s/d ' + h.tanggalLabel(a.expired_at) : '' %></div></td>

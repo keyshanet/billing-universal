@@ -158,6 +158,39 @@ async function main() {
   const tamu = db.prepare("SELECT * FROM sesi WHERE username = 'tamu-tak-dikenal'").get();
   cek('sebab penutupan jelas', tamu.status === 'selesai' && /Sinkron router/.test(tamu.sebab || ''), JSON.stringify(tamu));
 
+  console.log('\n6a. OFFLINE diambil dari PPP secret router (20 Des 2026)');
+  {
+    const S = require('../src/lib/statistik');
+    // Secret di router yang BELUM pernah dibuat jadi akun aplikasi (kondisi nyata di lapangan),
+    // ditambah satu secret yang dinonaktifkan (tidak boleh dihitung offline).
+    router.secret.push({ '.id': '*F1', name: 'lama01', password: 'sandiLama', service: 'pppoe', profile: 'Home 10 Mbps', disabled: 'no', comment: 'pelanggan lama' });
+    router.secret.push({ '.id': '*F2', name: 'lama02', password: 'x', service: 'pppoe', profile: 'Home 10 Mbps', disabled: 'no', comment: 'belum dihubungi' });
+    router.secret.push({ '.id': '*F3', name: 'mati01', password: 'x', service: 'pppoe', profile: 'Home 10 Mbps', disabled: 'yes', comment: 'dimatikan' });
+    router.tambahSesiAktif('lama02', { ip: '10.10.0.20' });
+    const tarik = await RS.tarikSesi();
+    cek('tarik sesi juga mencerminkan PPP secret router', tarik.ok && db.prepare('SELECT COUNT(*) AS n FROM router_secret').get().n >= 3,
+      JSON.stringify(tarik.ringkas));
+    cek('username, profil, status disabled secret tersimpan apa adanya',
+      (() => { const r = db.prepare("SELECT * FROM router_secret WHERE username = 'mati01'").get(); return r && r.disabled === 1 && r.profile === 'Home 10 Mbps'; })(),
+      JSON.stringify(db.prepare("SELECT * FROM router_secret WHERE username = 'mati01'").get()));
+    const angka = S.ringkasPppoe();
+    cek('offline menghitung secret router yang tidak punya sesi aktif',
+      angka.offlineRouterSaja === 1 && angka.routerSecret >= 3, JSON.stringify(angka));
+    cek('secret router yang sedang online TIDAK dihitung offline (tapi masuk online)',
+      angka.online >= 2, JSON.stringify(angka));
+    // akun aplikasi aktif tanpa sesi tetap dihitung offline
+    const totalOffline = angka.offline;
+    cek('offline = gabungan akun aplikasi + secret router (bukan hanya akun)',
+      totalOffline === 1 + angka.akunAktif - angka.akunOnline, JSON.stringify(angka));
+    // secret yang disabled tidak dihitung
+    router.secret.find((s) => s.name === 'lama01').disabled = 'yes';
+    await RS.tarikSesi();
+    cek('secret disabled tidak dihitung offline', S.ringkasPppoe().offlineRouterSaja === 0, JSON.stringify(S.ringkasPppoe()));
+    router.secret = router.secret.filter((s) => !['lama01', 'lama02', 'mati01'].includes(s.name));
+    router.hapusSesiAktif('lama02');
+    await RS.tarikSesi();
+  }
+
   console.log('\n6b. Sinkron akun milik satu pelanggan (jalur form Member)');
   {
     // akun kedua milik pelanggan yang sama, dibuat lewat jalur lain (mis. import CSV)

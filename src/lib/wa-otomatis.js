@@ -40,6 +40,9 @@ function isiPesan(template, data = {}) {
     paket: data.paket || '',
     total: data.total !== undefined && data.total !== null ? h.rupiah(data.total) : '',
     saldo: data.saldo !== undefined && data.saldo !== null ? h.rupiah(data.saldo) : '',
+    // `%sisa%` = sisa tagihan setelah pembayaran ini (dipakai pada pembayaran sebagian/cicilan).
+    sisa: data.sisa !== undefined && data.sisa !== null ? h.rupiah(data.sisa) : '',
+    status: data.status || '',
   };
   return String(template || '').replace(/%([a-z_]+)%/gi, (m, k) => (nilai[k.toLowerCase()] !== undefined ? nilai[k.toLowerCase()] : m));
 }
@@ -150,11 +153,11 @@ function antreTagihanBulan(bulan) {
 }
 
 /** Antrekan pesan "terima kasih" setelah pembayaran diterima. */
-function pembayaranDiterima({ pelangganId, nominal, bulan = '', ref = '', keterangan = '' }) {
+function pembayaranDiterima({ pelangganId, nominal, bulan = '', ref = '', keterangan = '', sisa = null, status = '' }) {
   if (String(set.ambil('wa_otomatis_bayar', '1')) !== '1') return { ok: false, alasan: 'WA pembayaran dimatikan' };
   const pel = db.prepare('SELECT * FROM pelanggan WHERE id = ?').get(Number(pelangganId));
   if (!pel || !pel.no_wa) return { ok: false, alasan: 'Nomor WhatsApp pelanggan kosong' };
-  const isi = isiPesan(set.ambil('pesan_pembayaran', ''), { nama: pel.nama, nominal, bulan });
+  const isi = isiPesan(set.ambil('pesan_pembayaran', ''), { nama: pel.nama, nominal, bulan, sisa, status });
   return antri({
     tujuan: pel.no_wa, jenis: 'pembayaran', isi,
     ref: ref ? `byr:${ref}` : `byr:${pelangganId}:${Date.now()}`,

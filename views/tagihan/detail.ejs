@@ -46,9 +46,14 @@
       <form class="form" method="post" action="<%= base %>/tagihan/<%= t.id %>/bayar">
         <div class="form-dua">
           <div class="form-baris">
-            <label for="nominal">Nominal diterima</label>
+            <label for="nominal">Nominal diterima (boleh kurang — cicilan)</label>
             <input type="text" id="nominal" name="nominal" value="<%= Number(t.sisa) > 0 ? t.sisa : '' %>" required>
-            <small>Sisa tagihan <%= h.rupiah(t.sisa) %>. Nominal lebih besar akan masuk saldo member.</small>
+            <small>
+              Sisa tagihan <b><%= h.rupiah(t.sisa) %></b>. Boleh dibayar <b>kurang</b>: sisa tetap
+              menempel di tagihan <%= h.bulanLabel(t.bulan) %> dengan status <b>sebagian</b> dan bisa
+              dicicil lagi kapan saja (tidak dilempar ke bulan berikutnya, tidak dihapus).
+              Nominal lebih besar dari sisa masuk saldo member.
+            </small>
           </div>
           <div class="form-baris">
             <label for="metode">Metode</label>
@@ -93,7 +98,7 @@
 </div>
 
 <section class="kartu antar-blok">
-  <div class="kepala-kartu"><h2>Riwayat Alokasi Pembayaran</h2></div>
+  <div class="kepala-kartu"><h2>Riwayat Pembayaran / Cicilan</h2></div>
   <div class="bungkus-tabel">
     <table class="tabel">
       <thead><tr><th>Ref</th><th>Waktu</th><th>Metode</th><th>Petugas</th><th class="kanan">Nominal dialokasikan</th></tr></thead>

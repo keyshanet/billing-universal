@@ -1168,3 +1168,50 @@ Permintaan user: **"di menu penyewa bisa edit/hapus lisensi supaya gampang klo l
 - Uji: `node test/tenant.js` bagian **6b** (hapus → kode & tanggal kosong, penyewa 402, DB penyewa
   tetap ada, tombol Hapus hilang saat kode kosong, tempel ulang kode → penyewa terbuka lagi).
   `test/visual.js` juga merender `/pembeli` di 390px (tidak melebar).
+
+## OFFLINE PPPoE DARI PPP SECRET ROUTER + TAGIHAN BOLEH DIBAYAR KURANG (20 Des 2026)
+
+Permintaan user: *"untuk bagian offline pppoe ambil dari data secret mikrotik yang tidak ada di
+online"* dan *"untuk tagihan prinsipnya bisa pembayaran kurang dan bisa di partial ke bulan
+berikutnya"* → dipilih: **sisa kurang tetap menempel di bulan itu (status `sebagian`), bisa
+dicicil kapan saja.**
+
+### 1. `router_secret` (cermin secret router) + angka offline
+
+- Tabel baru `router_secret` (di `src/schema.sql`, jadi otomatis dibuat di semua database):
+  `username, password, profile, disabled, komentar, router_id, nas_id, terakhir_lihat`.
+  Isinya **CERMIN** — sumber kebenaran tetap router; ditimpa penuh tiap penarikan.
+- `RouterSync.tarikSesi()` sekarang membuka SATU koneksi (`mk.bukaKlien`) lalu membaca
+  `/ppp/active` DAN `/ppp/secret`; daftar secret disimpan lewat `simpanSecretRouter()`
+  (diekpor juga untuk uji). Kalau `/ppp/secret` gagal dibaca, penarikan sesi tetap jalan.
+  Pesan hasil ikut menyebut jumlah secret (`… 123 PPP secret di router.`).
+- `S.ringkasPppoe()` — definisi offline BARU (dipakai beranda + kartu + halaman):
+  `offline` = username unik dari **gabungan** (akun `pppoe_akun` status aktif) ∪
+  (`router_secret` dengan `disabled = 0`) yang **TIDAK punya sesi aktif**.
+  Tambahan field: `routerSecret` (jumlah secret di router) dan `offlineRouterSaja`
+  (secret offline yang belum punya akun aplikasi). Untuk peran reseller tetap rumus lama
+  (`akunAktif − akunOnline`) karena secret router tidak terikat reseller.
+- Halaman `/pppoe`: baris `router_secret` yang belum ada di `pppoe_akun` ikut tampil di tabel
+  yang SAMA (badge **"di router"**, kolom Router), disaring mengikuti `?status` (offline /
+  online / semua) + `?q`, dan punya tombol **➕ Impor** → `POST /pppoe/impor-router`
+  (membuat akun aplikasi: paket dicocokkan dari nama `profile`, `disabled` → nonaktif).
+  Jangan menambah definisi offline kedua di route — angka dan daftar harus satu definisi.
+- Uji: `test/router.js` bagian **6a** (cermin tersimpan, `disabled` tidak dihitung offline,
+  offline = gabungan), `test/smoke.js` (daftar `/pppoe?status=offline` memuat baris secret
+  router, tanda "di router", impor jadi akun dengan paket cocok).
+
+### 2. Pembayaran kurang = cicilan (sisa menempel di bulan itu)
+
+- Mesin `src/lib/tagihan.js` SUDAH benar untuk cicilan (dibayar sebagian → `sebagian`,
+  alokasi tercatat per pembayaran). Yang ditambah di 20 Des 2026 hanya **kejelasan**:
+  - `POST /tagihan/:id/bayar`: setelah menyimpan, sisa tagihan dibaca ulang → pesan flash
+    menyebut *"Dibayar sebagian — sisa Rp X tetap di tagihan <bulan> (status: sebagian) dan
+    bisa dicicil kapan saja"*; `POST /pembayaran/catat` menyebut sisa tunggakan.
+  - WhatsApp `pembayaranDiterima()` menerima `sisa` & `status` → template `pesan_pembayaran`
+    bisa memakai `%sisa%` dan `%status%` (variabel baru di `isiPesan`).
+  - `views/tagihan/detail.ejs`: label "Nominal diterima (boleh kurang — cicilan)" + penjelasan
+    sisa menempel di bulan itu; judul riwayat jadi "Riwayat Pembayaran / Cicilan".
+- **JANGAN** memindahkan sisa ke tagihan bulan berikutnya dan **JANGAN** menghapus sisa:
+  keputusan user = sisa tetap di tagihan bulan itu, bisa dicicil berkali-kali.
+- Uji: `test/smoke.js` bagian **3c** (bayar 60rb dari 150rb → sebagian, tidak ada tagihan
+  bulan berikutnya, cicilan ke-2 & pelunasan, 3 baris alokasi + 3 baris kas, pesan sisa).

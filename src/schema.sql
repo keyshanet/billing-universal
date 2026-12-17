@@ -115,6 +115,25 @@ CREATE TABLE IF NOT EXISTS pppoe_akun (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_pppoe_username ON pppoe_akun(lower(username));
 CREATE INDEX IF NOT EXISTS idx_pppoe_pelanggan ON pppoe_akun(pelanggan_id);
 
+-- Cermin PPP secret yang ADA DI ROUTER (hasil penarikan /ppp/secret saat tarik sesi).
+-- Dipakai untuk angka & daftar OFFLINE yang jujur: router biasanya sudah punya banyak
+-- secret yang belum pernah dibuat sebagai akun di aplikasi (permintaan user 20 Des 2026:
+-- "untuk bagian offline pppoe ambil dari data secret mikrotik yang tidak ada di online").
+-- Isinya CERMIN — sumber kebenaran tetap router; baris di sini ditimpa setiap penarikan.
+CREATE TABLE IF NOT EXISTS router_secret (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  username TEXT NOT NULL,
+  password TEXT,
+  profile TEXT,
+  disabled INTEGER NOT NULL DEFAULT 0,
+  komentar TEXT,
+  router_id TEXT,
+  nas_id INTEGER,
+  terakhir_lihat TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_router_secret_username ON router_secret(lower(username));
+
 CREATE TABLE IF NOT EXISTS sesi (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   username TEXT NOT NULL,

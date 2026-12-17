@@ -94,10 +94,16 @@ const SESI_PPP_AKTIF_SQL = `s.status = 'aktif' AND NOT EXISTS (
  * Sekarang:
  *  - `online`  = jumlah sesi PPP aktif yang benar-benar dilaporkan router (kenyataan),
  *                dicocokkan ke akun; untuk peran reseller dibatasi ke akun miliknya.
- *  - `offline` = akun PPPoE berstatus aktif yang tidak sedang online (data aplikasi).
+ *  - `offline` = username yang TIDAK sedang online, diambil dari GABUNGAN akun PPPoE
+ *                aplikasi (status aktif) DAN daftar PPP secret yang ada di router
+ *                (`router_secret`, cermin hasil tarik sesi). Permintaan user 20 Des 2026:
+ *                "untuk bagian offline pppoe ambil dari data secret mikrotik yang tidak ada
+ *                di online" — router biasanya sudah punya secret yang belum jadi akun aplikasi,
+ *                jadi offline tidak boleh hanya dihitung dari tabel akun.
  *  - `suspend`/`nonaktif` = dari akun (tidak berubah).
- *  - `sesiTanpaAkun` = sesi aktif di router yang namanya belum ada di tabel akun → dipakai
- *                UI untuk memberi tahu bahwa angka offline/isolir belum bisa akurat.
+ *  - `sesiTanpaAkun` = sesi aktif di router yang namanya belum ada di tabel akun.
+ *  - `routerSecret` / `offlineRouterSaja` = jumlah PPP secret di router, dan berapa di
+ *                antaranya sedang offline & belum punya akun di aplikasi.
  *
  * Daftar tersaring yang dibuka kartu beranda memakai definisi yang SAMA:
  *  - Online  → `/sesi` (baris = sesi aktif, sumber data yang sama)
@@ -134,15 +140,45 @@ function ringkasPppoe(resellerId = null) {
       FROM sesi s WHERE ${SESI_PPP_AKTIF_SQL} AND NOT EXISTS (
         SELECT 1 FROM pppoe_akun a WHERE lower(trim(a.username)) = lower(trim(s.username)))`).get().n || 0);
 
+  /* OFFLINE (20 Des 2026): gabungan akun aktif aplikasi + PPP secret router yang aktif
+     (disabled = 0) yang TIDAK punya sesi aktif. Definisi ini dipakai juga oleh daftar
+     tersaring `/pppoe?status=offline` (route jaringan.js) — jangan disalin beda bentuk. */
+  let offline;
+  let routerSecret = 0;
+  let offlineRouterSaja = 0;
+  if (resellerId) {
+    offline = Math.max(akunAktif - akunOnline, 0);
+  } else {
+    const adaTabel = db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name='router_secret'").get().n > 0;
+    if (adaTabel) {
+      routerSecret = Number(db.prepare('SELECT COUNT(*) AS n FROM router_secret').get().n || 0);
+      offline = Number(db.prepare(`SELECT COUNT(DISTINCT lower(trim(x.username))) AS n FROM (
+            SELECT a.username FROM pppoe_akun a WHERE lower(trim(COALESCE(a.status,''))) = 'aktif'
+            UNION
+            SELECT r.username FROM router_secret r WHERE r.disabled = 0
+          ) x WHERE NOT EXISTS (SELECT 1 FROM sesi s
+            WHERE lower(trim(s.username)) = lower(trim(x.username)) AND s.status = 'aktif')`).get().n || 0);
+      offlineRouterSaja = Number(db.prepare(`SELECT COUNT(DISTINCT lower(trim(r.username))) AS n
+          FROM router_secret r WHERE r.disabled = 0
+            AND NOT EXISTS (SELECT 1 FROM pppoe_akun a WHERE lower(trim(a.username)) = lower(trim(r.username)))
+            AND NOT EXISTS (SELECT 1 FROM sesi s
+              WHERE lower(trim(s.username)) = lower(trim(r.username)) AND s.status = 'aktif')`).get().n || 0);
+    } else {
+      offline = Math.max(akunAktif - akunOnline, 0);
+    }
+  }
+
   return {
     total: Number(r.total || 0),
     online,
-    offline: Math.max(akunAktif - akunOnline, 0),
+    offline,
     suspend: Number(r.suspend || 0),
     nonaktif: Number(r.nonaktif || 0),
     akunOnline,
     akunAktif,
     sesiTanpaAkun,
+    routerSecret,
+    offlineRouterSaja,
   };
 }
 
